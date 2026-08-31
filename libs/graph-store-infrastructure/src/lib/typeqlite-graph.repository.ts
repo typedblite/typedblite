@@ -24,11 +24,7 @@ import {
  * shipped once. This is the third consumer of that decision.
  */
 export function readGraphStoreSchema(): string {
-  return readSchemaFile(
-    __dirname,
-    'graph-store.schema.typeql',
-    'libs/platform/graph-store/infrastructure/src/lib/graph-store.schema.typeql',
-  );
+  return readSchemaFile(__dirname, 'graph-store.schema.typeql');
 }
 
 export interface OpenGraphStoreOptions {
