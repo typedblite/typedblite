@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
-import { CommandHandler, ICommandHandler, IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { CommandHandler, EventBus, ICommandHandler, IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { GraphNodeAddedEvent } from '@lean-agile-os/graph-store-domain';
 import type { Graph, GraphEdge, GraphNode, GraphRepository } from '@lean-agile-os/graph-store-domain';
 
 import {
@@ -28,10 +29,32 @@ export class CreateGraphHandler implements ICommandHandler<CreateGraphCommand> {
 export class AddNodeHandler implements ICommandHandler<AddNodeCommand> {
   public constructor(
     @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
+    // 🔴 `@Inject(EventBus)` explicitly, NOT a bare typed parameter.
+    //
+    // Nest resolves an untokenised constructor parameter from `design:paramtypes`, which only
+    // exists when the compiler emits decorator metadata. ts-jest does; **tsx/esbuild does not**.
+    // So `private readonly eventBus: EventBus` injected fine in this context's own spec and
+    // arrived as `undefined` in the multi-process replication fixture, which runs under tsx —
+    // `TypeError: Cannot read properties of undefined (reading 'publish')`, in the one place that
+    // proves the capability by running it. An explicit token needs no metadata and works in both.
+    @Inject(EventBus) private readonly eventBus: EventBus,
   ) {}
 
+  /**
+   * 🔴 **This is the layer ADR-021 puts the decision in.** The engine returns diagnostics; it does
+   * not publish anything, and must not — `change-stream.ts` records that the runtime avoided even
+   * the *name* `EventSource` to stay clear of the events domain. Deciding that these belong in a
+   * payload is an application concern, and it is made here.
+   *
+   * The diagnostics carry ranges and messages, never echoed source: this payload replicates, and an
+   * `insert` diagnostic quoting its statement would carry attribute values across the change stream
+   * and into whatever logs it (ADR-021 Decision 4).
+   */
   public async execute({ node }: AddNodeCommand): Promise<void> {
-    await this.repository.addNode(node);
+    const { diagnostics } = await this.repository.addNode(node);
+    this.eventBus.publish(
+      new GraphNodeAddedEvent(node.nodeId, node.graphId, diagnostics),
+    );
   }
 }
 
