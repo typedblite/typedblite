@@ -1,0 +1,41 @@
+# GraphStore's schema.
+#
+# 🔴 Every entity carries a `@key`, and that is a replication requirement rather than a modelling
+# preference. Identity in the change log is the `@key` value (ADR-020 D10): a keyless thing has no
+# cross-node identity, because `thing.iid` is `last_insert_rowid()` and two nodes both call their
+# first entity 1. A keyless entity here would be recorded as `local:` and refused by replication.
+
+define
+
+attribute graph-id, value string;
+attribute graph-name, value string;
+attribute node-id, value string;
+attribute node-label, value string;
+# 🔴 A separate attribute type, NOT `graph-id`.
+#
+# `@key` compiles to `UNIQUE INDEX ON attr(value) WHERE type = 'graph-id'` — uniqueness is per
+# *attribute type*, across every entity that owns it, not per entity type. So a node owning
+# `graph-id "g-1"` collides with the graph whose key is `graph-id "g-1"`, and the second write
+# fails with `[CNT9] Constraint '@unique' has been violated`. A key attribute cannot be reused as
+# an ordinary foreign reference elsewhere.
+attribute owning-graph-id, value string;
+attribute edge-id, value string;
+
+entity graph,
+    owns graph-id @key,
+    owns graph-name;
+
+entity graph-node,
+    owns node-id @key,
+    owns node-label,
+    owns owning-graph-id,
+    plays graph-edge:source,
+    plays graph-edge:target;
+
+# A relation, so replication is exercised against role players and not only flat entities. The
+# canonical encoding resolves a role player to its *entity id*, never its row id — otherwise the
+# digest would be node-dependent and every replicated revision would differ.
+relation graph-edge,
+    owns edge-id @key,
+    relates source,
+    relates target;

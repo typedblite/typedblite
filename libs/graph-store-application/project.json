@@ -1,0 +1,32 @@
+{
+  "name": "graph-store-application",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/platform/graph-store/application/src",
+  "projectType": "library",
+  "tags": [
+    "scope:platform",
+    "type:application"
+  ],
+  "targets": {
+    "build": {
+      "executor": "@nx/js:swc",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "options": {
+        "outputPath": "dist/libs/platform/graph-store/application",
+        "main": "libs/platform/graph-store/application/src/index.ts",
+        "tsConfig": "libs/platform/graph-store/application/tsconfig.lib.json"
+      }
+    },
+    "test": {
+      "executor": "@nx/jest:jest",
+      "outputs": [
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
+      "options": {
+        "jestConfig": "libs/platform/graph-store/application/jest.config.cts"
+      }
+    }
+  }
+}

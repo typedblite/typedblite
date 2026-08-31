@@ -1,0 +1,68 @@
+/**
+ * The GraphStore bounded context's model.
+ *
+ * One of the three sibling contexts a DataStore product would compose — GraphStore, DocumentStore,
+ * FileStore — and deliberately **only** this one for now. See the feature doc's guardrail: this
+ * feature needs a consumer, not a product.
+ */
+
+/** A named graph. `graphId` is the `@key`, and therefore the identity replication agrees on. */
+export interface Graph {
+  readonly graphId: string;
+  readonly graphName: string;
+}
+
+/** A node within a graph. Its own `@key`, because nodes replicate independently of their graph. */
+export interface GraphNode {
+  readonly nodeId: string;
+  readonly graphId: string;
+  readonly label: string;
+}
+
+/**
+ * A directed edge, modelled as a TypeQL relation.
+ *
+ * 🔴 Edges exist in this model on purpose: a relation exercises role players, and the canonical
+ * encoding resolves those to *entity ids* rather than local row ids. Without an edge, replication
+ * would only ever be tested against flat entities and the role path would go unproven.
+ */
+export interface GraphEdge {
+  readonly edgeId: string;
+  readonly sourceNodeId: string;
+  readonly targetNodeId: string;
+}
+
+export class GraphStoreError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = 'GraphStoreError';
+  }
+}
+
+/** The port. Infrastructure implements it; nothing in this layer knows about SQLite or TypeQL. */
+export abstract class GraphRepository {
+  abstract createGraph(graph: Graph): Promise<void>;
+  abstract addNode(node: GraphNode): Promise<void>;
+  abstract connect(edge: GraphEdge): Promise<void>;
+  abstract findGraph(graphId: string): Promise<Graph | undefined>;
+  abstract nodesOf(graphId: string): Promise<readonly GraphNode[]>;
+  abstract edgesOf(graphId: string): Promise<readonly GraphEdge[]>;
+  abstract deleteNode(nodeId: string): Promise<void>;
+}
+
+export function assertGraphIsWellFormed(graph: Graph): void {
+  if (!graph.graphId.trim()) {
+    throw new GraphStoreError('A graph needs a graph-id — it is the key replication agrees on.');
+  }
+  if (!graph.graphName.trim()) {
+    throw new GraphStoreError(`Graph "${graph.graphId}" needs a name.`);
+  }
+}
+
+export function assertEdgeIsWellFormed(edge: GraphEdge): void {
+  if (edge.sourceNodeId === edge.targetNodeId) {
+    throw new GraphStoreError(
+      `Edge "${edge.edgeId}" connects node "${edge.sourceNodeId}" to itself.`,
+    );
+  }
+}

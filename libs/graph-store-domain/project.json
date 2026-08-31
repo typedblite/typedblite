@@ -1,0 +1,32 @@
+{
+  "name": "graph-store-domain",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/platform/graph-store/domain/src",
+  "projectType": "library",
+  "tags": [
+    "scope:platform",
+    "type:domain"
+  ],
+  "targets": {
+    "build": {
+      "executor": "@nx/js:swc",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "options": {
+        "outputPath": "dist/libs/platform/graph-store/domain",
+        "main": "libs/platform/graph-store/domain/src/index.ts",
+        "tsConfig": "libs/platform/graph-store/domain/tsconfig.lib.json"
+      }
+    },
+    "test": {
+      "executor": "@nx/jest:jest",
+      "outputs": [
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
+      "options": {
+        "jestConfig": "libs/platform/graph-store/domain/jest.config.cts"
+      }
+    }
+  }
+}
