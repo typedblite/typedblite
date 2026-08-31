@@ -4,6 +4,7 @@ import {
   typeQlValue,
   type EmbeddedDatabase,
   type TypeDbRow,
+  type WriteOutcome,
   requiredRowString,
 } from '@lean-agile-os/persistence-infrastructure';
 import {
@@ -78,8 +79,8 @@ export class TypeQliteGraphRepository extends GraphRepository {
     `);
   }
 
-  public async addNode(node: GraphNode): Promise<void> {
-    await this.database.execute(`
+  public async addNode(node: GraphNode): Promise<WriteOutcome> {
+    return this.database.execute(`
       insert $n isa graph-node,
         has node-id ${typeQlValue(node.nodeId)},
         has node-label ${typeQlValue(node.label)},

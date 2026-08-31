@@ -20,6 +20,9 @@
       }
     },
     "test": {
+      "dependsOn": [
+        "^build"
+      ],
       "executor": "nx:run-commands",
       "outputs": [
         "{workspaceRoot}/coverage/{projectRoot}"

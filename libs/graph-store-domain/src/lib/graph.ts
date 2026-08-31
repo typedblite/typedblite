@@ -1,3 +1,5 @@
+import type { ExecutionDiagnostic } from '@lean-agile-os/persistence-domain';
+
 /**
  * The GraphStore bounded context's model.
  *
@@ -39,10 +41,31 @@ export class GraphStoreError extends Error {
   }
 }
 
+/**
+ * A write, and what the engine reported about executing it — ADR-021.
+ *
+ * 🔴 **Returned, not emitted.** The engine has no dependency on the events domain; the handler
+ * that already publishes a `DomainEvent` decides whether these belong in a payload. A caller that
+ * ignores the diagnostics is unaffected, which is why the field is additive and why anything that
+ * must *not* be ignored is still a thrown error.
+ */
+export interface WriteOutcome {
+  readonly diagnostics: readonly ExecutionDiagnostic[];
+}
+
+/** Published when a node is added, carrying what the engine reported while writing it. */
+export class GraphNodeAddedEvent {
+  public constructor(
+    public readonly nodeId: string,
+    public readonly graphId: string,
+    public readonly diagnostics: readonly ExecutionDiagnostic[],
+  ) {}
+}
+
 /** The port. Infrastructure implements it; nothing in this layer knows about SQLite or TypeQL. */
 export abstract class GraphRepository {
   abstract createGraph(graph: Graph): Promise<void>;
-  abstract addNode(node: GraphNode): Promise<void>;
+  abstract addNode(node: GraphNode): Promise<WriteOutcome>;
   abstract connect(edge: GraphEdge): Promise<void>;
   abstract findGraph(graphId: string): Promise<Graph | undefined>;
   abstract nodesOf(graphId: string): Promise<readonly GraphNode[]>;
