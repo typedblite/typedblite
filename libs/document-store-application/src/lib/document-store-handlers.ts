@@ -1,0 +1,76 @@
+import { Inject } from '@nestjs/common';
+import {
+  CommandHandler,
+  EventBus,
+  ICommandHandler,
+  IQueryHandler,
+  QueryHandler,
+} from '@nestjs/cqrs';
+import { DocumentAddedEvent } from '@lean-agile-os/document-store-domain';
+import type {
+  DocumentRepository,
+  DocumentSearchHit,
+  StoredDocument,
+} from '@lean-agile-os/document-store-domain';
+
+import {
+  AddDocumentCommand,
+  GetDocumentQuery,
+  SearchDocumentsQuery,
+} from './document-store-messages';
+import { DOCUMENT_REPOSITORY } from './document-repository.token';
+
+@CommandHandler(AddDocumentCommand)
+export class AddDocumentHandler implements ICommandHandler<AddDocumentCommand> {
+  public constructor(
+    @Inject(DOCUMENT_REPOSITORY) private readonly repository: DocumentRepository,
+    // 🔴 `@Inject(EventBus)` explicitly, NOT a bare typed parameter.
+    //
+    // Nest resolves an untokenised constructor parameter from `design:paramtypes`, which exists
+    // only where the compiler emits decorator metadata. ts-jest does; **tsx/esbuild does not**. In
+    // `graph-store` that cost a 90-second timeout in the one fixture that proved the capability by
+    // running it. An explicit token needs no metadata and works under both runners.
+    @Inject(EventBus) private readonly eventBus: EventBus,
+  ) {}
+
+  public async execute({ document }: AddDocumentCommand): Promise<void> {
+    const { diagnostics } = await this.repository.add(document);
+    this.eventBus.publish(
+      new DocumentAddedEvent(document.documentId, document.kind, diagnostics),
+    );
+  }
+}
+
+@QueryHandler(GetDocumentQuery)
+export class GetDocumentHandler implements IQueryHandler<GetDocumentQuery> {
+  public constructor(
+    @Inject(DOCUMENT_REPOSITORY) private readonly repository: DocumentRepository,
+  ) {}
+
+  public async execute({
+    documentId,
+  }: GetDocumentQuery): Promise<StoredDocument | undefined> {
+    return this.repository.get(documentId);
+  }
+}
+
+@QueryHandler(SearchDocumentsQuery)
+export class SearchDocumentsHandler
+  implements IQueryHandler<SearchDocumentsQuery>
+{
+  public constructor(
+    @Inject(DOCUMENT_REPOSITORY) private readonly repository: DocumentRepository,
+  ) {}
+
+  public async execute({
+    criteria,
+  }: SearchDocumentsQuery): Promise<readonly DocumentSearchHit[]> {
+    return this.repository.search(criteria);
+  }
+}
+
+export const DOCUMENT_STORE_HANDLERS = [
+  AddDocumentHandler,
+  GetDocumentHandler,
+  SearchDocumentsHandler,
+];

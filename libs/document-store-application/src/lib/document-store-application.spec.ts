@@ -1,0 +1,99 @@
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { Test } from '@nestjs/testing';
+import {
+  namespacedId,
+  type DocumentRepository,
+  type StoredDocument,
+} from '@lean-agile-os/document-store-domain';
+
+import { DocumentStoreApplicationModule } from './document-store-application.module';
+import { DOCUMENT_REPOSITORY } from './document-repository.token';
+import {
+  AddDocumentCommand,
+  GetDocumentQuery,
+} from './document-store-messages';
+
+const document: StoredDocument = {
+  documentId: namespacedId('planning/x/summary'),
+  title: 'A summary',
+  kind: 'summary',
+  path: 'docs/planning/x/summary.md',
+  body: '# A summary\n',
+  facets: [],
+  tags: [],
+};
+
+describe('DocumentStoreApplicationModule', () => {
+  const stored = new Map<string, StoredDocument>();
+  const repository: DocumentRepository = {
+    add: async (input: StoredDocument) => {
+      stored.set(input.documentId, input);
+      return { diagnostics: [] };
+    },
+    get: async (id: string) => stored.get(id),
+    // The application layer does not dispatch a search yet — Phase 03 adds the operation. The stub
+    // implements the port in full anyway, because a partial double is how a port grows a method
+    // that nothing notices is unimplemented.
+    search: async () => [],
+  };
+
+  const context = async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        DocumentStoreApplicationModule.withRepository({
+          provide: DOCUMENT_REPOSITORY,
+          useValue: repository,
+        }),
+      ],
+    }).compile();
+    const app = moduleRef.createNestApplication();
+    await app.init();
+    return app;
+  };
+
+  beforeEach(() => stored.clear());
+
+  it('routes AddDocumentCommand to the repository through the command bus', async () => {
+    const app = await context();
+    try {
+      await app.get(CommandBus).execute(new AddDocumentCommand(document));
+      expect(stored.get(document.documentId)).toEqual(document);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('routes GetDocumentQuery through the query bus', async () => {
+    const app = await context();
+    try {
+      await app.get(CommandBus).execute(new AddDocumentCommand(document));
+      const found = await app
+        .get(QueryBus)
+        .execute(new GetDocumentQuery(document.documentId));
+      expect(found).toEqual(document);
+    } finally {
+      await app.close();
+    }
+  });
+
+  // 🔴 The handler publishes an event and takes EventBus by explicit token. A bare typed parameter
+  // resolves here — ts-jest emits decorator metadata — and arrives `undefined` under tsx, which is
+  // how graph-store lost 90 seconds to a timeout rather than an assertion.
+  it('resolves every handler with no undefined dependency', async () => {
+    const app = await context();
+    try {
+      for (const handler of [
+        (await import('./document-store-handlers')).AddDocumentHandler,
+        (await import('./document-store-handlers')).GetDocumentHandler,
+      ]) {
+        const instance = app.get(handler) as Record<string, unknown>;
+        for (const [property, value] of Object.entries(instance)) {
+          expect(value).not.toBeUndefined();
+          expect(property).toBeTruthy();
+        }
+      }
+    } finally {
+      await app.close();
+    }
+  });
+});
