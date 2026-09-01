@@ -1,8 +1,21 @@
 import 'reflect-metadata';
-import { runOneShot } from '@lean-agile-os/cqrs-tool-runtime';
+import type { Readable, Writable } from 'node:stream';
+import { Logger, type INestApplication } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import {
+  runInteractiveRepl,
+  runJsonLinesDriver,
+  runOneShot,
+} from '@lean-agile-os/cqrs-tool-runtime';
 import { WorkspaceError } from '@lean-agile-os/workspace';
 
-import { createDataStoreTool } from './app/data-store-tool';
+import { AppModule } from './app/app.module';
+import {
+  createDataStoreTool,
+  resolveRoot,
+  runtimeOptionsFor,
+  type CreateDataStoreToolOptions,
+} from './app/data-store-tool';
 
 /**
  * `data-store` — the DataStore product root
@@ -42,6 +55,50 @@ export async function runCli(argv: readonly string[]): Promise<number> {
   }
 }
 
+export async function runRepl(
+  input: Readable = process.stdin,
+  output: Writable = process.stdout,
+  options?: CreateDataStoreToolOptions,
+): Promise<void> {
+  const tool = await createDataStoreTool(options);
+  try {
+    await runInteractiveRepl(tool.runtime, input, output);
+  } finally {
+    await tool.close();
+  }
+}
+
+/** stdin/stdout newline-delimited-JSON sidecar transport. */
+export async function runSidecar(
+  input: Readable = process.stdin,
+  output: Writable = process.stdout,
+  options?: CreateDataStoreToolOptions,
+): Promise<void> {
+  const tool = await createDataStoreTool(options);
+  try {
+    await runJsonLinesDriver(tool.runtime, input, output);
+  } finally {
+    await tool.close();
+  }
+}
+
+export async function runApi(
+  options?: CreateDataStoreToolOptions,
+): Promise<INestApplication> {
+  const root = await resolveRoot(options);
+  const app = await NestFactory.create(
+    await AppModule.forWorkspace(runtimeOptionsFor(root), root),
+  );
+  app.setGlobalPrefix('api');
+  const requestedPort = process.env['DATA_STORE_PORT'] || 3400;
+  await app.listen(requestedPort);
+  const address = app.getHttpServer().address();
+  const port =
+    typeof address === 'object' && address ? address.port : requestedPort;
+  Logger.log(`data-store is serving on: http://localhost:${port}/api/data-store/help`);
+  return app;
+}
+
 /**
  * 🔴 An explicit async entry, not `void promise.then().catch()`.
  *
@@ -66,4 +123,45 @@ async function main(): Promise<void> {
   }
 }
 
-if (require.main === module) void main();
+const guarded = <T>(started: Promise<T>): Promise<T | void> =>
+  started.catch((error: unknown) => {
+    if (error instanceof WorkspaceError) {
+      process.stderr.write(`${error.message}\n`);
+      process.exitCode = 1;
+      return;
+    }
+    throw error;
+  });
+
+/**
+ * 🔴 **An unrecognised mode flag is an error, not a fall-through.**
+ *
+ * `scm` and `skills` dispatch with an `if/else` chain ending in `else runApi()`, so **any**
+ * unrecognised flag boots a web server — `--driver`, which the shared help text advertised until
+ * 2026-09-01, and `--sidcar`, and anything else mistyped. Starting a long-lived server because a
+ * flag was misspelled is the least guessable failure a CLI can have, and it is silent: the process
+ * does not exit, so a script waits forever.
+ *
+ * Here, no argv boots the API and a `--flag` that is not a known mode is refused by name.
+ */
+const MODES = ['--repl', '--sidecar', '--cli', '--help', '-h'] as const;
+
+if (require.main === module) {
+  const argv = process.argv.slice(2);
+  // Only the first argument can be a mode. Everything after it belongs to the operation.
+  const first = argv[0];
+  const unknownMode =
+    first?.startsWith('--') && !MODES.includes(first as (typeof MODES)[number])
+      ? first
+      : undefined;
+
+  if (unknownMode) {
+    process.stderr.write(
+      `data-store: unknown mode '${unknownMode}'. Modes are ${MODES.slice(0, 3).join(', ')}, or none for the HTTP API.\n`,
+    );
+    process.exitCode = 2;
+  } else if (argv.includes('--repl')) void guarded(runRepl());
+  else if (argv.includes('--sidecar')) void guarded(runSidecar());
+  else if (argv.length === 0) void guarded(runApi());
+  else void main();
+}

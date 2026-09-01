@@ -46,6 +46,26 @@
           }
         }
       }
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@nx/js:node",
+      "defaultConfiguration": "development",
+      "dependsOn": [
+        "build"
+      ],
+      "options": {
+        "buildTarget": "data-store:build",
+        "runBuildTargetDependencies": false
+      },
+      "configurations": {
+        "development": {
+          "buildTarget": "data-store:build:development"
+        },
+        "production": {
+          "buildTarget": "data-store:build:production"
+        }
+      }
     }
   }
 }
