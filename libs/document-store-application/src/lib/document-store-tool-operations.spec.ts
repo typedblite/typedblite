@@ -188,6 +188,28 @@ describe('createDocumentStoreToolOperations', () => {
       expect(envelope.error?.message).toContain('received a string');
     });
 
+    // 🔴 At the transport, not only in the domain. `assertCriteriaAreUsable` throws a
+    // `DocumentStoreError`, which `dispatch` reports as a generic `HANDLER_FAILURE` at exit 1 — so
+    // a caller branching on `error.code` could not tell "you asked nothing" from "the store broke".
+    it('refuses empty criteria as INVALID_INPUT, not as a handler failure', async () => {
+      const envelope = await errorFor('document.search', { criteria: {} });
+
+      expect(envelope.error?.code).toBe('INVALID_INPUT');
+      expect(envelope.exitCode).toBe(TOOL_EXIT_CODES.usage);
+      expect(envelope.error?.message).toContain('at least one of');
+    });
+
+    it('accepts criteria carrying only tags', async () => {
+      const { queryBus, tool } = runtime();
+
+      const envelope = await tool.dispatch('document.search', {
+        criteria: { tags: ['governance'] },
+      });
+
+      expect(envelope.status).toBe('success');
+      expect(queryBus.received).toHaveLength(1);
+    });
+
     it('refuses a non-numeric search limit', async () => {
       const envelope = await errorFor('document.search', {
         criteria: { text: 'x', limit: 'ten' },
