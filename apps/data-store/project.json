@@ -24,10 +24,8 @@
           "TSX_TSCONFIG_PATH": "../../../tsconfig.base.json"
         },
         "commands": [
-          "node --import tsx --test \"test/**/*.test.mts\"",
-          "node --test \"test/**/*.test.js\""
-        ],
-        "parallel": false
+          "node --import tsx --test \"test/**/*.test.mts\""
+        ]
       }
     },
     "build": {
