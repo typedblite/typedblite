@@ -10,10 +10,9 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  openDocumentStore,
-  TypeQliteDocumentRepository,
-} from '../src/lib/typeqlite-document.repository.js';
+import { createDocumentStore } from '../src/lib/typeqlite-document.repository.js';
+import type { TypeQliteDocumentRepository } from '../src/lib/typeqlite-document.repository.js';
+import { SqliteEngine } from '@lean-agile-os/typeqlite-runtime';
 import {
   namespacedId,
   type StoredDocument,
@@ -31,8 +30,11 @@ describe('TypeQliteDocumentRepository', () => {
   let repository: TypeQliteDocumentRepository;
 
   before(async () => {
-    const database = await openDocumentStore({ name: 'document-store-test' });
-    repository = new TypeQliteDocumentRepository(database);
+    const store = await createDocumentStore({
+      name: 'document-store-test',
+      engine: new SqliteEngine(':memory:'),
+    });
+    repository = store.repository;
   });
 
   /**

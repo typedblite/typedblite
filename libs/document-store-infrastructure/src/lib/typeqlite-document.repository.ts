@@ -6,13 +6,20 @@ import {
   type EmbeddedDatabase,
   type TypeDbRow,
 } from '@lean-agile-os/persistence-infrastructure';
+import { SqliteEngine } from '@lean-agile-os/typeqlite-runtime';
 import {
+  assertCriteriaAreUsable,
   assertDocumentIsWellFormed,
+  DEFAULT_SEARCH_LIMIT,
   DocumentRepository,
   facetFromAttribute,
   facetToAttribute,
+  normaliseFacet,
+  normaliseTag,
   normalised,
   type DocumentKind,
+  type DocumentSearchCriteria,
+  type DocumentSearchHit,
   type DocumentWriteOutcome,
   type StoredDocument,
 } from '@lean-agile-os/document-store-domain';
@@ -36,6 +43,20 @@ export interface OpenDocumentStoreOptions {
   readonly engine?: EmbeddedDatabase;
 }
 
+/** FTS5 string literal: double-quoted, with any inner quote doubled. */
+function quoted(term: string): string {
+  return `"${term.replace(/"/g, '""')}"`;
+}
+
+/** The entity type, and therefore the prefix on every full-text hit's id. */
+const ENTITY_TYPE = 'document';
+
+/**
+ * How far past the caller's limit the full-text half fetches before the structural half narrows it.
+ * Slicing to the limit first would drop documents that satisfy both halves.
+ */
+const OVER_FETCH = 10;
+
 /** Open a DocumentStore database with the schema applied, so no caller can forget the `define`. */
 export async function openDocumentStore(
   options: OpenDocumentStoreOptions = {},
@@ -58,7 +79,19 @@ export async function openDocumentStore(
  * whole Markdown files, full of quotes, backslashes, `$` and braces.
  */
 export class TypeQliteDocumentRepository extends DocumentRepository {
-  public constructor(private readonly database: TypeDbDatabase) {
+  /**
+   * 🔴 **The engine is required, not optional.**
+   *
+   * `FullTextIndex` lives on `ChangeLog`, which lives on `SqliteEngine` — so a repository given
+   * only the database cannot search. Making the engine optional would mean `search` either throwing
+   * at call time or quietly returning nothing, and *"quietly returning nothing"* is the exact
+   * failure mode this store was built to replace. Use `createDocumentStore` and the question does
+   * not arise.
+   */
+  public constructor(
+    private readonly database: TypeDbDatabase,
+    private readonly engine: SqliteEngine,
+  ) {
     super();
   }
 
@@ -115,6 +148,131 @@ export class TypeQliteDocumentRepository extends DocumentRepository {
     };
   }
 
+
+  /**
+   * 🔴 **Two paths, deliberately, because the index cannot answer both** (ADR-024 D7/D8).
+   *
+   * `FullTextIndex` builds its `tags` column from attributes matching `/(^|-)tags?$/` — `doc-tag`
+   * matches and is indexed for free. **`doc-facet` does not**, so a facet is answered by exact
+   * TypeQL match rather than by pretending FTS5 can do it. Asking FTS5 for `text:status:accepted`
+   * would tokenise the colon away and match any document *mentioning* either word, which returns
+   * rows and answers a different question.
+   *
+   * The two are intersected. Where full text was involved the hit carries its BM25 rank; where the
+   * match was structural only, `rank` is `undefined` rather than a fabricated zero.
+   */
+  public async search(
+    criteria: DocumentSearchCriteria,
+  ): Promise<readonly DocumentSearchHit[]> {
+    assertCriteriaAreUsable(criteria);
+    const limit = criteria.limit ?? DEFAULT_SEARCH_LIMIT;
+
+    const textual = this.textualIds(criteria);
+    const structural = await this.structuralIds(criteria);
+
+    let ids: string[];
+    if (textual && structural) {
+      // Intersection, and in the ranked order — an intersection that lost the ranking would be a
+      // filter pretending to be a search.
+      ids = [...textual.keys()].filter((id) => structural.has(id));
+    } else if (textual) {
+      ids = [...textual.keys()];
+    } else {
+      ids = [...(structural ?? new Set<string>())];
+    }
+
+    const hits: DocumentSearchHit[] = [];
+    for (const documentId of ids.slice(0, limit)) {
+      const summary = await this.summaryOf(documentId);
+      if (!summary) continue;
+      const rank = textual?.get(documentId);
+      hits.push(rank === undefined ? summary : { ...summary, rank });
+    }
+    return hits;
+  }
+
+  /**
+   * The FTS5 half, or `undefined` when the caller asked nothing full-text.
+   *
+   * 🔴 An entity id is `<type>/<key value>` (`canonical.ts`) — never `thing.iid`, which is
+   * `last_insert_rowid()` and would make two nodes call unrelated things the same. So a hit on this
+   * store reads `document/lean-agile-os:…`, and the prefix is stripped rather than assumed away.
+   */
+  private textualIds(
+    criteria: DocumentSearchCriteria,
+  ): Map<string, number> | undefined {
+    const clauses: string[] = [];
+    if (criteria.text?.trim()) clauses.push(`text:(${criteria.text.trim()})`);
+    for (const tag of criteria.tags ?? []) {
+      // 🔴 Quoted, because FTS5 reads a bare hyphen as syntax, not as a character. `no-such-tag`
+      // parses as a column reference and fails with `no such column: such` — an error that names
+      // neither the tag nor the query. Every tag in this corpus is hyphenated.
+      clauses.push(`tags:${quoted(normaliseTag(tag))}`);
+    }
+    if (clauses.length === 0) return undefined;
+
+    const hits = this.engine.changeLog.fullText.search(
+      clauses.join(' AND '),
+      // Over-fetch, because the structural half narrows afterwards. Slicing to the caller's limit
+      // before intersecting would drop matches that satisfy both.
+      (criteria.limit ?? DEFAULT_SEARCH_LIMIT) * OVER_FETCH,
+    );
+
+    const ids = new Map<string, number>();
+    for (const hit of hits) {
+      if (!hit.entityId.startsWith(`${ENTITY_TYPE}/`)) continue;
+      ids.set(hit.entityId.slice(ENTITY_TYPE.length + 1), hit.rank);
+    }
+    return ids;
+  }
+
+  /** The TypeQL half — kind and facets — or `undefined` when the caller asked neither. */
+  private async structuralIds(
+    criteria: DocumentSearchCriteria,
+  ): Promise<Set<string> | undefined> {
+    const facets = (criteria.facets ?? []).map(normaliseFacet);
+    if (!criteria.kind && facets.length === 0) return undefined;
+
+    const patterns = [
+      criteria.kind ? `        has doc-kind ${typeQlValue(criteria.kind)},` : '',
+      ...facets.map(
+        (facet) => `        has doc-facet ${typeQlValue(facetToAttribute(facet))},`,
+      ),
+    ].filter(Boolean);
+
+    const result = await this.database.query(`
+      match $d isa document,
+${patterns.join('\n')}
+        has doc-id $id;
+      select $id;
+    `);
+    return new Set(
+      result.rows.map((row: TypeDbRow) => requiredRowString(row, 'id')),
+    );
+  }
+
+  private async summaryOf(
+    documentId: string,
+  ): Promise<DocumentSearchHit | undefined> {
+    const result = await this.database.query(`
+      match $d isa document,
+        has doc-id ${typeQlValue(documentId)},
+        has doc-title $title,
+        has doc-kind $kind,
+        has doc-path $path;
+      select $title, $kind, $path;
+    `);
+    const row = result.rows[0];
+    return row
+      ? {
+          documentId,
+          title: requiredRowString(row, 'title'),
+          kind: requiredRowString(row, 'kind') as DocumentKind,
+          path: requiredRowString(row, 'path'),
+        }
+      : undefined;
+  }
+
   /** One row per value, or none. Sorted, so a round trip is comparable rather than merely equal. */
   private async repeated(
     documentId: string,
@@ -130,4 +288,27 @@ export class TypeQliteDocumentRepository extends DocumentRepository {
       .map((row: TypeDbRow) => requiredRowString(row, 'value'))
       .sort();
   }
+}
+
+/**
+ * A document store with search — the way to construct one.
+ *
+ * The engine is created here and handed to **both** halves: `TypeDbDatabase` writes through it, and
+ * the repository reads `changeLog.fullText` off it. `TypeDbDatabase.open` would otherwise construct
+ * an engine internally that nobody else can reach, which is why a caller that needs the change log
+ * has to supply its own (ADR-018's boundary, unchanged).
+ */
+export async function createDocumentStore(
+  options: OpenDocumentStoreOptions & { readonly engine: SqliteEngine },
+): Promise<{
+  readonly database: TypeDbDatabase;
+  readonly engine: SqliteEngine;
+  readonly repository: TypeQliteDocumentRepository;
+}> {
+  const database = await openDocumentStore(options);
+  return {
+    database,
+    engine: options.engine,
+    repository: new TypeQliteDocumentRepository(database, options.engine),
+  };
 }

@@ -52,10 +52,61 @@ export interface DocumentWriteOutcome {
   readonly diagnostics: readonly ExecutionDiagnostic[];
 }
 
+/**
+ * What to look for.
+ *
+ * 🔴 **Every field is optional and they compose by intersection.** Criteria with nothing set is a
+ * caller error rather than "everything": a search that silently returns the whole corpus is the
+ * kind of result nobody checks.
+ */
+export interface DocumentSearchCriteria {
+  /** FTS5 query over the document's text. Prefix is `term*`; see the limits in ADR-024. */
+  readonly text?: string;
+  readonly kind?: DocumentKind;
+  /** Every tag must be present. */
+  readonly tags?: readonly string[];
+  /** Every facet must match exactly, name **and** value. */
+  readonly facets?: readonly DocumentFacet[];
+  readonly limit?: number;
+}
+
+export interface DocumentSearchHit {
+  readonly documentId: string;
+  readonly title: string;
+  readonly kind: DocumentKind;
+  readonly path: string;
+  /** BM25 score where full text was involved, `undefined` where the match was structural only. */
+  readonly rank?: number;
+}
+
+export const DEFAULT_SEARCH_LIMIT = 50;
+
+export function assertCriteriaAreUsable(criteria: DocumentSearchCriteria): void {
+  const asked =
+    Boolean(criteria.text?.trim()) ||
+    Boolean(criteria.kind) ||
+    (criteria.tags?.length ?? 0) > 0 ||
+    (criteria.facets?.length ?? 0) > 0;
+  if (!asked) {
+    throw new DocumentStoreError(
+      'Search needs at least one of: text, kind, tags, facets. ' +
+        'Empty criteria would return the whole corpus, which is never what a caller meant.',
+    );
+  }
+  if (criteria.limit !== undefined && criteria.limit <= 0) {
+    throw new DocumentStoreError(
+      `Search limit must be positive; received ${criteria.limit}.`,
+    );
+  }
+}
+
 /** The port. Infrastructure implements it; nothing here knows about SQLite or TypeQL. */
 export abstract class DocumentRepository {
   abstract add(document: StoredDocument): Promise<DocumentWriteOutcome>;
   abstract get(documentId: string): Promise<StoredDocument | undefined>;
+  abstract search(
+    criteria: DocumentSearchCriteria,
+  ): Promise<readonly DocumentSearchHit[]>;
 }
 
 export class DocumentStoreError extends Error {

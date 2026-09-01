@@ -26,12 +26,16 @@ const document: StoredDocument = {
 describe('DocumentStoreApplicationModule', () => {
   const stored = new Map<string, StoredDocument>();
   const repository: DocumentRepository = {
-    add: async (input) => {
+    add: async (input: StoredDocument) => {
       stored.set(input.documentId, input);
       return { diagnostics: [] };
     },
-    get: async (id) => stored.get(id),
-  } as DocumentRepository;
+    get: async (id: string) => stored.get(id),
+    // The application layer does not dispatch a search yet — Phase 03 adds the operation. The stub
+    // implements the port in full anyway, because a partial double is how a port grows a method
+    // that nothing notices is unimplemented.
+    search: async () => [],
+  };
 
   const context = async () => {
     const moduleRef = await Test.createTestingModule({
