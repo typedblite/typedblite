@@ -9,12 +9,14 @@ import {
 import { DocumentAddedEvent } from '@lean-agile-os/document-store-domain';
 import type {
   DocumentRepository,
+  DocumentSearchHit,
   StoredDocument,
 } from '@lean-agile-os/document-store-domain';
 
 import {
   AddDocumentCommand,
   GetDocumentQuery,
+  SearchDocumentsQuery,
 } from './document-store-messages';
 import { DOCUMENT_REPOSITORY } from './document-repository.token';
 
@@ -52,4 +54,23 @@ export class GetDocumentHandler implements IQueryHandler<GetDocumentQuery> {
   }
 }
 
-export const DOCUMENT_STORE_HANDLERS = [AddDocumentHandler, GetDocumentHandler];
+@QueryHandler(SearchDocumentsQuery)
+export class SearchDocumentsHandler
+  implements IQueryHandler<SearchDocumentsQuery>
+{
+  public constructor(
+    @Inject(DOCUMENT_REPOSITORY) private readonly repository: DocumentRepository,
+  ) {}
+
+  public async execute({
+    criteria,
+  }: SearchDocumentsQuery): Promise<readonly DocumentSearchHit[]> {
+    return this.repository.search(criteria);
+  }
+}
+
+export const DOCUMENT_STORE_HANDLERS = [
+  AddDocumentHandler,
+  GetDocumentHandler,
+  SearchDocumentsHandler,
+];
