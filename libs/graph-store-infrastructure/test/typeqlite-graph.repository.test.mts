@@ -47,6 +47,20 @@ describe('TypeQliteGraphRepository', () => {
     );
   });
 
+  it('rejects a duplicate graph-id with a code a caller can branch on', async () => {
+    await repository.createGraph({ graphId: 'coded', graphName: 'First' });
+
+    await assert.rejects(
+      () => repository.createGraph({ graphId: 'coded', graphName: 'Second' }),
+      (error: Error & { code?: string; exitCode?: number }) => {
+        assert.equal(error.code, 'duplicate-graph');
+        assert.equal(error.exitCode, 3);
+        assert.doesNotMatch(error.message, /CNT9/);
+        return true;
+      },
+    );
+  });
+
   it('rejects a duplicate graph-id, because @key is a real constraint', async () => {
     await repository.createGraph({ graphId: 'g-1', graphName: 'First' });
     await assert.rejects(() =>
