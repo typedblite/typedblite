@@ -91,10 +91,40 @@ export class DocumentStoreRuntimeModule {
  * failure appears the moment something **constructs** one, which is here.
  */
 async function loadSqliteEngine(): Promise<new (location?: string) => SqliteEngine> {
-  const importEsm = new Function('specifier', 'return import(specifier);') as (
-    specifier: string,
-  ) => Promise<{ SqliteEngine: new (location?: string) => SqliteEngine }>;
-  const runtime = await importEsm('@lean-agile-os/typeqlite-runtime');
+  type Runtime = { SqliteEngine: new (location?: string) => SqliteEngine };
+  const specifier = '@lean-agile-os/typeqlite-runtime';
+
+  // 🔴 **Try the real import, then fall back — the same two-loader problem `typedb-database.ts`
+  // carries, and the second copy of it.** Under `module: commonjs` a plain `import()` is
+  // downlevelled to `require` and fails on an ESM-only package, which is what `new Function` hides
+  // it from. Under a real ESM loader the trick is what breaks: a function built that way has no
+  // dynamic-import callback. Attempting the import is the only honest test of which world this is.
+  let runtime: Runtime;
+  try {
+    // 🔴 A **literal**, not `specifier`. Webpack cannot statically analyse a variable request
+    // and warns "critical dependency: the request of a dependency is an expression", which
+    // also stops `webpackIgnore` applying to it.
+    runtime = await import(
+      /* webpackIgnore: true */ '@lean-agile-os/typeqlite-runtime'
+    );
+  } catch (nativeError) {
+    try {
+      runtime = await (
+        new Function('specifier', 'return import(specifier);') as (
+          specifier: string,
+        ) => Promise<Runtime>
+      )(specifier);
+    } catch (trickError) {
+      const reason = (error: unknown) =>
+        error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `Could not load ${specifier}. ` +
+          `Native import: ${reason(nativeError)}. ` +
+          `CommonJS fallback: ${reason(trickError)}.`,
+      );
+    }
+  }
+
   return runtime.SqliteEngine;
 }
 

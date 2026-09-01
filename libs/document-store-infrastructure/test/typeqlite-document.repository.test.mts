@@ -6,7 +6,7 @@
  * mistake `singularity`'s store made four times: its first real use of the read path found it 175
  * documents short.
  */
-import { describe, it, before, after } from 'node:test';
+import { describe, it, beforeAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,7 +29,7 @@ const titleOf = (markdown: string) =>
 describe('TypeQliteDocumentRepository', () => {
   let repository: TypeQliteDocumentRepository;
 
-  before(async () => {
+  beforeAll(async () => {
     const store = await createDocumentStore({
       name: 'document-store-test',
       engine: new SqliteEngine(':memory:'),

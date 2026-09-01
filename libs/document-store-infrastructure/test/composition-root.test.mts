@@ -1,3 +1,9 @@
+// 🔴 **Historical from 2026-09-01: there is no Jest in this repository any more.** The comments
+// below argue for one runner over another — `tsx`/`node:test` against `ts-jest` — and that choice
+// no longer exists: every suite runs under Vitest, with SWC supplying the `emitDecoratorMetadata`
+// esbuild cannot and Node's real resolution supplying `node:sqlite`. The *reasoning* is kept
+// because it is why the replacement had to satisfy both constraints at once, not because the
+// split it describes is still real. See ADR-028.
 /**
  * The `document-store` composition root, resolved under **tsx**.
  *
@@ -26,7 +32,7 @@
  * is what a foreign root imports.
  */
 import 'reflect-metadata';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';

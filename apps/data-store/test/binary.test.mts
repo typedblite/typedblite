@@ -1,4 +1,4 @@
-import { describe, it, before, after } from 'node:test';
+import { describe, it, beforeAll, afterAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -55,11 +55,11 @@ const markProject = (root) => {
 
 let project;
 let bare;
-before(() => {
+beforeAll(() => {
   project = markProject(mkdtempSync(join(tmpdir(), 'data-store-project-')));
   bare = mkdtempSync(join(tmpdir(), 'data-store-bare-'));
 });
-after(() => {
+afterAll(() => {
   rmSync(project, { recursive: true, force: true });
   rmSync(bare, { recursive: true, force: true });
 });

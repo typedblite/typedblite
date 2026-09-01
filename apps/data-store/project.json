@@ -9,23 +9,17 @@
   ],
   "targets": {
     "test": {
+      "executor": "nx:run-commands",
       "dependsOn": [
         "^build",
         "build"
       ],
-      "executor": "nx:run-commands",
       "outputs": [
         "{workspaceRoot}/coverage/{projectRoot}"
       ],
       "options": {
-        "cwd": "apps/platform/data-store",
-        "env": {
-          "NODE_OPTIONS": "--experimental-vm-modules",
-          "TSX_TSCONFIG_PATH": "../../../tsconfig.base.json"
-        },
-        "commands": [
-          "node --import tsx --test \"test/**/*.test.mts\""
-        ]
+        "command": "vitest run",
+        "cwd": "apps/platform/data-store"
       }
     },
     "build": {
