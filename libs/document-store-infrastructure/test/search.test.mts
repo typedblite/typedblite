@@ -5,7 +5,7 @@
  * text goes through FTS5 and facets through exact TypeQL match (ADR-024 D7/D8). A suite that only
  * checked "some rows came back" would pass with either half broken.
  */
-import { describe, it, before } from 'node:test';
+import { describe, it, beforeAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -76,7 +76,7 @@ const idsOf = (hits: readonly { documentId: string }[]) =>
 describe('DocumentStore search', () => {
   let repository: TypeQliteDocumentRepository;
 
-  before(async () => {
+  beforeAll(async () => {
     const store = await createDocumentStore({
       name: 'document-store-search-test',
       engine: new SqliteEngine(':memory:'),

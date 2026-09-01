@@ -1,3 +1,9 @@
+// 🔴 **Historical from 2026-09-01: there is no Jest in this repository any more.** The comments
+// below argue for one runner over another — `tsx`/`node:test` against `ts-jest` — and that choice
+// no longer exists: every suite runs under Vitest, with SWC supplying the `emitDecoratorMetadata`
+// esbuild cannot and Node's real resolution supplying `node:sqlite`. The *reasoning* is kept
+// because it is why the replacement had to satisfy both constraints at once, not because the
+// split it describes is still real. See ADR-028.
 /**
  * The four transports, exercised through the **real** buses.
  *
@@ -9,7 +15,7 @@
  * `tsx`/esbuild does not, and a Nest DI failure is invisible under it.
  */
 import 'reflect-metadata';
-import { describe, it, before, after } from 'node:test';
+import { describe, it, beforeAll, afterAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -56,7 +62,7 @@ describe('data-store transports', () => {
   let api: INestApplication;
   let base: string;
 
-  before(async () => {
+  beforeAll(async () => {
     root = await markedDirectory();
     process.env['DATA_STORE_PORT'] = '0';
     api = await runApi({ cwd: root });
@@ -65,7 +71,7 @@ describe('data-store transports', () => {
     base = `http://127.0.0.1:${port}/api/data-store`;
   });
 
-  after(async () => {
+  afterAll(async () => {
     await api.close();
     delete process.env['DATA_STORE_PORT'];
     await rm(root, { recursive: true, force: true });

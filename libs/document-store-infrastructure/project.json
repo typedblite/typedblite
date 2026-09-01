@@ -20,23 +20,16 @@
       }
     },
     "test": {
+      "executor": "nx:run-commands",
       "dependsOn": [
         "^build"
       ],
-      "executor": "nx:run-commands",
       "outputs": [
         "{workspaceRoot}/coverage/{projectRoot}"
       ],
       "options": {
-        "cwd": "libs/platform/document-store/infrastructure",
-        "env": {
-          "NODE_OPTIONS": "--experimental-vm-modules",
-          "TSX_TSCONFIG_PATH": "../../../../tsconfig.base.json"
-        },
-        "commands": [
-          "node --import tsx --test \"test/**/*.test.mts\""
-        ],
-        "parallel": false
+        "command": "vitest run",
+        "cwd": "libs/platform/document-store/infrastructure"
       }
     }
   }
