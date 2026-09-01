@@ -34,10 +34,39 @@ export interface GraphEdge {
   readonly targetNodeId: string;
 }
 
+/**
+ * The tool exit code a transport reports when an operation was **refused** rather than broken.
+ *
+ * 🔴 The value is `TOOL_EXIT_CODES.conflict`, duplicated rather than imported: this is a `type:domain`
+ * package, and depending on the tooling runtime to name a number would point the dependency the
+ * wrong way. `CqrsToolRuntime` reads `error.exitCode` when an error carries one, and defaults to
+ * `failure` when it does not — so this is the domain saying "refused", not the domain knowing about
+ * transports.
+ */
+const REFUSED = 3;
+
 export class GraphStoreError extends Error {
-  public constructor(message: string) {
+  public constructor(
+    message: string,
+    /** Reported as `error.code`, so a caller can branch on it rather than on the message. */
+    public readonly code = 'graph-store-error',
+    /** Omitted unless the domain knows the operation was refused rather than broken. */
+    public readonly exitCode?: number,
+  ) {
     super(message);
     this.name = 'GraphStoreError';
+  }
+}
+
+/** A graph already holds this id — the same refusal, for the sibling context. */
+export class DuplicateGraphError extends GraphStoreError {
+  public constructor(graphId: string) {
+    super(
+      `A graph with id "${graphId}" already exists.`,
+      'duplicate-graph',
+      REFUSED,
+    );
+    this.name = 'DuplicateGraphError';
   }
 }
 

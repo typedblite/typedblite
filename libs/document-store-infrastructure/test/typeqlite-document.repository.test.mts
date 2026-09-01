@@ -154,6 +154,38 @@ describe('TypeQliteDocumentRepository', () => {
     assert.deepEqual(found?.facets, [{ name: 'quote', value: 'a "quoted" value' }]);
   });
 
+  /**
+   * 🔴 The refusal a caller must be able to branch on. This used to reach a transport as a generic
+   * `HANDLER_FAILURE` carrying the engine's `[CNT9] Constraint '@unique' has been violated`, so
+   * "that id exists" and "the store is broken" were the same code — with the message as their only
+   * difference, which is what the shared documentation tells callers never to read.
+   */
+  it('rejects a duplicate document-id with a code, not just a message', async () => {
+    const id = namespacedId('planning/duplicate-coded');
+    const document: StoredDocument = {
+      documentId: id,
+      title: 'First',
+      kind: 'note',
+      path: 'docs/planning/duplicate-coded.md',
+      body: 'first',
+      facets: [],
+      tags: [],
+    };
+    await repository.add(document);
+
+    await assert.rejects(
+      () => repository.add(document),
+      (error: Error & { code?: string; exitCode?: number }) => {
+        assert.equal(error.code, 'duplicate-document');
+        // The domain knows this was refused rather than broken; `3` is the conflict exit code.
+        assert.equal(error.exitCode, 3);
+        assert.match(error.message, /already exists/);
+        assert.doesNotMatch(error.message, /CNT9/, 'the engine message must not be the contract');
+        return true;
+      },
+    );
+  });
+
   it('rejects a duplicate document-id, because @key is a real constraint', async () => {
     const id = namespacedId('planning/duplicate');
     const document: StoredDocument = {

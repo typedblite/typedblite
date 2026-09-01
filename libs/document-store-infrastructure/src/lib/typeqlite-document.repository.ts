@@ -3,6 +3,7 @@ import {
   TypeDbDatabase,
   typeQlValue,
   requiredRowString,
+  isUniqueConstraintViolation,
   type EmbeddedDatabase,
   type TypeDbRow,
 } from '@lean-agile-os/persistence-infrastructure';
@@ -12,6 +13,7 @@ import {
   assertDocumentIsWellFormed,
   DEFAULT_SEARCH_LIMIT,
   DocumentRepository,
+  DuplicateDocumentError,
   facetFromAttribute,
   facetToAttribute,
   normaliseFacet,
@@ -99,6 +101,21 @@ export class TypeQliteDocumentRepository extends DocumentRepository {
     const clean = normalised(document);
     assertDocumentIsWellFormed(clean);
 
+    // 🔴 The engine's own `[CNT9] Constraint '@unique' has been violated` reached a caller as a
+    // generic `HANDLER_FAILURE`, so a duplicate was indistinguishable from a broken store by
+    // anything except its message. `isUniqueConstraintViolation` already existed for exactly this —
+    // IAM uses it — and this store should have used it from the start.
+    try {
+      return await this.insert(clean);
+    } catch (error) {
+      if (isUniqueConstraintViolation(error, 'doc-id')) {
+        throw new DuplicateDocumentError(clean.documentId);
+      }
+      throw error;
+    }
+  }
+
+  private async insert(clean: StoredDocument): Promise<DocumentWriteOutcome> {
     const facets = clean.facets
       .map((facet) => `\n        has doc-facet ${typeQlValue(facetToAttribute(facet))},`)
       .join('');

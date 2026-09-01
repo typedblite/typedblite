@@ -6,10 +6,12 @@ import {
   type TypeDbRow,
   type WriteOutcome,
   requiredRowString,
+  isUniqueConstraintViolation,
 } from '@lean-agile-os/persistence-infrastructure';
 import {
   assertEdgeIsWellFormed,
   assertGraphIsWellFormed,
+  DuplicateGraphError,
   GraphRepository,
   type Graph,
   type GraphEdge,
@@ -68,11 +70,20 @@ export class TypeQliteGraphRepository extends GraphRepository {
 
   public async createGraph(graph: Graph): Promise<void> {
     assertGraphIsWellFormed(graph);
-    await this.database.execute(`
-      insert $g isa graph,
-        has graph-id ${typeQlValue(graph.graphId)},
-        has graph-name ${typeQlValue(graph.graphName)};
-    `);
+    // The sibling store's fix, applied here too: a duplicate is a *refusal*, and a caller should be
+    // able to tell it from a broken store by `error.code` rather than by reading the message.
+    try {
+      await this.database.execute(`
+        insert $g isa graph,
+          has graph-id ${typeQlValue(graph.graphId)},
+          has graph-name ${typeQlValue(graph.graphName)};
+      `);
+    } catch (error) {
+      if (isUniqueConstraintViolation(error, 'graph-id')) {
+        throw new DuplicateGraphError(graph.graphId);
+      }
+      throw error;
+    }
   }
 
   public async addNode(node: GraphNode): Promise<WriteOutcome> {
