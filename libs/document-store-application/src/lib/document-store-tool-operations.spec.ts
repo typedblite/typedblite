@@ -7,6 +7,7 @@ import {
 import {
   AddDocumentCommand,
   GetDocumentQuery,
+  RemoveDocumentCommand,
   SearchDocumentsQuery,
 } from './document-store-messages';
 import { createDocumentStoreToolOperations } from './document-store-tool-operations';
@@ -32,6 +33,7 @@ const DOCUMENT = {
 const VALID_INPUT: Record<string, Record<string, unknown>> = {
   'document.add': { document: DOCUMENT },
   'document.get': { documentId: DOCUMENT.documentId },
+  'document.remove': { documentId: DOCUMENT.documentId },
   'document.search': { criteria: { text: 'replication', kind: 'adr' } },
 };
 
@@ -60,6 +62,7 @@ describe('createDocumentStoreToolOperations', () => {
       [
         AddDocumentCommand.name,
         GetDocumentQuery.name,
+        RemoveDocumentCommand.name,
         SearchDocumentsQuery.name,
       ].sort(),
     );
@@ -78,6 +81,7 @@ describe('createDocumentStoreToolOperations', () => {
     it.each([
       ['document.add', 'command', AddDocumentCommand],
       ['document.get', 'query', GetDocumentQuery],
+      ['document.remove', 'command', RemoveDocumentCommand],
       ['document.search', 'query', SearchDocumentsQuery],
     ] as const)('dispatches %s on the %s bus', async (name, kind, Message) => {
       const { commandBus, queryBus, tool } = runtime();
@@ -92,14 +96,14 @@ describe('createDocumentStoreToolOperations', () => {
       expect(other.received).toHaveLength(0);
     });
 
-    it('dispatches all three, one on the command bus and two on the query bus', async () => {
+    it('dispatches all four, two on the command bus and two on the query bus', async () => {
       const { commandBus, queryBus, tool } = runtime();
 
       for (const operation of operations) {
         await tool.dispatch(operation.name, VALID_INPUT[operation.name]);
       }
 
-      expect(commandBus.received).toHaveLength(1);
+      expect(commandBus.received).toHaveLength(2);
       expect(queryBus.received).toHaveLength(2);
     });
   });

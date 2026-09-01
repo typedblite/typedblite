@@ -71,6 +71,7 @@ describe('the data-store binary, run from outside this repository', () => {
     assert.equal(code, 0);
     assert.match(stdout, /document\.add/);
     assert.match(stdout, /document\.search/);
+    assert.match(stdout, /document\.remove/);
     assert.match(stdout, /graph\.create/, 'graph operations must be reachable through data-store');
     assert.match(stdout, /graph\.edge\.list/);
   });

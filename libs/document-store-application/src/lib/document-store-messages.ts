@@ -14,3 +14,7 @@ export class GetDocumentQuery {
 export class SearchDocumentsQuery {
   public constructor(public readonly criteria: DocumentSearchCriteria) {}
 }
+
+export class RemoveDocumentCommand {
+  public constructor(public readonly documentId: string) {}
+}
