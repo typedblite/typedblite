@@ -16,6 +16,7 @@ import type {
 import {
   AddDocumentCommand,
   GetDocumentQuery,
+  RemoveDocumentCommand,
   SearchDocumentsQuery,
 } from './document-store-messages';
 import { DOCUMENT_REPOSITORY } from './document-repository.token';
@@ -69,8 +70,22 @@ export class SearchDocumentsHandler
   }
 }
 
+@CommandHandler(RemoveDocumentCommand)
+export class RemoveDocumentHandler
+  implements ICommandHandler<RemoveDocumentCommand>
+{
+  public constructor(
+    @Inject(DOCUMENT_REPOSITORY) private readonly repository: DocumentRepository,
+  ) {}
+
+  public async execute({ documentId }: RemoveDocumentCommand): Promise<void> {
+    await this.repository.remove(documentId);
+  }
+}
+
 export const DOCUMENT_STORE_HANDLERS = [
   AddDocumentHandler,
   GetDocumentHandler,
   SearchDocumentsHandler,
+  RemoveDocumentHandler,
 ];

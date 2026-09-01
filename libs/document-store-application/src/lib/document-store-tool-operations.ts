@@ -13,6 +13,7 @@ import type {
 import {
   AddDocumentCommand,
   GetDocumentQuery,
+  RemoveDocumentCommand,
   SearchDocumentsQuery,
 } from './document-store-messages';
 
@@ -183,6 +184,22 @@ export function createDocumentStoreToolOperations(): readonly ToolOperationDescr
         documentId: requiredString(input, 'documentId', 'documentId', 'document.get'),
       }),
       createRequest: (input) => new GetDocumentQuery(input['documentId'] as string),
+    },
+    {
+      name: 'document.remove',
+      summary:
+        'Remove a document, so it can be added again. Removing something absent is a no-op',
+      kind: 'command',
+      validate: (input) => ({
+        documentId: requiredString(
+          input,
+          'documentId',
+          'documentId',
+          'document.remove',
+        ),
+      }),
+      createRequest: (input) =>
+        new RemoveDocumentCommand(input['documentId'] as string),
     },
     {
       name: 'document.search',
