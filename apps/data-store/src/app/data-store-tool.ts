@@ -1,0 +1,101 @@
+import {
+  CqrsToolRuntime,
+  type ToolOperationDescriptor,
+} from '@lean-agile-os/cqrs-tool-runtime';
+import { createDocumentStoreToolOperations } from '@lean-agile-os/document-store-application';
+import { createGraphStoreToolOperations } from '@lean-agile-os/graph-store-application';
+import {
+  WorkspaceError,
+  findWorkspace,
+  type Workspace,
+} from '@lean-agile-os/workspace';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { NestFactory } from '@nestjs/core';
+
+import { DataStoreRuntimeModule } from './data-store-runtime.module';
+
+export interface DataStoreTool {
+  readonly runtime: CqrsToolRuntime;
+  /**
+   * 🔴 **Closes both stores.** `.mvp/document-store/` and `.mvp/graph-store/` are separate SQLite
+   * files with separate locks, so a root that opened both holds both. A partial close leaves one
+   * behind, and the next invocation fails on a store it never opened.
+   */
+  readonly close: () => Promise<void>;
+}
+
+async function tryResolveWorkspace(): Promise<Workspace | undefined> {
+  const override = process.env['MVP_REPO_ROOT'];
+  try {
+    return await findWorkspace(override);
+  } catch (error) {
+    if (error instanceof WorkspaceError) return undefined;
+    throw error;
+  }
+}
+
+/**
+ * A descriptor that reports **why** it cannot run, instead of one that pretends not to exist.
+ *
+ * 🔴 Omitting domain operations in an unmarked directory makes `--help` lie and turns a workspace
+ * problem into "unknown operation", which sends the reader looking for a typo. `mvp` established
+ * this; the two roots agreeing matters more than either being clever.
+ */
+const unavailableWithoutWorkspace = (
+  operation: ToolOperationDescriptor,
+): ToolOperationDescriptor => ({
+  ...operation,
+  createRequest: () => {
+    throw new WorkspaceError(
+      `\`${operation.name}\` needs a Lean-Agile MVP project, and this directory is not one.\n` +
+        'Run `mvp init` in the project root to create one.',
+    );
+  },
+});
+
+/**
+ * 🔴 **Both descriptor lists, concatenated and otherwise untouched** — ADR-025 D2.
+ *
+ * Each descriptor keeps its own `validate` and `createRequest`, so there is no code between the
+ * transport and the context's own descriptor, and therefore no place for an argument shape to
+ * drift. `data-store document.search` and `document-store`'s `document.search` cannot diverge,
+ * because they are the same object.
+ */
+export function dataStoreOperations(): readonly ToolOperationDescriptor[] {
+  return [
+    ...createDocumentStoreToolOperations(),
+    ...createGraphStoreToolOperations(),
+  ];
+}
+
+export interface CreateDataStoreToolOptions {
+  /** Overrides workspace discovery. Tests pass a temporary marked directory. */
+  readonly cwd?: string;
+}
+
+export async function createDataStoreTool(
+  options: CreateDataStoreToolOptions = {},
+): Promise<DataStoreTool> {
+  // A root, or nothing. `cwd` overrides discovery; tests pass a temporary marked directory.
+  const root = options.cwd ?? (await tryResolveWorkspace())?.root;
+
+  const application = await NestFactory.createApplicationContext(
+    await DataStoreRuntimeModule.forWorkspace(
+      root ? { documents: { cwd: root }, graphs: { cwd: root } } : {},
+    ),
+    // 🔴 `abortOnError: false` is not optional. With Nest's default a bootstrap failure calls
+    // `process.exit(1)` itself, and combined with `logger: false` it prints NOTHING — the first run
+    // of `mvp`'s composition root exited 1 with zero bytes on both streams.
+    { logger: false, abortOnError: false },
+  );
+
+  const domain = dataStoreOperations();
+  return {
+    runtime: new CqrsToolRuntime({
+      commandBus: application.get(CommandBus),
+      queryBus: application.get(QueryBus),
+      operations: root ? domain : domain.map(unavailableWithoutWorkspace),
+    }),
+    close: () => application.close(),
+  };
+}

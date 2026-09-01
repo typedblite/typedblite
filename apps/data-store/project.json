@@ -1,0 +1,51 @@
+{
+  "name": "data-store",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/platform/data-store/src",
+  "projectType": "application",
+  "tags": [
+    "scope:platform",
+    "type:app"
+  ],
+  "targets": {
+    "test": {
+      "dependsOn": [
+        "^build",
+        "build"
+      ],
+      "executor": "nx:run-commands",
+      "outputs": [
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
+      "options": {
+        "cwd": "apps/platform/data-store",
+        "env": {
+          "NODE_OPTIONS": "--experimental-vm-modules",
+          "TSX_TSCONFIG_PATH": "../../../tsconfig.base.json"
+        },
+        "commands": [
+          "node --import tsx --test \"test/**/*.test.mts\"",
+          "node --test \"test/**/*.test.js\""
+        ],
+        "parallel": false
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "webpack-cli build",
+        "env": {
+          "NODE_ENV": "production"
+        },
+        "cwd": "apps/platform/data-store"
+      },
+      "configurations": {
+        "development": {
+          "env": {
+            "NODE_ENV": "development"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "@lean-agile-os/data-store-app",
+  "version": "0.0.1",
+  "private": true,
+  "bin": {
+    "data-store": "../../../dist/apps/platform/data-store/main.js"
+  }
+}

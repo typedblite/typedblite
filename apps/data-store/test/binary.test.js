@@ -1,0 +1,173 @@
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { execFile } = require('node:child_process');
+const { promisify } = require('node:util');
+const {
+  mkdtempSync,
+  rmSync,
+  existsSync,
+  writeFileSync,
+  mkdirSync,
+  readdirSync,
+} = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+
+const execFileAsync = promisify(execFile);
+const REPO = join(__dirname, '..', '..', '..', '..');
+const BIN = join(REPO, 'dist', 'apps', 'platform', 'data-store', 'main.js');
+
+/**
+ * `data-store`, driven as a real process from a project that is **not this repository**.
+ *
+ * 🔴 **"It composes" and "it composes anywhere" are different claims.** The seven tests in
+ * `composition-root.test.mts` all run inside this workspace and cannot catch what this file is for:
+ * MVP Workspace Init's packaged-asset defect was reachable **only** from outside, because a schema
+ * resolves from the source tree here and from `dist` everywhere else.
+ *
+ * 🔴 **Spawned, never imported.** Two of `mvp`'s three worst failures were invisible in-process — a
+ * `main` field pointing at a file that did not exist, and Nest aborting bootstrap with
+ * `logger: false` so the process exited 1 with **zero bytes on both streams**. A test that calls
+ * `runCli()` sees neither.
+ */
+const run = async (args, cwd) => {
+  try {
+    const { stdout, stderr } = await execFileAsync(process.execPath, [BIN, ...args], {
+      cwd,
+      env: { ...process.env, MVP_REPO_ROOT: cwd },
+    });
+    return { code: 0, stdout, stderr };
+  } catch (error) {
+    return { code: error.code ?? 1, stdout: error.stdout ?? '', stderr: error.stderr ?? '' };
+  }
+};
+const envelope = (stdout) => JSON.parse(stdout.trim().split('\n').pop());
+
+/** A marked project somewhere else entirely — the same marker `mvp init` writes. */
+const markProject = (root) => {
+  mkdirSync(join(root, '.mvp'), { recursive: true });
+  writeFileSync(
+    join(root, '.mvp', 'project.json'),
+    `${JSON.stringify({ version: 1, project: 'data-store-binary-test' }, null, 2)}\n`,
+  );
+  return root;
+};
+
+let project;
+let bare;
+before(() => {
+  project = markProject(mkdtempSync(join(tmpdir(), 'data-store-project-')));
+  bare = mkdtempSync(join(tmpdir(), 'data-store-bare-'));
+});
+after(() => {
+  rmSync(project, { recursive: true, force: true });
+  rmSync(bare, { recursive: true, force: true });
+});
+
+describe('the data-store binary, run from outside this repository', () => {
+  it('lists every operation from both contexts under one binary', async () => {
+    const { code, stdout } = await run(['--help'], project);
+
+    assert.equal(code, 0);
+    assert.match(stdout, /document\.add/);
+    assert.match(stdout, /document\.search/);
+    assert.match(stdout, /graph\.create/, 'graph operations must be reachable through data-store');
+    assert.match(stdout, /graph\.edge\.list/);
+  });
+
+  /**
+   * 🔴 **The test the packaged assets exist for, and it needs both surfaces to catch both.**
+   *
+   * `readSchemaFile` has no cwd-relative candidate any more, so a schema missing from
+   * `webpack.config.js` fails at database open. Shipping one of two would look entirely fine until
+   * whichever context was forgotten got used — which is why this exercises `document-store` **and**
+   * `graph-store` in the same directory rather than trusting one to stand for the other.
+   */
+  it('stores and finds a document, from a project that is not this repository', async () => {
+    const document = {
+      documentId: 'lean-agile-os:planning/outside/summary',
+      title: 'Written from elsewhere',
+      kind: 'summary',
+      path: 'docs/planning/outside/summary.md',
+      body: 'a body mentioning quiescence exactly once',
+      facets: [{ name: 'status', value: 'accepted' }],
+      tags: ['governance'],
+    };
+
+    const added = await run(
+      ['document.add', '--json', JSON.stringify({ document })],
+      project,
+    );
+    assert.equal(added.code, 0, added.stderr);
+    assert.equal(envelope(added.stdout).status, 'success');
+
+    const found = await run(
+      ['document.search', '--json', JSON.stringify({ criteria: { text: 'quiescence' } })],
+      project,
+    );
+    assert.equal(found.code, 0, found.stderr);
+    const hits = envelope(found.stdout).data;
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].title, 'Written from elsewhere');
+  });
+
+  it('creates and reads back a graph, in the same project', async () => {
+    const created = await run(
+      [
+        'graph.create',
+        '--json',
+        JSON.stringify({ graph: { graphId: 'g-outside', graphName: 'Outside' } }),
+      ],
+      project,
+    );
+    assert.equal(created.code, 0, created.stderr);
+
+    const got = await run(['graph.get', '--graphId', 'g-outside'], project);
+    assert.equal(got.code, 0, got.stderr);
+    assert.equal(envelope(got.stdout).data.graphName, 'Outside');
+  });
+
+  it('puts both stores beneath the project marker, and writes nothing into this repository', () => {
+    const beneathMarker = readdirSync(join(project, '.mvp'));
+
+    assert.ok(beneathMarker.includes('document-store'));
+    assert.ok(beneathMarker.includes('graph-store'));
+    assert.equal(existsSync(join(project, '.data')), false);
+    assert.equal(
+      existsSync(join(REPO, 'apps', 'platform', 'data-store', '.mvp')),
+      false,
+      'the binary must not create state beside its own source',
+    );
+  });
+
+  /**
+   * 🔴 A workspace problem must read as one. Omitting domain operations in an unmarked directory
+   * would make `--help` lie and turn this into "unknown operation", sending the reader after a typo.
+   */
+  it('fails a domain operation in an unmarked directory with the mvp init message', async () => {
+    const { code, stdout, stderr } = await run(
+      ['document.get', '--documentId', 'lean-agile-os:nothing'],
+      bare,
+    );
+
+    assert.notEqual(code, 0);
+    const output = `${stdout}${stderr}`;
+    assert.match(output, /mvp init/);
+    assert.doesNotMatch(output, /at Object\./, 'a stack trace is not a usable message');
+  });
+
+  it('still lists every operation in an unmarked directory', async () => {
+    const { code, stdout } = await run(['--help'], bare);
+
+    assert.equal(code, 0);
+    assert.match(stdout, /document\.add/);
+    assert.match(stdout, /graph\.create/);
+  });
+
+  it('distinguishes an unknown operation from a workspace failure', async () => {
+    const { code, stdout } = await run(['document.nonsense'], project);
+
+    assert.notEqual(code, 0);
+    assert.equal(envelope(stdout).error.code, 'UNKNOWN_OPERATION');
+  });
+});
