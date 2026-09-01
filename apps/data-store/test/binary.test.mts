@@ -1,20 +1,20 @@
-const { describe, it, before, after } = require('node:test');
-const assert = require('node:assert/strict');
-const { execFile } = require('node:child_process');
-const { promisify } = require('node:util');
-const {
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import {
   mkdtempSync,
   rmSync,
   existsSync,
   writeFileSync,
   mkdirSync,
   readdirSync,
-} = require('node:fs');
-const { tmpdir } = require('node:os');
-const { join } = require('node:path');
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const execFileAsync = promisify(execFile);
-const REPO = join(__dirname, '..', '..', '..', '..');
+const REPO = join(import.meta.dirname, '..', '..', '..', '..');
 const BIN = join(REPO, 'dist', 'apps', 'platform', 'data-store', 'main.js');
 
 /**
