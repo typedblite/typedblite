@@ -226,15 +226,32 @@ export function createDocumentStoreToolOperations(): readonly ToolOperationDescr
             `document.search needs a string 'criteria.kind'; received ${describe(kind)}.`,
           );
         }
-        return {
-          criteria: {
-            ...(text === undefined ? {} : { text: text as string }),
-            ...(kind === undefined ? {} : { kind: kind as DocumentKind }),
-            ...(limit === undefined ? {} : { limit: limit as number }),
-            tags: tags(criteria, 'criteria.tags', 'document.search'),
-            facets: facets(criteria, 'criteria.facets', 'document.search'),
-          } satisfies DocumentSearchCriteria,
-        };
+        const built = {
+          ...(text === undefined ? {} : { text: text as string }),
+          ...(kind === undefined ? {} : { kind: kind as DocumentKind }),
+          ...(limit === undefined ? {} : { limit: limit as number }),
+          tags: tags(criteria, 'criteria.tags', 'document.search'),
+          facets: facets(criteria, 'criteria.facets', 'document.search'),
+        } satisfies DocumentSearchCriteria;
+        // 🔴 Rejected here, not only in the domain. `assertCriteriaAreUsable` throws a
+        // `DocumentStoreError`, which `dispatch` can only report as a generic `HANDLER_FAILURE` at
+        // exit 1 — so empty criteria arrived as a *failure* while every other bad input arrived as
+        // `INVALID_INPUT` at exit 2. A caller branching on `error.code` could not tell "you asked
+        // nothing" from "the store broke". The domain guard stays; it answers to callers that never
+        // pass through a transport.
+        if (
+          !built.text?.trim() &&
+          !built.kind &&
+          built.tags.length === 0 &&
+          built.facets.length === 0
+        ) {
+          invalid(
+            'document.search needs at least one of: criteria.text, criteria.kind, criteria.tags, ' +
+              'criteria.facets. Empty criteria would return the whole corpus, which is never what ' +
+              'a caller meant.',
+          );
+        }
+        return { criteria: built };
       },
       createRequest: (input) =>
         new SearchDocumentsQuery(input['criteria'] as DocumentSearchCriteria),

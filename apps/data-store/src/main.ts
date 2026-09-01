@@ -12,10 +12,28 @@ import { createDataStoreTool } from './app/data-store-tool';
  * them, so `data-store document.search` is `document-store`'s own `document.search` — the root
  * translates nothing.
  */
+/**
+ * 🔴 **`--cli` is stripped, because the npm script passes it.**
+ *
+ * `runOneShot` takes the **first** argument as the operation name and rejects anything starting
+ * with `-`, so `npm run data-store -- <operation>` — which expands to `main.js --cli <operation>` — failed with
+ * `INVALID_ARGUMENTS: An operation is required` and exit 2. The operation was right there, one
+ * position further along.
+ *
+ * `scm` has always filtered it (`argv.filter((a) => a !== '--cli')`) because it has four transports
+ * and needs the flag to choose one. This app has **one** transport, so the flag carries no meaning
+ * here — but the script still passes it, and an argument that means nothing must be ignored rather
+ * than mistaken for an operation.
+ *
+ * Found on 2026-09-01 while writing [`docs/apps/data-store/README.md`], by running the command that page documents.
+ */
+const withoutModeFlags = (argv: readonly string[]): readonly string[] =>
+  argv.filter((argument) => argument !== '--cli');
+
 export async function runCli(argv: readonly string[]): Promise<number> {
   const tool = await createDataStoreTool();
   try {
-    return await runOneShot(tool.runtime, argv);
+    return await runOneShot(tool.runtime, withoutModeFlags(argv));
   } finally {
     // 🔴 Both stores. `.mvp/document-store/` and `.mvp/graph-store/` are separate SQLite files with
     // separate locks; a partial close leaves one behind and the next invocation fails on a store it

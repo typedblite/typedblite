@@ -65,6 +65,20 @@ after(() => {
 });
 
 describe('the data-store binary, run from outside this repository', () => {
+  /**
+   * 🔴 `npm run data-store -- <operation>` expands to `main.js --cli <operation>`, and `runOneShot`
+   * takes the **first** argument as the operation and rejects anything starting with `-`. So the
+   * script failed with `INVALID_ARGUMENTS: An operation is required` while the operation sat one
+   * position further along. Found on 2026-09-01 by running the command `docs/apps/data-store`
+   * documents.
+   */
+  it('accepts the --cli flag its own npm script passes', async () => {
+    const { code, stdout } = await run(['--cli', 'graph.get', '--graphId', 'absent'], project);
+
+    assert.equal(code, 0);
+    assert.equal(envelope(stdout).operation, 'graph.get');
+  });
+
   it('lists every operation from both contexts under one binary', async () => {
     const { code, stdout } = await run(['--help'], project);
 
