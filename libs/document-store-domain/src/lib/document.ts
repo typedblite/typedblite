@@ -107,6 +107,16 @@ export abstract class DocumentRepository {
   abstract search(
     criteria: DocumentSearchCriteria,
   ): Promise<readonly DocumentSearchHit[]>;
+  /**
+   * Remove a document, so it can be added again.
+   *
+   * 🔴 **`add` still refuses a duplicate `doc-id`**, and that is deliberate: `@key` is a real
+   * constraint and silently overwriting on `add` would make it a suggestion. Re-ingesting a corpus
+   * that changes daily is `remove` then `add`, which says out loud that the old revision is being
+   * replaced. Removing something absent is a no-op, not an error — a caller re-ingesting has no
+   * reason to know which documents it has seen before.
+   */
+  abstract remove(documentId: string): Promise<void>;
 }
 
 export class DocumentStoreError extends Error {

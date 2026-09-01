@@ -273,6 +273,14 @@ ${patterns.join('\n')}
       : undefined;
   }
 
+  /** Removing something absent is a no-op — a re-ingest has no reason to know what it has seen. */
+  public async remove(documentId: string): Promise<void> {
+    await this.database.execute(`
+      match $d isa document, has doc-id ${typeQlValue(documentId)};
+      delete $d;
+    `);
+  }
+
   /** One row per value, or none. Sorted, so a round trip is comparable rather than merely equal. */
   private async repeated(
     documentId: string,

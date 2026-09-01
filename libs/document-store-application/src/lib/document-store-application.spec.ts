@@ -35,6 +35,7 @@ describe('DocumentStoreApplicationModule', () => {
     // implements the port in full anyway, because a partial double is how a port grows a method
     // that nothing notices is unimplemented.
     search: async () => [],
+    remove: async (id: string) => void stored.delete(id),
   };
 
   const context = async () => {
