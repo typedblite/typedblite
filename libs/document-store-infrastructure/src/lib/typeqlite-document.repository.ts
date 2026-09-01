@@ -7,7 +7,11 @@ import {
   type EmbeddedDatabase,
   type TypeDbRow,
 } from '@lean-agile-os/persistence-infrastructure';
-import { SqliteEngine } from '@lean-agile-os/typeqlite-runtime';
+// 🔴 **`import type`, because the runtime module loads this library dynamically.** A dynamic
+// `import()` marks a library lazy-loaded, and `@nx/enforce-module-boundaries` then forbids a
+// *static* import of it elsewhere. `SqliteEngine` is only ever a type here — it is constructed in
+// `document-store-runtime.module.ts` — so a type-only import is both legal and honest.
+import type { SqliteEngine } from '@lean-agile-os/typeqlite-runtime';
 import {
   assertCriteriaAreUsable,
   assertDocumentIsWellFormed,

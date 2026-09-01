@@ -6,7 +6,7 @@
  * mistake `singularity`'s store made four times: its first real use of the read path found it 175
  * documents short.
  */
-import { describe, it, beforeAll, afterAll } from 'vitest';
+import { describe, it, beforeAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
