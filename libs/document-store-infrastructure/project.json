@@ -1,0 +1,43 @@
+{
+  "name": "document-store-infrastructure",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/platform/document-store/infrastructure/src",
+  "projectType": "library",
+  "tags": [
+    "scope:platform",
+    "type:infrastructure"
+  ],
+  "targets": {
+    "build": {
+      "executor": "@nx/js:swc",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "options": {
+        "outputPath": "dist/libs/platform/document-store/infrastructure",
+        "main": "libs/platform/document-store/infrastructure/src/index.ts",
+        "tsConfig": "libs/platform/document-store/infrastructure/tsconfig.lib.json"
+      }
+    },
+    "test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "executor": "nx:run-commands",
+      "outputs": [
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
+      "options": {
+        "cwd": "libs/platform/document-store/infrastructure",
+        "env": {
+          "NODE_OPTIONS": "--experimental-vm-modules",
+          "TSX_TSCONFIG_PATH": "../../../../tsconfig.base.json"
+        },
+        "commands": [
+          "node --import tsx --test \"test/**/*.test.mts\""
+        ],
+        "parallel": false
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+# DocumentStore's schema — ADR-024.
+#
+# 🔴 **No relations, and that is a replication decision rather than a modelling preference.**
+# A TypeQL relation with no `@key` falls back to a rowid identity and cannot replicate: identity in
+# the change log is the `@key` value (ADR-020 D10), and `thing.iid` is `last_insert_rowid()`, so two
+# nodes both call their first row 1. All four relations in the skills schema are affected by this.
+# A facet has no natural key — `(document, name, value)` would have to be synthesised into a string
+# to key on, at which point it is an attribute wearing a relation's costume. So it stays an
+# attribute.
+#
+# 🔴 `doc-tag` is named to match `FullTextIndex`'s `/(^|-)tags?$/`, which is what makes tags
+# searchable without a second index (ADR-024 D8). Renaming it is a re-index, not a rename.
+
+define
+
+attribute doc-id, value string;
+attribute doc-title, value string;
+attribute doc-kind, value string;
+attribute doc-path, value string;
+attribute doc-body, value string;
+# `name:value`, normalised lower-case at ingest. Repeated: zero or more per document.
+attribute doc-facet, value string;
+attribute doc-tag, value string;
+
+# One entity type for every kind of document. A phase checklist owns five attributes and no facets;
+# an ADR owns five and six. Neither is special-cased, which is the whole decision.
+#
+# 🔴 `@key` compiles to `UNIQUE INDEX ON attr(value) WHERE type = 'doc-id'` — uniqueness is per
+# *attribute type*, across every entity owning it, not per entity type. So `doc-id` may never be
+# reused as an ordinary reference on another entity; `graph-store`'s schema carries the same warning
+# and pays it with a separate `owning-graph-id`.
+entity document,
+    owns doc-id @key,
+    owns doc-title,
+    owns doc-kind,
+    owns doc-path,
+    owns doc-body,
+    owns doc-facet,
+    owns doc-tag;
