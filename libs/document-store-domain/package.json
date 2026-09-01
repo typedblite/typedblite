@@ -1,0 +1,11 @@
+{
+  "name": "@lean-agile-os/document-store-domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "dependencies": {
+    "@lean-agile-os/persistence-domain": "0.1.0"
+  }
+}

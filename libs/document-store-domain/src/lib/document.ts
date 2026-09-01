@@ -1,0 +1,205 @@
+import type { ExecutionDiagnostic } from '@lean-agile-os/persistence-domain';
+
+/**
+ * The DocumentStore bounded context's model — fixed by
+ * [ADR-024](../../../../../../docs/architecture/adr-024-a-generic-document-model-on-typeqlite.md).
+ *
+ * 🔴 **Generic, and the discipline is the point.** Its first consumer is this repository's own
+ * documentation, which is exactly why nothing here may learn what an ADR is. The corpus survey found
+ * **158 of 225 documents carry no structured fields at all** — a model with `status`, `date` and
+ * `deciders` as attributes fits the 26 ADRs and fails the rest.
+ */
+
+/** The kinds seen in the corpus survey. `note` is the escape hatch, not a default. */
+export type DocumentKind =
+  | 'adr'
+  | 'standard'
+  | 'feature'
+  | 'checklist'
+  | 'summary'
+  | 'initiative'
+  | 'content'
+  | 'vision'
+  | 'note';
+
+/** One piece of optional metadata, stored as `name:value` (ADR-024 D2). */
+export interface DocumentFacet {
+  readonly name: string;
+  readonly value: string;
+}
+
+/**
+ * 🔴 **`StoredDocument`, not `Document`.**
+ *
+ * `dom` is in `tsconfig.base.json`'s `lib`, so a domain type called `Document` shadows the global
+ * one — and an un-imported `Document` in a spec resolves silently to the DOM type instead of
+ * failing to compile. A name collision that type-checks is worse than one that does not.
+ */
+export interface StoredDocument {
+  /** `lean-agile-os:<local-id>` — the `@key`, and the identity replication agrees on. */
+  readonly documentId: string;
+  readonly title: string;
+  readonly kind: DocumentKind;
+  /** 🔴 Repository-relative path. **Path is data** (ADR-024 D3), not provenance. */
+  readonly path: string;
+  readonly body: string;
+  /** Zero or more. Empty is the normal case — 158 of 225 documents have none. */
+  readonly facets: readonly DocumentFacet[];
+  readonly tags: readonly string[];
+}
+
+export interface DocumentWriteOutcome {
+  readonly diagnostics: readonly ExecutionDiagnostic[];
+}
+
+/** The port. Infrastructure implements it; nothing here knows about SQLite or TypeQL. */
+export abstract class DocumentRepository {
+  abstract add(document: StoredDocument): Promise<DocumentWriteOutcome>;
+  abstract get(documentId: string): Promise<StoredDocument | undefined>;
+}
+
+export class DocumentStoreError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = 'DocumentStoreError';
+  }
+}
+
+export const ID_NAMESPACE = 'lean-agile-os';
+
+/**
+ * `lean-agile-os:<local-id>` (ADR-024 D5).
+ *
+ * 🔴 The namespace exists so federation stays possible. `singularity`'s `docs-store` ids are
+ * `adr-<NNN>-<slug>` with no repository prefix, so *its* ADR-020 and *this* repository's collide by
+ * number. Merging the two corpora is out of scope and may never happen — an id scheme that
+ * **forecloses** it would be a decision made by accident.
+ */
+export function namespacedId(localId: string): string {
+  const trimmed = localId.trim();
+  if (!trimmed) {
+    throw new DocumentStoreError('A document needs a local id to be namespaced.');
+  }
+  // Idempotent: re-namespacing an id must not produce `lean-agile-os:lean-agile-os:…`, which would
+  // be a second identity for the same document and would replicate as one.
+  return trimmed.startsWith(`${ID_NAMESPACE}:`)
+    ? trimmed
+    : `${ID_NAMESPACE}:${trimmed}`;
+}
+
+/**
+ * 🔴 **Lower-cased and trimmed, key and value both** (ADR-024 D4).
+ *
+ * `singularity`'s `docs-store` stores ADR status capitalised — `Accepted` — and its Nouveau index
+ * makes capitalised values unqueryable, so the filter returns **nothing at all** rather than
+ * erroring. A search that silently returns zero rows is indistinguishable from a corpus with no
+ * matches.
+ *
+ * FTS5's `unicode61` tokenizer folds case, so the text path here would not reproduce that. This is
+ * normalised anyway because `doc-facet` is also read by **exact TypeQL match**, and that path is
+ * case-sensitive. The presentation form belongs to whoever renders it.
+ */
+export function normaliseFacet(facet: DocumentFacet): DocumentFacet {
+  const name = facet.name.trim().toLowerCase();
+  const value = facet.value.trim().toLowerCase();
+  if (!name) {
+    throw new DocumentStoreError('A facet needs a name.');
+  }
+  if (name.includes(':')) {
+    throw new DocumentStoreError(
+      `Facet name "${facet.name}" contains ':', which separates name from value in storage.`,
+    );
+  }
+  return { name, value };
+}
+
+export function normaliseTag(tag: string): string {
+  const normalised = tag.trim().toLowerCase();
+  if (!normalised) {
+    throw new DocumentStoreError('A tag cannot be blank.');
+  }
+  return normalised;
+}
+
+/** `name:value`, the single string a `doc-facet` attribute holds. */
+export function facetToAttribute(facet: DocumentFacet): string {
+  const { name, value } = normaliseFacet(facet);
+  return `${name}:${value}`;
+}
+
+export function facetFromAttribute(attribute: string): DocumentFacet {
+  const separator = attribute.indexOf(':');
+  if (separator < 0) {
+    throw new DocumentStoreError(
+      `Stored facet "${attribute}" has no ':' separating name from value.`,
+    );
+  }
+  return {
+    name: attribute.slice(0, separator),
+    value: attribute.slice(separator + 1),
+  };
+}
+
+const KINDS: readonly DocumentKind[] = [
+  'adr',
+  'standard',
+  'feature',
+  'checklist',
+  'summary',
+  'initiative',
+  'content',
+  'vision',
+  'note',
+];
+
+export function assertDocumentIsWellFormed(document: StoredDocument): void {
+  if (!document.documentId.trim()) {
+    throw new DocumentStoreError(
+      'A document needs a document-id — it is the key replication agrees on.',
+    );
+  }
+  if (!document.documentId.startsWith(`${ID_NAMESPACE}:`)) {
+    throw new DocumentStoreError(
+      `Document id "${document.documentId}" is not namespaced. Build it with namespacedId().`,
+    );
+  }
+  if (!document.title.trim()) {
+    throw new DocumentStoreError(`Document "${document.documentId}" needs a title.`);
+  }
+  if (!document.path.trim()) {
+    throw new DocumentStoreError(
+      `Document "${document.documentId}" needs a path — path is data, not provenance.`,
+    );
+  }
+  if (!KINDS.includes(document.kind)) {
+    throw new DocumentStoreError(
+      `Document "${document.documentId}" has kind "${document.kind}", which is not one of: ${KINDS.join(', ')}.`,
+    );
+  }
+  // 🔴 An empty body is allowed and an absent one is not. A document with nothing in it is a real
+  // state — a placeholder file exists in this corpus — but `undefined` reaching a TypeQL insert
+  // writes the string "undefined", which is the ADR-015 D13 defect in slow motion.
+  if (typeof document.body !== 'string') {
+    throw new DocumentStoreError(
+      `Document "${document.documentId}" has no body. An empty string is valid; absent is not.`,
+    );
+  }
+}
+
+/** Normalises facets and tags together, so a caller cannot normalise one and forget the other. */
+export function normalised(document: StoredDocument): StoredDocument {
+  return {
+    ...document,
+    facets: document.facets.map(normaliseFacet),
+    tags: document.tags.map(normaliseTag),
+  };
+}
+
+/** Published when a document is added, carrying what the engine reported while writing it. */
+export class DocumentAddedEvent {
+  public constructor(
+    public readonly documentId: string,
+    public readonly kind: DocumentKind,
+    public readonly diagnostics: readonly ExecutionDiagnostic[],
+  ) {}
+}
