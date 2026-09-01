@@ -6,8 +6,7 @@ export default defineConfig({
   plugins: [swcDecoratorMetadata()],
   resolve: { alias: workspaceAliases() },
   test: {
-    name: 'document-store-application',
-    ...testDefaults,
+    ...testDefaults('document-store-application'),
     include: ['src/**/*.spec.ts'],
   },
 });

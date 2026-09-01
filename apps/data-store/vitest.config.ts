@@ -6,8 +6,7 @@ export default defineConfig({
   plugins: [swcDecoratorMetadata()],
   resolve: { alias: workspaceAliases() },
   test: {
-    name: 'data-store',
-    ...testDefaults,
+    ...testDefaults('data-store'),
     include: ['test/**/*.test.{ts,mts,cts}'],
   },
 });
