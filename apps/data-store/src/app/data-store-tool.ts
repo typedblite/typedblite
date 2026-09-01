@@ -12,7 +12,10 @@ import {
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { NestFactory } from '@nestjs/core';
 
-import { DataStoreRuntimeModule } from './data-store-runtime.module';
+import {
+  DataStoreRuntimeModule,
+  type DataStoreRuntimeOptions,
+} from './data-store-runtime.module';
 
 export interface DataStoreTool {
   readonly runtime: CqrsToolRuntime;
@@ -73,28 +76,49 @@ export interface CreateDataStoreToolOptions {
   readonly cwd?: string;
 }
 
+/** The project root, or nothing. `cwd` overrides discovery; tests pass a marked directory. */
+export async function resolveRoot(
+  options: CreateDataStoreToolOptions = {},
+): Promise<string | undefined> {
+  return options.cwd ?? (await tryResolveWorkspace())?.root;
+}
+
+export const runtimeOptionsFor = (root: string | undefined): DataStoreRuntimeOptions =>
+  root ? { documents: { cwd: root }, graphs: { cwd: root } } : {};
+
+/**
+ * The operation list a transport should expose.
+ *
+ * 🔴 **Every transport uses this, and that is the point.** Without it the HTTP transport would list
+ * the raw descriptors and fail an unmarked directory with a DI error instead of the ADR-017 D5
+ * message — so the *same* app would explain itself on the CLI and not over HTTP. Conditional
+ * composition is a property of the app, not of one entry point.
+ */
+export const operationsFor = (
+  root: string | undefined,
+): readonly ToolOperationDescriptor[] =>
+  root
+    ? dataStoreOperations()
+    : dataStoreOperations().map(unavailableWithoutWorkspace);
+
 export async function createDataStoreTool(
   options: CreateDataStoreToolOptions = {},
 ): Promise<DataStoreTool> {
-  // A root, or nothing. `cwd` overrides discovery; tests pass a temporary marked directory.
-  const root = options.cwd ?? (await tryResolveWorkspace())?.root;
+  const root = await resolveRoot(options);
 
   const application = await NestFactory.createApplicationContext(
-    await DataStoreRuntimeModule.forWorkspace(
-      root ? { documents: { cwd: root }, graphs: { cwd: root } } : {},
-    ),
+    await DataStoreRuntimeModule.forWorkspace(runtimeOptionsFor(root)),
     // 🔴 `abortOnError: false` is not optional. With Nest's default a bootstrap failure calls
     // `process.exit(1)` itself, and combined with `logger: false` it prints NOTHING — the first run
     // of `mvp`'s composition root exited 1 with zero bytes on both streams.
     { logger: false, abortOnError: false },
   );
 
-  const domain = dataStoreOperations();
   return {
     runtime: new CqrsToolRuntime({
       commandBus: application.get(CommandBus),
       queryBus: application.get(QueryBus),
-      operations: root ? domain : domain.map(unavailableWithoutWorkspace),
+      operations: operationsFor(root),
     }),
     close: () => application.close(),
   };

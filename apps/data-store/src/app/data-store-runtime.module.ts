@@ -49,6 +49,17 @@ export class DataStoreRuntimeModule {
           ? [await GraphStoreRuntimeModule.forRepository(options.graphs)]
           : []),
       ],
+      // 🔴 Exported so a module importing this one can inject `CommandBus` and `QueryBus`.
+      //
+      // Nest resolves a provider within its **declaring** module's scope, so `CqrsModule` being
+      // imported here does not make the buses visible to `AppModule` — which needs them to build
+      // the `CqrsToolRuntime` the HTTP controller dispatches through. Without this the app boots
+      // as far as instantiating providers and dies with "Nest can't resolve dependencies of
+      // CqrsToolRuntime (?, ...)", naming the bus rather than the missing export.
+      //
+      // The same scoping rule is why `GraphStoreApplicationModule.withRepository` takes a provider
+      // instead of importing an infrastructure module.
+      exports: [CqrsModule],
     };
   }
 }
