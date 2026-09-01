@@ -6,8 +6,7 @@ export default defineConfig({
   plugins: [swcDecoratorMetadata()],
   resolve: { alias: workspaceAliases() },
   test: {
-    name: 'graph-store-infrastructure',
-    ...testDefaults,
+    ...testDefaults('graph-store-infrastructure'),
     include: ['test/**/*.test.{ts,mts,cts}'],
   },
 });
