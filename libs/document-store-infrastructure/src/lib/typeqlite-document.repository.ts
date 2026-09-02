@@ -23,6 +23,8 @@ import {
   normaliseFacet,
   normaliseTag,
   normalised,
+  type CompactionOptions,
+  type CompactionOutcome,
   type DocumentKind,
   type DocumentSearchCriteria,
   type DocumentSearchHit,
@@ -300,6 +302,35 @@ ${patterns.join('\n')}
       match $d isa document, has doc-id ${typeQlValue(documentId)};
       delete $d;
     `);
+  }
+
+  /**
+   * Reclaim revision history — see `DocumentRepository.compact`.
+   *
+   * 🔴 **The guarantee lives in `ChangeLog.compact`, not here.** Every leaf survives, so the winner
+   * and every conflicting loser remain readable and `conflictsOf` keeps meaning what ADR-020
+   * Decision 4 says it means. This method's own job is the two things the engine deliberately does
+   * not decide: whether to pay for a whole-file `VACUUM`, and reporting in the domain's words.
+   */
+  public async compact(
+    options: CompactionOptions = {},
+  ): Promise<CompactionOutcome> {
+    const report = this.engine.changeLog.compact(
+      options.keepAncestors === undefined
+        ? {}
+        : { keepAncestors: options.keepAncestors },
+    );
+    // 🔴 After the transaction, never inside one — SQLite refuses `VACUUM` in a transaction, and
+    // `compact` has already committed by the time it returns.
+    if (options.reclaim) this.engine.changeLog.vacuum();
+    return {
+      documents: report.entities,
+      revisionsBefore: report.revisionsBefore,
+      revisionsAfter: report.revisionsAfter,
+      removed: report.removed,
+      bytesReclaimed: report.bytesReclaimed,
+      reclaimed: options.reclaim === true,
+    };
   }
 
   /** One row per value, or none. Sorted, so a round trip is comparable rather than merely equal. */
