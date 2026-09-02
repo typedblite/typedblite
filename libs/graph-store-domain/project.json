@@ -28,6 +28,18 @@
         "command": "vitest run",
         "cwd": "libs/platform/graph-store/domain"
       }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "commands": [
+          "tsc -p tsconfig.lib.json --noEmit",
+          "tsc -p tsconfig.spec.json --noEmit"
+        ],
+        "cwd": "libs/platform/graph-store/domain",
+        "parallel": true
+      }
     }
   }
 }

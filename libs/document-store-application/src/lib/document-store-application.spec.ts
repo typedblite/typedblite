@@ -37,6 +37,15 @@ describe('DocumentStoreApplicationModule', () => {
       return { diagnostics: [] };
     },
     get: async (id: string) => stored.get(id),
+    // Compaction is storage maintenance; this fake stores in a Map and has no history to drop.
+    compact: async () => ({
+      documents: stored.size,
+      revisionsBefore: 0,
+      revisionsAfter: 0,
+      removed: 0,
+      bytesReclaimed: 0,
+      reclaimed: false,
+    }),
     // The application layer does not dispatch a search yet — Phase 03 adds the operation. The stub
     // implements the port in full anyway, because a partial double is how a port grows a method
     // that nothing notices is unimplemented.
