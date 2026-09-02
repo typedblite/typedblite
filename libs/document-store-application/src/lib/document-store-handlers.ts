@@ -16,6 +16,7 @@ import type {
 import {
   AddDocumentCommand,
   GetDocumentQuery,
+  CompactDocumentsCommand,
   RemoveDocumentCommand,
   SearchDocumentsQuery,
 } from './document-store-messages';
@@ -83,9 +84,23 @@ export class RemoveDocumentHandler
   }
 }
 
+@CommandHandler(CompactDocumentsCommand)
+export class CompactDocumentsHandler
+  implements ICommandHandler<CompactDocumentsCommand>
+{
+  public constructor(
+    @Inject(DOCUMENT_REPOSITORY) private readonly repository: DocumentRepository,
+  ) {}
+
+  public execute({ options }: CompactDocumentsCommand) {
+    return this.repository.compact(options);
+  }
+}
+
 export const DOCUMENT_STORE_HANDLERS = [
   AddDocumentHandler,
   GetDocumentHandler,
   SearchDocumentsHandler,
   RemoveDocumentHandler,
+  CompactDocumentsHandler,
 ];

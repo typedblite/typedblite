@@ -117,6 +117,34 @@ export abstract class DocumentRepository {
    * reason to know which documents it has seen before.
    */
   abstract remove(documentId: string): Promise<void>;
+
+  /**
+   * Drop revision history the store cannot read back, and report what went.
+   *
+   * 🔴 **On the port rather than hidden in the adapter, because it has a domain guarantee to keep.**
+   * [ADR-020](../../../../../../docs/architecture/adr-020-typeqlite-change-log-and-sync-as-a-port.md)
+   * Decision 4 requires losing revisions to stay *enumerable*, so "reclaim space" is not a private
+   * storage detail — it is an operation that must be shown not to lose data. A caller is entitled
+   * to ask for it and to be told what it cost.
+   */
+  abstract compact(options?: CompactionOptions): Promise<CompactionOutcome>;
+}
+
+export interface CompactionOptions {
+  /** Non-leaf revisions retained per document, most recent first. Default 0 — leaves only. */
+  readonly keepAncestors?: number;
+  /** Return freed pages to the filesystem afterwards. Rewrites the whole file, so it is opt-in. */
+  readonly reclaim?: boolean;
+}
+
+export interface CompactionOutcome {
+  readonly documents: number;
+  readonly revisionsBefore: number;
+  readonly revisionsAfter: number;
+  readonly removed: number;
+  /** Bytes of revision *state* dropped — not the change in file size unless `reclaim` was set. */
+  readonly bytesReclaimed: number;
+  readonly reclaimed: boolean;
 }
 
 /**
