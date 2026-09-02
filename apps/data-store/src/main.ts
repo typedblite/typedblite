@@ -108,6 +108,12 @@ export async function runApi(
  * anything reports it depends on Node's unhandled-rejection handling and on the process not exiting
  * first. Awaiting and printing removes the question.
  */
+/* v8 ignore start -- @preserve
+ * 🔴 From here down is reachable only when this file **is** the process entry point: `main` is
+ * called by nothing else, and the dispatch below runs behind `require.main === module`. Under any
+ * runner this file is imported, so none of it executes. `test/binary.test.mts` spawns the built
+ * binary and covers these paths for real.
+ */
 async function main(): Promise<void> {
   try {
     process.exitCode = await runCli(process.argv.slice(2));
@@ -165,3 +171,4 @@ if (require.main === module) {
   else if (argv.length === 0) void guarded(runApi());
   else void main();
 }
+/* v8 ignore stop */

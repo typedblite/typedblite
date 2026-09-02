@@ -7,6 +7,6 @@ export default defineConfig({
   resolve: { alias: workspaceAliases() },
   test: {
     ...testDefaults('data-store'),
-    include: ['test/**/*.test.{ts,mts,cts}'],
+    include: ['src/**/*.spec.ts', 'test/**/*.test.{ts,mts,cts}'],
   },
 });
