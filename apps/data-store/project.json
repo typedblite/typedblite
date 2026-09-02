@@ -59,6 +59,18 @@
           "buildTarget": "data-store:build:production"
         }
       }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "commands": [
+          "tsc -p tsconfig.app.json --noEmit",
+          "tsc -p tsconfig.spec.json --noEmit"
+        ],
+        "cwd": "apps/platform/data-store",
+        "parallel": true
+      }
     }
   }
 }
