@@ -9,6 +9,9 @@ import {
   normaliseTag,
   normalised,
   type StoredDocument,
+  assertCriteriaAreUsable,
+  DuplicateDocumentError,
+  DocumentAddedEvent,
 } from './document';
 
 const checklist: StoredDocument = {
@@ -137,5 +140,73 @@ describe('assertDocumentIsWellFormed', () => {
     expect(() => assertDocumentIsWellFormed({ ...checklist, title: ' ' })).toThrow(
       /needs a title/,
     );
+  });
+});
+
+/**
+ * 🔴 **The refusal that stops an empty search returning the corpus.**
+ *
+ * A search with no criteria is almost always a caller that forgot to pass them, and answering it
+ * with every document looks like a working query. `mvp.documentation.search` relies on this: its
+ * own suite asserts the `INVALID_INPUT` a transport reports when criteria are missing.
+ */
+describe('assertCriteriaAreUsable', () => {
+  it.each([
+    ['text', { text: 'replication identity' }],
+    ['kind', { kind: 'adr' as const }],
+    ['tags', { tags: ['governance'] }],
+    ['facets', { facets: [{ name: 'status', value: 'accepted' }] }],
+  ])('accepts criteria asking by %s', (_label, criteria) => {
+    expect(() => assertCriteriaAreUsable(criteria)).not.toThrow();
+  });
+
+  it('refuses entirely empty criteria', () => {
+    expect(() => assertCriteriaAreUsable({})).toThrow(DocumentStoreError);
+    expect(() => assertCriteriaAreUsable({})).toThrow(/whole corpus/);
+  });
+
+  it('refuses whitespace-only text — it asks for nothing while looking like it asks', () => {
+    expect(() => assertCriteriaAreUsable({ text: '   ' })).toThrow(DocumentStoreError);
+  });
+
+  it('refuses empty tag and facet lists, which are also asking nothing', () => {
+    expect(() => assertCriteriaAreUsable({ tags: [] })).toThrow(DocumentStoreError);
+    expect(() => assertCriteriaAreUsable({ facets: [] })).toThrow(DocumentStoreError);
+  });
+
+  it('refuses a non-positive limit rather than returning nothing forever', () => {
+    expect(() => assertCriteriaAreUsable({ kind: 'adr', limit: 0 })).toThrow(/must be positive/);
+    expect(() => assertCriteriaAreUsable({ kind: 'adr', limit: -1 })).toThrow(/must be positive/);
+  });
+
+  it('accepts a positive limit, and an absent one', () => {
+    expect(() => assertCriteriaAreUsable({ kind: 'adr', limit: 1 })).not.toThrow();
+    expect(() => assertCriteriaAreUsable({ kind: 'adr' })).not.toThrow();
+  });
+});
+
+describe('DuplicateDocumentError', () => {
+  /**
+   * 🔴 `add` refuses a duplicate rather than overwriting, because `@key` is a real constraint and
+   * silently overwriting would make it a suggestion. Re-ingest is `remove` then `add`.
+   */
+  it('is refused, not broken — the exit code is what a transport branches on', () => {
+    const error = new DuplicateDocumentError('lean-agile-os:adr-001');
+
+    expect(error.code).toBe('duplicate-document');
+    expect(error.exitCode).toBe(3);
+    expect(error.name).toBe('DuplicateDocumentError');
+    expect(error.message).toContain('lean-agile-os:adr-001');
+    expect(error).toBeInstanceOf(DocumentStoreError);
+  });
+});
+
+describe('DocumentAddedEvent', () => {
+  it('carries the id, the kind and the diagnostics the engine returned', () => {
+    const event = new DocumentAddedEvent('lean-agile-os:adr-001', 'adr', []);
+
+    expect(event.documentId).toBe('lean-agile-os:adr-001');
+    expect(event.kind).toBe('adr');
+    expect(event.diagnostics).toEqual([]);
   });
 });
