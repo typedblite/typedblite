@@ -7,9 +7,13 @@
 
 define
 
+# @personal-data: none
 attribute graph-id, value string;
+# @personal-data: none
 attribute graph-name, value string;
+# @personal-data: none
 attribute node-id, value string;
+# @personal-data: none
 attribute node-label, value string;
 # 🔴 A separate attribute type, NOT `graph-id`.
 #
@@ -18,7 +22,9 @@ attribute node-label, value string;
 # `graph-id "g-1"` collides with the graph whose key is `graph-id "g-1"`, and the second write
 # fails with `[CNT9] Constraint '@unique' has been violated`. A key attribute cannot be reused as
 # an ordinary foreign reference elsewhere.
+# @personal-data: none
 attribute owning-graph-id, value string;
+# @personal-data: none
 attribute edge-id, value string;
 
 entity graph,

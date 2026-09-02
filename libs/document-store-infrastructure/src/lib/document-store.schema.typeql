@@ -13,13 +13,20 @@
 
 define
 
+# @personal-data: none
 attribute doc-id, value string;
+# @personal-data: none
 attribute doc-title, value string;
+# @personal-data: none
 attribute doc-kind, value string;
+# @personal-data: none
 attribute doc-path, value string;
+# @personal-data: none today — this corpus is this repository's own documentation. ⚠️ Revisit if a document type ever carries prose about a person; the body is retained per revision
 attribute doc-body, value string;
 # `name:value`, normalised lower-case at ingest. Repeated: zero or more per document.
+# @personal-data: none
 attribute doc-facet, value string;
+# @personal-data: none
 attribute doc-tag, value string;
 
 # One entity type for every kind of document. A phase checklist owns five attributes and no facets;
