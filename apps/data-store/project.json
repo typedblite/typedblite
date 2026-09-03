@@ -11,6 +11,7 @@
     "test": {
       "executor": "nx:run-commands",
       "dependsOn": [
+        "typecheck",
         "^build",
         "build"
       ],
