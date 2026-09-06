@@ -200,10 +200,31 @@ describe('createGraphStoreToolOperations', () => {
       expect(queryBus.received[0]).toEqual(new ListNodesQuery('g-other'));
     });
 
-    it('drops input the operation does not declare', async () => {
+    /**
+     * 🔴 **This used to assert the opposite, and the old behaviour was the defect.** An undeclared
+     * key was dropped in silence, so a caller who mistyped an *optional* argument had every
+     * required one satisfied, got `status: "success"`, and ran an operation missing the argument
+     * they thought they had passed. `skill.push --parentStepId …` ran as a root push that way.
+     */
+    it('refuses input the operation does not declare, rather than dropping it', async () => {
       const { queryBus, tool } = runtime();
 
-      await tool.dispatch('graph.get', { graphId: 'g-1', unexpected: 'ignored' });
+      const envelope = await tool.dispatch('graph.get', {
+        graphId: 'g-1',
+        unexpected: 'ignored',
+      });
+
+      expect(envelope.status).toBe('error');
+      expect(envelope.error?.code).toBe('INVALID_INPUT');
+      expect(envelope.error?.message).toContain("'unexpected'");
+      // Nothing reached the bus: a refused input is not a dispatch.
+      expect(queryBus.received).toEqual([]);
+    });
+
+    it('still passes a declared key through untouched', async () => {
+      const { queryBus, tool } = runtime();
+
+      await tool.dispatch('graph.get', { graphId: 'g-1' });
 
       expect(queryBus.received[0]).toEqual(new GetGraphQuery('g-1'));
     });
