@@ -272,9 +272,63 @@ describe('DocumentStore search', () => {
     });
 
     it("treats Lucene's fuzzy syntax as a caller error, not an empty result", async () => {
-      // 🔴 FTS5 has no `~`. It is a syntax error rather than a silent zero-row answer, which is the
-      // better of the two failures and worth pinning down.
+      // 🔴 FTS5 has no `~`. A caller error is the better of the two failures — a silent zero-row
+      // answer is indistinguishable from a real "no matches" — and this pins it.
+      //
+      // ⚠️ **The mechanism changed on 2026-09-07 and the behaviour did not.** This used to hold by
+      // accident: the text reached FTS5 unquoted, and FTS5 could not parse `~`. Quoting each term
+      // for `d-20260907-mvp-documentation-search-errors-on-any-2` removed that parse, so the refusal
+      // moved to `assertNoLuceneSyntax` in the domain and is now deliberate. The assertion below is
+      // unchanged and was green before and after — which is the point of leaving it exactly as it
+      // was rather than rewriting it to match the new internals.
       await assert.rejects(() => repository.search({ text: 'replication~2' }));
+    });
+
+    it('refuses a term boost too, and says which operator it refused', async () => {
+      // 🔴 The pair, because enumerating one operator and not the other is how a list becomes stale.
+      await assert.rejects(
+        () => repository.search({ text: 'replication^3' }),
+        /boost/,
+      );
+    });
+  });
+
+  /**
+   * 🔴 **A hyphen is a character in a search term, not FTS5 syntax** —
+   * `d-20260907-mvp-documentation-search-errors-on-any-2`.
+   *
+   * The text clause interpolated the caller's string raw while the tags clause one line below it
+   * called `quoted()`, and that clause's own comment already described this failure: *"FTS5 reads a
+   * bare hyphen as syntax, not as a character. `no-such-tag` parses as a column reference and fails
+   * with `no such column: such`."* The fix was known, written down, and applied to one of two
+   * adjacent branches.
+   *
+   * ⚠️ **Distinct from the fuzzy-syntax case above, and that distinction is the point.** `~` is a
+   * caller writing Lucene at an engine that has none, and erroring is right. A hyphen is an ordinary
+   * character in ordinary prose — this corpus is full of `load-bearing`, `read-only`, `test-first` —
+   * and erroring on it is not a caller mistake being reported.
+   */
+  describe('hyphenated terms', () => {
+    it('searches a hyphenated term literally rather than erroring', async () => {
+      const hits = await repository.search({ text: 'document-store' });
+
+      // Asserted on content, not on shape: the corpus slice below contains this exact hyphenated
+      // string, so an empty result would mean the term was quoted into something unmatchable.
+      assert.ok(hits.length > 0, 'a hyphenated term present in the corpus found nothing');
+    });
+
+    it('returns an empty result for an absent hyphenated term, rather than an error', async () => {
+      const hits = await repository.search({ text: 'zzzz-unfindable-term' });
+
+      assert.equal(hits.length, 0);
+    });
+
+    it('still intersects a hyphenated term with a structural filter', async () => {
+      // 🔴 The two halves are built separately and intersected, so quoting the text clause must not
+      // change which ids the structural half narrows.
+      const hits = await repository.search({ text: 'document-store', kind: 'adr' });
+
+      assert.ok(hits.every((hit) => hit.kind === 'adr'));
     });
   });
 });

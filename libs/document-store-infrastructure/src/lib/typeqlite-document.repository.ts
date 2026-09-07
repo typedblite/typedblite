@@ -225,7 +225,27 @@ export class TypeQliteDocumentRepository extends DocumentRepository {
     criteria: DocumentSearchCriteria,
   ): Map<string, number> | undefined {
     const clauses: string[] = [];
-    if (criteria.text?.trim()) clauses.push(`text:(${criteria.text.trim()})`);
+    // 🔴 **Every term quoted, for the reason the `tags` clause below already gave.** This
+    // interpolated the caller's string raw, so `load-bearing` reached FTS5 as a column reference and
+    // came back `no such column: bearing` — an error naming neither the query nor the term. The fix
+    // was known and written down one loop further on, and applied to one of two adjacent branches;
+    // `d-20260907-mvp-documentation-search-errors-on-any-2` is that asymmetry.
+    //
+    // ⚠️ **Split on whitespace and quote each term, rather than quoting the whole string.** Quoting
+    // it whole would turn every multi-word search into a phrase query — a silent narrowing that no
+    // caller asked for and no error would report. Quoting per term leaves FTS5's implicit AND
+    // between them exactly as it was.
+    //
+    // 🔴 **This makes every term literal, which would have silently swallowed the fuzzy-syntax
+    // error `known limits` pins.** `replication~2` used to fail because FTS5 could not parse it, and
+    // quoting removes that parse. The refusal is therefore no longer a side effect: it moved to
+    // `assertNoLuceneSyntax` in the domain, is checked before this runs, and names the operator.
+    // Either the caller's text is data or it is syntax — it is now data, and the two exceptions are
+    // enumerated rather than left to whether a parser happens to trip.
+    const text = criteria.text?.trim();
+    if (text) {
+      clauses.push(`text:(${text.split(/\s+/).map(quoted).join(' ')})`);
+    }
     for (const tag of criteria.tags ?? []) {
       // 🔴 Quoted, because FTS5 reads a bare hyphen as syntax, not as a character. `no-such-tag`
       // parses as a column reference and fails with `no such column: such` — an error that names

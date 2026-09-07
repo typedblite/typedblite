@@ -10,6 +10,7 @@ import {
   normalised,
   type StoredDocument,
   assertCriteriaAreUsable,
+  assertNoLuceneSyntax,
   DuplicateDocumentError,
   DocumentAddedEvent,
 } from './document';
@@ -182,6 +183,43 @@ describe('assertCriteriaAreUsable', () => {
   it('accepts a positive limit, and an absent one', () => {
     expect(() => assertCriteriaAreUsable({ kind: 'adr', limit: 1 })).not.toThrow();
     expect(() => assertCriteriaAreUsable({ kind: 'adr' })).not.toThrow();
+  });
+
+  /**
+   * 🔴 **The rule that used to be a side effect** —
+   * `d-20260907-mvp-documentation-search-errors-on-any-2`.
+   *
+   * Fuzzy syntax failed because the caller's text reached FTS5 unquoted and FTS5 could not parse
+   * `~`. Quoting each term — which is what makes `load-bearing` searchable at all — removes that
+   * parse, so the refusal is now checked here by name instead of being inherited from a parser.
+   */
+  it.each([
+    ['fuzzy', 'replication~2', /fuzzy/],
+    ['fuzzy with no distance', 'replication~', /fuzzy/],
+    ['boost', 'replication^3', /boost/],
+  ])('refuses Lucene %s syntax, naming the operator', (_label, text, matcher) => {
+    expect(() => assertNoLuceneSyntax(text)).toThrow(DocumentStoreError);
+    expect(() => assertNoLuceneSyntax(text)).toThrow(matcher);
+  });
+
+  /**
+   * ⚠️ **The negative half, and it is the half that matters.** A rule that refuses too much is the
+   * failure this replaces, one direction over: hyphens, apostrophes, dots and slashes are ordinary
+   * characters in this corpus's prose, and refusing any of them would break search to protect it
+   * from two operators nobody typed.
+   */
+  it.each([
+    ['a hyphenated term', 'load-bearing'],
+    ['an apostrophe', "the engine's own log"],
+    ['a dotted filename', 'vitest.shared.ts'],
+    ['a path', 'docs/architecture/adr-040'],
+    ['ordinary prose', 'replication and identity'],
+  ])('leaves %s alone', (_label, text) => {
+    expect(() => assertNoLuceneSyntax(text)).not.toThrow();
+  });
+
+  it('is reached through assertCriteriaAreUsable, not only when called directly', () => {
+    expect(() => assertCriteriaAreUsable({ text: 'replication~2' })).toThrow(/fuzzy/);
   });
 });
 

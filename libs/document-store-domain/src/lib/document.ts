@@ -98,6 +98,49 @@ export function assertCriteriaAreUsable(criteria: DocumentSearchCriteria): void 
       `Search limit must be positive; received ${criteria.limit}.`,
     );
   }
+  assertNoLuceneSyntax(criteria.text);
+}
+
+/**
+ * Query syntaxes this engine does not have, refused by name.
+ *
+ * 🔴 **This is policy, and it lives here because it stopped being a side effect.** Fuzzy syntax used
+ * to fail on its own: the caller's text reached FTS5 unquoted, FTS5 could not parse `~`, and the
+ * resulting error was recorded as a *known limit* — the better of two failures, because a silent
+ * zero-row answer would have looked like a real "no matches".
+ *
+ * 🔴 **Quoting the text for `d-20260907-mvp-documentation-search-errors-on-any-2` removes that
+ * parse.** A hyphen is an ordinary character in ordinary prose — this corpus is full of
+ * `load-bearing` and `read-only` — and leaving the text unquoted so that `~` keeps erroring means
+ * every hyphenated search errors too. Either the caller's text is data or it is syntax, and it
+ * cannot be both.
+ *
+ * So the refusal becomes **deliberate rather than incidental**: the two Lucene-isms are named and
+ * checked here, and everything else is quoted and searched literally. That is the shape ADR-045
+ * argues for — a question with exactly one right answer, decided by a rule rather than left to
+ * whether a parser happens to trip.
+ *
+ * ⚠️ **The list is narrow on purpose.** `~` and `^` are the two operators a person actually types
+ * out of Lucene habit. Growing this into a general FTS5 validator would re-import the problem from
+ * the other side: every character it failed to anticipate becomes a false refusal.
+ */
+const LUCENE_ONLY_SYNTAX: ReadonlyArray<{ readonly pattern: RegExp; readonly name: string }> = [
+  { pattern: /~\d*(?:\.\d+)?/, name: 'fuzzy or proximity (`~`)' },
+  { pattern: /\^\d*(?:\.\d+)?/, name: 'term boost (`^`)' },
+];
+
+export function assertNoLuceneSyntax(text: string | undefined): void {
+  const trimmed = text?.trim();
+  if (!trimmed) return;
+  for (const { pattern, name } of LUCENE_ONLY_SYNTAX) {
+    if (pattern.test(trimmed)) {
+      throw new DocumentStoreError(
+        `Search text uses Lucene ${name}, which this engine does not have. ` +
+          'Remove it and search for the terms literally — every other character, hyphens included, ' +
+          'is treated as part of the term rather than as syntax.',
+      );
+    }
+  }
 }
 
 /** The port. Infrastructure implements it; nothing here knows about SQLite or TypeQL. */
