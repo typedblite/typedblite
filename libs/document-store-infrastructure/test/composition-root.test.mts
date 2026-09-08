@@ -155,12 +155,16 @@ describe('DocumentStoreRuntimeModule composes from outside the context', () => {
         }),
       );
 
-      const hits = await context
+      const result = await context
         .get(QueryBus)
         .execute(new SearchDocumentsQuery({ text: 'quiescence' }));
 
-      assert.equal(hits.length, 1);
-      assert.equal(hits[0]?.title, 'Searchable');
+      assert.equal(result.hits.length, 1);
+      assert.equal(result.hits[0]?.title, 'Searchable');
+      // The total travels the whole way out through the bus, not just out of the repository —
+      // this test exists because a query that reaches only half the engine returns zero rows and
+      // no error, and a total that stopped at the application boundary would be the same shape.
+      assert.equal(result.total, 1);
     } finally {
       await context.close();
     }

@@ -16,6 +16,7 @@ import {
   assertCriteriaAreUsable,
   assertDocumentIsWellFormed,
   DEFAULT_SEARCH_LIMIT,
+  type DocumentSearchResult,
   DocumentRepository,
   DuplicateDocumentError,
   facetFromAttribute,
@@ -186,7 +187,7 @@ export class TypeQliteDocumentRepository extends DocumentRepository {
    */
   public async search(
     criteria: DocumentSearchCriteria,
-  ): Promise<readonly DocumentSearchHit[]> {
+  ): Promise<DocumentSearchResult> {
     assertCriteriaAreUsable(criteria);
     const limit = criteria.limit ?? DEFAULT_SEARCH_LIMIT;
 
@@ -211,7 +212,12 @@ export class TypeQliteDocumentRepository extends DocumentRepository {
       const rank = textual?.get(documentId);
       hits.push(rank === undefined ? summary : { ...summary, rank });
     }
-    return hits;
+    // 🔴 `total` is counted before `slice`, and it is the whole point of the change: a caller that
+    // gets back exactly `limit` hits cannot otherwise tell a complete answer from the first page of
+    // a longer one. `hits.length` can be *below* `total` for a second reason too — `summaryOf`
+    // returning nothing for an id the index still holds — and that is deliberately not separated
+    // out here, because both mean the same thing to the caller: you were not shown everything.
+    return { hits, total: ids.length, limit };
   }
 
   /**

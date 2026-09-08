@@ -81,6 +81,38 @@ export interface DocumentSearchHit {
 
 export const DEFAULT_SEARCH_LIMIT = 50;
 
+/**
+ * What a search answered, and whether it answered all of it.
+ *
+ * 🔴 **A bare array cannot say "there are more", and that silence cost a day.** The corpus crossed
+ * 50 accepted ADRs the moment ADR-051 was accepted, and `status:accepted` began returning 50 of 51
+ * with nothing in the response to distinguish that from a complete answer. It went unnoticed
+ * because a full page of correct hits is the most convincing possible wrong answer —
+ * `d-20260908-mvp-documentation-search-silently-truncates-at`.
+ *
+ * ⚠️ **This is the same rule the rest of the repository already applies in the other direction.**
+ * `scm.docs.foreign` reports `scanned` so a bare `0 findings` cannot read as clean; the defect
+ * gate refuses a digest covering 0 files because an empty set hashes stably and every comparison
+ * would pass; every `stop-*` Skill's `ingest` step carries a `reason` so a sweep that did nothing
+ * cannot read as success. *Not all of it* and *all of it* are different outcomes, and only a field
+ * distinguishes them.
+ *
+ * 🔴 **The default is not the problem and raising it is not the fix.** A page size is reasonable;
+ * a page that cannot be recognised as one is not. `total` is what the criteria actually matched,
+ * before `limit` was applied.
+ */
+export interface DocumentSearchResult {
+  readonly hits: readonly DocumentSearchHit[];
+  /** Everything the criteria matched, before `limit`. `hits.length` when nothing was cut. */
+  readonly total: number;
+  /** The limit actually applied — the caller's, or `DEFAULT_SEARCH_LIMIT` when it gave none. */
+  readonly limit: number;
+}
+
+/** Did this result leave matches unreturned? The question a caller must be able to ask. */
+export const isTruncated = (result: DocumentSearchResult): boolean =>
+  result.total > result.hits.length;
+
 export function assertCriteriaAreUsable(criteria: DocumentSearchCriteria): void {
   const asked =
     Boolean(criteria.text?.trim()) ||
@@ -149,7 +181,7 @@ export abstract class DocumentRepository {
   abstract get(documentId: string): Promise<StoredDocument | undefined>;
   abstract search(
     criteria: DocumentSearchCriteria,
-  ): Promise<readonly DocumentSearchHit[]>;
+  ): Promise<DocumentSearchResult>;
   /**
    * Remove a document, so it can be added again.
    *

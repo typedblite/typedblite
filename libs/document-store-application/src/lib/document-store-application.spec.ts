@@ -7,6 +7,7 @@
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import {
+  DEFAULT_SEARCH_LIMIT,
   namespacedId,
   type DocumentRepository,
   type StoredDocument,
@@ -49,7 +50,7 @@ describe('DocumentStoreApplicationModule', () => {
     // The application layer does not dispatch a search yet — Phase 03 adds the operation. The stub
     // implements the port in full anyway, because a partial double is how a port grows a method
     // that nothing notices is unimplemented.
-    search: async () => [],
+    search: async () => ({ hits: [], total: 0, limit: DEFAULT_SEARCH_LIMIT }),
     remove: async (id: string) => void stored.delete(id),
   };
 

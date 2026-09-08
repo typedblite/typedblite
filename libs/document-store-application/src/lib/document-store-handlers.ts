@@ -9,7 +9,7 @@ import {
 import { DocumentAddedEvent } from '@lean-agile-os/document-store-domain';
 import type {
   DocumentRepository,
-  DocumentSearchHit,
+  DocumentSearchResult,
   StoredDocument,
 } from '@lean-agile-os/document-store-domain';
 
@@ -66,7 +66,7 @@ export class SearchDocumentsHandler
 
   public async execute({
     criteria,
-  }: SearchDocumentsQuery): Promise<readonly DocumentSearchHit[]> {
+  }: SearchDocumentsQuery): Promise<DocumentSearchResult> {
     return this.repository.search(criteria);
   }
 }
