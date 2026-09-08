@@ -66,6 +66,26 @@ export function statusForExitCode(exitCode: number): number {
  * to check their body rather than their route.
  */
 export function unwrap(envelope: ToolEnvelope): unknown {
+  // 🔴 **A stopped sequence is neither of the other two, and must not fall through to either.**
+  // Returning it as success would restate over HTTP the exact defect the third status was added to
+  // end; letting it reach the error branch below would throw a 409 whose `code` and `message` are
+  // both `undefined`, because an incomplete envelope carries no error body — and would discard
+  // `data`, which is the half naming the step it stopped at and everything that ran before it.
+  // That payload is how a caller resumes rather than starts again.
+  if (envelope.status === 'incomplete') {
+    throw new HttpException(
+      {
+        statusCode: statusForExitCode(envelope.exitCode),
+        operation: envelope.operation,
+        code: 'INCOMPLETE',
+        message:
+          'The sequence stopped before completing. `data` names the step it stopped at and the ' +
+          'steps that ran; re-running the operation resumes from there.',
+        data: envelope.data ?? {},
+      },
+      statusForExitCode(envelope.exitCode),
+    );
+  }
   if (envelope.status === 'success') {
     // `data` is genuinely absent for a command, and `undefined` would serialise to an empty body.
     // `{}` says "it worked and there is nothing to read", which is what the exit code says on the
