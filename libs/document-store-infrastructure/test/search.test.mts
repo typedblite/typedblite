@@ -13,6 +13,8 @@ import { SqliteEngine } from '@lean-agile-os/typeqlite-runtime';
 import { createDocumentStore } from '../src/lib/typeqlite-document.repository.js';
 import type { TypeQliteDocumentRepository } from '../src/lib/typeqlite-document.repository.js';
 import {
+  DEFAULT_SEARCH_LIMIT,
+  isTruncated,
   namespacedId,
   type DocumentKind,
   type StoredDocument,
@@ -70,8 +72,8 @@ const CORPUS: ReadonlyArray<{
   },
 ];
 
-const idsOf = (hits: readonly { documentId: string }[]) =>
-  new Set(hits.map((hit) => hit.documentId));
+const idsOf = (result: { hits: readonly { documentId: string }[] }) =>
+  new Set(result.hits.map((hit) => hit.documentId));
 
 describe('DocumentStore search', () => {
   let repository: TypeQliteDocumentRepository;
@@ -114,22 +116,46 @@ describe('DocumentStore search', () => {
     });
 
     it('carries a BM25 rank on a full-text hit', async () => {
-      const [first] = await repository.search({ text: 'replication' });
+      const [first] = (await repository.search({ text: 'replication' })).hits;
 
       assert.ok(first);
       assert.equal(typeof first.rank, 'number');
     });
 
-    it('returns an empty array for a term nothing contains', async () => {
-      const hits = await repository.search({ text: 'zzzzunfindableterm' });
+    it('returns no hits, and a total of zero, for a term nothing contains', async () => {
+      const result = await repository.search({ text: 'zzzzunfindableterm' });
 
-      assert.deepEqual(hits, []);
+      assert.deepEqual(result.hits, []);
+      // 🔴 Asserted as well as the hits, because "nothing matched" and "nothing was shown you"
+      // must not be the same reading. A zero total is what makes the first one sayable.
+      assert.equal(result.total, 0);
     });
 
-    it('honours the limit', async () => {
-      const hits = await repository.search({ text: 'the', limit: 2 });
+    it('honours the limit, and says how much it did not return', async () => {
+      const result = await repository.search({ text: 'the', limit: 2 });
 
-      assert.ok(hits.length <= 2);
+      assert.ok(result.hits.length <= 2);
+      assert.equal(result.limit, 2);
+      // 🔴 The assertion this file did not have, and the reason ADR-051 vanished from
+      // `status:accepted` the day it was accepted: a caller handed exactly `limit` hits could not
+      // tell a complete answer from the first page of a longer one
+      // (`d-20260908-mvp-documentation-search-silently-truncates-at`). Asserted as strictly
+      // greater, not merely present — a `total` that equalled `hits.length` would satisfy a
+      // typeof check while saying nothing.
+      assert.ok(
+        result.total > result.hits.length,
+        `'the' appears in more than two documents, so this search is truncated and must say so (total ${result.total})`,
+      );
+      assert.equal(isTruncated(result), true);
+    });
+
+    it('reports a total equal to the hits when nothing was cut', async () => {
+      // The negative control for the assertion above: `isTruncated` must be false for a complete
+      // answer, or it would report every search as truncated and mean nothing.
+      const result = await repository.search({ text: 'zzzzunfindableterm' });
+
+      assert.equal(isTruncated(result), false);
+      assert.equal(result.limit, DEFAULT_SEARCH_LIMIT);
     });
   });
 
@@ -142,7 +168,7 @@ describe('DocumentStore search', () => {
     });
 
     it('returns nothing for a tag no document carries', async () => {
-      assert.deepEqual(await repository.search({ tags: ['no-such-tag'] }), []);
+      assert.deepEqual((await repository.search({ tags: ['no-such-tag'] })).hits, []);
     });
   });
 
@@ -198,12 +224,15 @@ describe('DocumentStore search', () => {
 
   describe('kind', () => {
     it('narrows a result set that full text alone over-returns', async () => {
+      // 🔴 Compared on `total`, not on `hits.length`. Both sides are capped at the same default,
+      // so a page-sized comparison could only ever say 50 < 50 — the narrowing would be invisible
+      // exactly when the corpus is large enough for it to matter.
       const everything = await repository.search({ text: 'the' });
       const adrsOnly = await repository.search({ text: 'the', kind: 'adr' });
 
-      assert.ok(adrsOnly.length > 0);
-      assert.ok(adrsOnly.length < everything.length);
-      assert.ok(adrsOnly.every((hit) => hit.kind === 'adr'));
+      assert.ok(adrsOnly.total > 0);
+      assert.ok(adrsOnly.total < everything.total);
+      assert.ok(adrsOnly.hits.every((hit) => hit.kind === 'adr'));
     });
 
     it('finds documents with no facets and no tags at all', async () => {
@@ -222,14 +251,14 @@ describe('DocumentStore search', () => {
         facets: [{ name: 'status', value: 'accepted' }],
       });
 
-      assert.ok(both.length > 0);
-      assert.ok(both.length < byText.length);
-      assert.ok(both.length <= byFacet.length);
+      assert.ok(both.total > 0);
+      assert.ok(both.total < byText.total);
+      assert.ok(both.total <= byFacet.total);
       assert.ok(idsOf(both).has(namespacedId('adr-023-a-scope-for-the-composition-root')));
     });
 
     it('keeps the BM25 rank when a structural filter narrows a text search', async () => {
-      const [first] = await repository.search({ text: 'composition', kind: 'adr' });
+      const [first] = (await repository.search({ text: 'composition', kind: 'adr' })).hits;
 
       assert.ok(first);
       assert.equal(typeof first.rank, 'number');
@@ -238,7 +267,7 @@ describe('DocumentStore search', () => {
     // A structural-only match has no BM25 score, and fabricating a zero would make an unranked
     // result sort as the best one.
     it('leaves rank undefined when no full text was involved', async () => {
-      const [first] = await repository.search({ kind: 'summary' });
+      const [first] = (await repository.search({ kind: 'summary' })).hits;
 
       assert.ok(first);
       assert.equal(first.rank, undefined);
@@ -266,7 +295,7 @@ describe('DocumentStore search', () => {
     it('cannot answer an exact-cardinality question about tags', async () => {
       // `tags` is one FTS5 column holding several values, so both tags match the one column and
       // there is no way to ask "documents with exactly two tags".
-      const hits = await repository.search({ tags: ['document-store'] });
+      const hits = (await repository.search({ tags: ['document-store'] })).hits;
 
       assert.ok(hits.length > 0);
     });
@@ -310,7 +339,7 @@ describe('DocumentStore search', () => {
    */
   describe('hyphenated terms', () => {
     it('searches a hyphenated term literally rather than erroring', async () => {
-      const hits = await repository.search({ text: 'document-store' });
+      const hits = (await repository.search({ text: 'document-store' })).hits;
 
       // Asserted on content, not on shape: the corpus slice below contains this exact hyphenated
       // string, so an empty result would mean the term was quoted into something unmatchable.
@@ -318,7 +347,7 @@ describe('DocumentStore search', () => {
     });
 
     it('returns an empty result for an absent hyphenated term, rather than an error', async () => {
-      const hits = await repository.search({ text: 'zzzz-unfindable-term' });
+      const hits = (await repository.search({ text: 'zzzz-unfindable-term' })).hits;
 
       assert.equal(hits.length, 0);
     });
@@ -326,7 +355,7 @@ describe('DocumentStore search', () => {
     it('still intersects a hyphenated term with a structural filter', async () => {
       // 🔴 The two halves are built separately and intersected, so quoting the text clause must not
       // change which ids the structural half narrows.
-      const hits = await repository.search({ text: 'document-store', kind: 'adr' });
+      const hits = (await repository.search({ text: 'document-store', kind: 'adr' })).hits;
 
       assert.ok(hits.every((hit) => hit.kind === 'adr'));
     });

@@ -121,7 +121,8 @@ describe('the data-store composition root', () => {
       const searched = await tool.runtime.dispatch('document.search', {
         criteria: { text: 'convergence' },
       });
-      assert.equal((searched.data as unknown[]).length, 1);
+      assert.equal((searched.data as { hits: unknown[] }).hits.length, 1);
+      assert.equal((searched.data as { total: number }).total, 1);
 
       // ── graph-store, through the same root ────────────────────────────────
       const created = await tool.runtime.dispatch('graph.create', {

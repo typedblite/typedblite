@@ -22,6 +22,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
+import { DEFAULT_SEARCH_LIMIT } from '@lean-agile-os/document-store-domain';
 import { createDataStoreTool } from '../src/app/data-store-tool.js';
 import { runApi, runSidecar } from '../src/main.js';
 
@@ -197,7 +198,10 @@ describe('data-store transports', () => {
       const response = await fetch(`${base}/operations/document.search?criteria=${criteria}`);
 
       assert.ok(response.ok, `search returned ${response.status}`);
-      assert.deepEqual(await response.json(), []);
+      // 🔴 Asserted on the whole result, not on an array. The point of this test is that a nested
+      // input survives the GET encoding, and `[]` was previously indistinguishable from "the query
+      // never reached the store" — the total is what makes an empty answer readable as one.
+      assert.deepEqual(await response.json(), { hits: [], total: 0, limit: DEFAULT_SEARCH_LIMIT });
     });
   });
 

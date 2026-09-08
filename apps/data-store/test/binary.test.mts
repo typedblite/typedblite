@@ -121,9 +121,13 @@ describe('the data-store binary, run from outside this repository', () => {
       project,
     );
     assert.equal(found.code, 0, found.stderr);
-    const hits = envelope(found.stdout).data;
-    assert.equal(hits.length, 1);
-    assert.equal(hits[0].title, 'Written from elsewhere');
+    const result = envelope(found.stdout).data;
+    assert.equal(result.hits.length, 1);
+    assert.equal(result.hits[0].title, 'Written from elsewhere');
+    // The total crosses the binary boundary too — this test's whole point is that the document
+    // written from elsewhere is genuinely in the corpus, and a page of one proves less than a
+    // corpus of one.
+    assert.equal(result.total, 1);
   });
 
   it('creates and reads back a graph, in the same project', async () => {
