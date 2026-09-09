@@ -32,8 +32,8 @@ const DOCUMENT = {
 
 const VALID_INPUT: Record<string, Record<string, unknown>> = {
   'document.add': { document: DOCUMENT },
-  'document.get': { documentId: DOCUMENT.documentId },
-  'document.remove': { documentId: DOCUMENT.documentId },
+  'document.get': { 'document-id': DOCUMENT.documentId },
+  'document.remove': { 'document-id': DOCUMENT.documentId },
   'document.search': { criteria: { text: 'replication', kind: 'adr' } },
 };
 
@@ -222,7 +222,7 @@ describe('createDocumentStoreToolOperations', () => {
     // replicate — the same reason ADR-021 D4 keeps attribute values out of diagnostics.
     it('describes a rejected value without quoting it', async () => {
       const envelope = await errorFor('document.get', {
-        documentId: ['super-secret-id'],
+        'document-id': ['super-secret-id'],
       });
 
       expect(envelope.error?.message).toContain('received an array');

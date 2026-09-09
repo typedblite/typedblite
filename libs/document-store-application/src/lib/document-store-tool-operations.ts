@@ -181,9 +181,9 @@ export function createDocumentStoreToolOperations(): readonly ToolOperationDescr
       summary: 'One document by id, or nothing',
       kind: 'query',
       validate: (input) => ({
-        documentId: requiredString(input, 'documentId', 'documentId', 'document.get'),
+        'document-id': requiredString(input, 'document-id', 'document-id', 'document.get'),
       }),
-      createRequest: (input) => new GetDocumentQuery(input['documentId'] as string),
+      createRequest: (input) => new GetDocumentQuery(input['document-id'] as string),
     },
     {
       name: 'document.remove',
@@ -191,15 +191,15 @@ export function createDocumentStoreToolOperations(): readonly ToolOperationDescr
         'Remove a document, so it can be added again. Removing something absent is a no-op',
       kind: 'command',
       validate: (input) => ({
-        documentId: requiredString(
+        'document-id': requiredString(
           input,
-          'documentId',
-          'documentId',
+          'document-id',
+          'document-id',
           'document.remove',
         ),
       }),
       createRequest: (input) =>
-        new RemoveDocumentCommand(input['documentId'] as string),
+        new RemoveDocumentCommand(input['document-id'] as string),
     },
     {
       name: 'document.search',

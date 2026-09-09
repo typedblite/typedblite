@@ -129,9 +129,9 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
       summary: 'One graph by id, or nothing',
       kind: 'query',
       validate: (input) => ({
-        graphId: required(input, 'graphId', 'graph.get'),
+        'graph-id': required(input, 'graph-id', 'graph.get'),
       }),
-      createRequest: (input) => new GetGraphQuery(input['graphId'] as string),
+      createRequest: (input) => new GetGraphQuery(input['graph-id'] as string),
     },
     {
       name: 'graph.node.add',
@@ -155,18 +155,18 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
       summary: 'Remove a node by id',
       kind: 'command',
       validate: (input) => ({
-        nodeId: required(input, 'nodeId', 'graph.node.delete'),
+        'node-id': required(input, 'node-id', 'graph.node.delete'),
       }),
-      createRequest: (input) => new DeleteNodeCommand(input['nodeId'] as string),
+      createRequest: (input) => new DeleteNodeCommand(input['node-id'] as string),
     },
     {
       name: 'graph.node.list',
       summary: 'Every node in a graph',
       kind: 'query',
       validate: (input) => ({
-        graphId: required(input, 'graphId', 'graph.node.list'),
+        'graph-id': required(input, 'graph-id', 'graph.node.list'),
       }),
-      createRequest: (input) => new ListNodesQuery(input['graphId'] as string),
+      createRequest: (input) => new ListNodesQuery(input['graph-id'] as string),
     },
     {
       name: 'graph.edge.connect',
@@ -200,9 +200,9 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
       summary: 'Every edge in a graph',
       kind: 'query',
       validate: (input) => ({
-        graphId: required(input, 'graphId', 'graph.edge.list'),
+        'graph-id': required(input, 'graph-id', 'graph.edge.list'),
       }),
-      createRequest: (input) => new ListEdgesQuery(input['graphId'] as string),
+      createRequest: (input) => new ListEdgesQuery(input['graph-id'] as string),
     },
   ];
 }
