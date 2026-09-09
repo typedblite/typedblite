@@ -114,7 +114,7 @@ describe('the data-store composition root', () => {
       assert.equal(added.status, 'success', JSON.stringify(added.error));
 
       const got = await tool.runtime.dispatch('document.get', {
-        documentId: DOCUMENT.documentId,
+        'document-id': DOCUMENT.documentId,
       });
       assert.equal((got.data as { title: string } | undefined)?.title, 'Proxied');
 
@@ -130,7 +130,7 @@ describe('the data-store composition root', () => {
       });
       assert.equal(created.status, 'success', JSON.stringify(created.error));
 
-      const graph = await tool.runtime.dispatch('graph.get', { graphId: 'g-1' });
+      const graph = await tool.runtime.dispatch('graph.get', { 'graph-id': 'g-1' });
       assert.equal(
         (graph.data as { graphName: string } | undefined)?.graphName,
         'Proxied graph',
@@ -170,7 +170,7 @@ describe('the data-store composition root', () => {
     const second = await createDataStoreTool({ cwd: root });
     try {
       const got = await second.runtime.dispatch('document.get', {
-        documentId: DOCUMENT.documentId,
+        'document-id': DOCUMENT.documentId,
       });
 
       assert.equal(got.status, 'success');
@@ -196,7 +196,7 @@ describe('the data-store composition root', () => {
       assert.equal(tool.runtime.listOperations().length, 11);
 
       const envelope = await tool.runtime.dispatch('document.get', {
-        documentId: DOCUMENT.documentId,
+        'document-id': DOCUMENT.documentId,
       });
 
       assert.equal(envelope.status, 'error');

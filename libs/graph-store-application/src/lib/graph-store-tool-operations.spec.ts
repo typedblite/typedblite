@@ -29,14 +29,14 @@ class RecordingBus implements ToolBus {
 /** A payload each operation accepts, so every one can be driven end to end. */
 const VALID_INPUT: Record<string, Record<string, unknown>> = {
   'graph.create': { graph: { graphId: 'g-1', graphName: 'First' } },
-  'graph.get': { graphId: 'g-1' },
+  'graph.get': { 'graph-id': 'g-1' },
   'graph.node.add': { node: { nodeId: 'n-1', graphId: 'g-1', label: 'Node' } },
-  'graph.node.delete': { nodeId: 'n-1' },
-  'graph.node.list': { graphId: 'g-1' },
+  'graph.node.delete': { 'node-id': 'n-1' },
+  'graph.node.list': { 'graph-id': 'g-1' },
   'graph.edge.connect': {
     edge: { edgeId: 'e-1', sourceNodeId: 'n-1', targetNodeId: 'n-2' },
   },
-  'graph.edge.list': { graphId: 'g-1' },
+  'graph.edge.list': { 'graph-id': 'g-1' },
 };
 
 describe('createGraphStoreToolOperations', () => {
@@ -164,7 +164,7 @@ describe('createGraphStoreToolOperations', () => {
     });
 
     it('refuses a blank string rather than passing it to the domain', async () => {
-      const envelope = await errorFor('graph.get', { graphId: '   ' });
+      const envelope = await errorFor('graph.get', { 'graph-id': '   ' });
 
       expect(envelope.error?.code).toBe('INVALID_INPUT');
     });
@@ -173,7 +173,7 @@ describe('createGraphStoreToolOperations', () => {
     // attribute values out of anything that travels — the same reason diagnostics carry ranges.
     it('describes a rejected value without quoting it', async () => {
       const envelope = await errorFor('graph.get', {
-        graphId: ['super-secret'],
+        'graph-id': ['super-secret'],
       });
 
       expect(envelope.error?.message).toContain('received an array');
@@ -195,7 +195,7 @@ describe('createGraphStoreToolOperations', () => {
     it('passes a scalar through rather than silently defaulting it', async () => {
       const { queryBus, tool } = runtime();
 
-      await tool.dispatch('graph.node.list', { graphId: 'g-other' });
+      await tool.dispatch('graph.node.list', { 'graph-id': 'g-other' });
 
       expect(queryBus.received[0]).toEqual(new ListNodesQuery('g-other'));
     });
@@ -210,7 +210,7 @@ describe('createGraphStoreToolOperations', () => {
       const { queryBus, tool } = runtime();
 
       const envelope = await tool.dispatch('graph.get', {
-        graphId: 'g-1',
+        'graph-id': 'g-1',
         unexpected: 'ignored',
       });
 
@@ -224,7 +224,7 @@ describe('createGraphStoreToolOperations', () => {
     it('still passes a declared key through untouched', async () => {
       const { queryBus, tool } = runtime();
 
-      await tool.dispatch('graph.get', { graphId: 'g-1' });
+      await tool.dispatch('graph.get', { 'graph-id': 'g-1' });
 
       expect(queryBus.received[0]).toEqual(new GetGraphQuery('g-1'));
     });
