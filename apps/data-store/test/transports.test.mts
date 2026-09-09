@@ -82,7 +82,7 @@ describe('data-store transports', () => {
     it('answers one envelope per newline-delimited request, in order', async () => {
       const replies = await sidecar(root, [
         { operation: 'graph.create', input: { graph: { graphId: 's1', graphName: 'Sidecar' } } },
-        { operation: 'graph.get', input: { graphId: 's1' } },
+        { operation: 'graph.get', input: { 'graph-id': 's1' } },
       ]);
 
       assert.equal(replies.length, 2);
@@ -94,7 +94,7 @@ describe('data-store transports', () => {
     it('reports a failure as an envelope rather than closing the stream', async () => {
       const replies = await sidecar(root, [
         { operation: 'document.search', input: { criteria: {} } },
-        { operation: 'graph.get', input: { graphId: 's1' } },
+        { operation: 'graph.get', input: { 'graph-id': 's1' } },
       ]);
 
       assert.equal(replies[0]?.['status'], 'error');
@@ -123,7 +123,7 @@ describe('data-store transports', () => {
 
     // 🔴 The envelope is unwrapped here and nowhere else: HTTP returns `data` alone.
     it('returns the data payload, not the envelope', async () => {
-      const body = await (await fetch(`${base}/operations/graph.get?graphId=s1`)).json();
+      const body = await (await fetch(`${base}/operations/graph.get?graph-id=s1`)).json();
 
       assert.deepEqual(body, { graphId: 's1', graphName: 'Sidecar' });
     });
@@ -176,7 +176,7 @@ describe('data-store transports', () => {
     });
 
     /**
-     * 🔴 A query-string value is parsed only when it is visibly structured. `?graphId=123` must stay
+     * 🔴 A query-string value is parsed only when it is visibly structured. `?graph-id=123` must stay
      * the **string** `"123"` — every scalar in this surface is declared a string, so parsing it to a
      * number would have `validate` reject an id the caller typed correctly.
      */
@@ -188,7 +188,7 @@ describe('data-store transports', () => {
       });
       assert.ok(created.ok);
 
-      const body = await (await fetch(`${base}/operations/graph.get?graphId=123`)).json();
+      const body = await (await fetch(`${base}/operations/graph.get?graph-id=123`)).json();
 
       assert.deepEqual(body, { graphId: '123', graphName: 'Numeric' });
     });
@@ -209,11 +209,11 @@ describe('data-store transports', () => {
     it('agrees on a query across the CLI runtime, the sidecar and HTTP', async () => {
       const tool = await createDataStoreTool({ cwd: root });
       try {
-        const viaRuntime = await tool.runtime.dispatch('graph.get', { graphId: 's1' });
+        const viaRuntime = await tool.runtime.dispatch('graph.get', { 'graph-id': 's1' });
         const [viaSidecar] = await sidecar(root, [
-          { operation: 'graph.get', input: { graphId: 's1' } },
+          { operation: 'graph.get', input: { 'graph-id': 's1' } },
         ]);
-        const viaHttp = await (await fetch(`${base}/operations/graph.get?graphId=s1`)).json();
+        const viaHttp = await (await fetch(`${base}/operations/graph.get?graph-id=s1`)).json();
 
         assert.deepEqual(viaRuntime.data, viaSidecar?.['data']);
         assert.deepEqual(viaRuntime.data, viaHttp);

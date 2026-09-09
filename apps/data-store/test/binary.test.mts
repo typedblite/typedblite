@@ -73,7 +73,7 @@ describe('the data-store binary, run from outside this repository', () => {
    * documents.
    */
   it('accepts the --cli flag its own npm script passes', async () => {
-    const { code, stdout } = await run(['--cli', 'graph.get', '--graphId', 'absent'], project);
+    const { code, stdout } = await run(['--cli', 'graph.get', '--graph-id', 'absent'], project);
 
     assert.equal(code, 0);
     assert.equal(envelope(stdout).operation, 'graph.get');
@@ -141,7 +141,7 @@ describe('the data-store binary, run from outside this repository', () => {
     );
     assert.equal(created.code, 0, created.stderr);
 
-    const got = await run(['graph.get', '--graphId', 'g-outside'], project);
+    const got = await run(['graph.get', '--graph-id', 'g-outside'], project);
     assert.equal(got.code, 0, got.stderr);
     assert.equal(envelope(got.stdout).data.graphName, 'Outside');
   });
@@ -165,7 +165,7 @@ describe('the data-store binary, run from outside this repository', () => {
    */
   it('fails a domain operation in an unmarked directory with the mvp init message', async () => {
     const { code, stdout, stderr } = await run(
-      ['document.get', '--documentId', 'lean-agile-os:nothing'],
+      ['document.get', '--document-id', 'lean-agile-os:nothing'],
       bare,
     );
 
