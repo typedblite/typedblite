@@ -30,7 +30,7 @@ describe('TypeQliteGraphRepository', () => {
   let repository: TypeQliteGraphRepository;
 
   beforeEach(async () => {
-    database = await openGraphStore({ name: 'graph-store-test' });
+    ({ database } = await openGraphStore({ name: 'graph-store-test' }));
     repository = new TypeQliteGraphRepository(database);
   });
 

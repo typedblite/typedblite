@@ -1,10 +1,12 @@
 import {
+  openSchemaDatabase,
   readSchemaFile,
-  TypeDbDatabase,
+  type TypeDbDatabase,
   typeQlValue,
   requiredRowString,
   isUniqueConstraintViolation,
   type EmbeddedDatabase,
+  type StoreOpenResult,
   type TypeDbRow,
 } from '@lean-agile-os/persistence-infrastructure';
 // 🔴 **`import type`, because the runtime module loads this library dynamically.** A dynamic
@@ -69,14 +71,11 @@ const OVER_FETCH = 10;
 /** Open a DocumentStore database with the schema applied, so no caller can forget the `define`. */
 export async function openDocumentStore(
   options: OpenDocumentStoreOptions = {},
-): Promise<TypeDbDatabase> {
-  const database = await TypeDbDatabase.open({
-    name: options.name ?? 'document-store',
-    ...(options.storagePath ? { storagePath: options.storagePath } : {}),
-    ...(options.engine ? { engine: options.engine } : {}),
-  });
-  await database.define(readDocumentStoreSchema());
-  return database;
+): Promise<StoreOpenResult> {
+  return openSchemaDatabase(
+    { name: options.name ?? 'document-store', storagePath: options.storagePath, engine: options.engine },
+    readDocumentStoreSchema(),
+  );
 }
 
 /**
@@ -390,11 +389,13 @@ export async function createDocumentStore(
   readonly database: TypeDbDatabase;
   readonly engine: SqliteEngine;
   readonly repository: TypeQliteDocumentRepository;
+  readonly report: StoreOpenResult['report'];
 }> {
-  const database = await openDocumentStore(options);
+  const { database, report } = await openDocumentStore(options);
   return {
     database,
     engine: options.engine,
     repository: new TypeQliteDocumentRepository(database, options.engine),
+    report,
   };
 }
