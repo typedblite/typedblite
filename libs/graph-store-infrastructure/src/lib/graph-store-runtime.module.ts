@@ -49,7 +49,7 @@ export class GraphStoreRuntimeModule {
     options: GraphStoreRuntimeOptions = {},
   ): Promise<DynamicModule> {
     const storagePath = await resolveStorageLocation(options);
-    const database = await openGraphStore({
+    const { database } = await openGraphStore({
       ...(options.name ? { name: options.name } : {}),
       ...(options.engine ? { engine: options.engine } : {}),
       ...(storagePath ? { storagePath } : {}),

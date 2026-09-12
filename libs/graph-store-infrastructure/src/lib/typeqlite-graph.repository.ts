@@ -1,8 +1,10 @@
 import {
+  openSchemaDatabase,
   readSchemaFile,
-  TypeDbDatabase,
+  type TypeDbDatabase,
   typeQlValue,
   type EmbeddedDatabase,
+  type StoreOpenResult,
   type TypeDbRow,
   type WriteOutcome,
   requiredRowString,
@@ -46,14 +48,11 @@ export interface OpenGraphStoreOptions {
 /** Open a GraphStore database with the schema applied, so no caller can forget the `define`. */
 export async function openGraphStore(
   options: OpenGraphStoreOptions = {},
-): Promise<TypeDbDatabase> {
-  const database = await TypeDbDatabase.open({
-    name: options.name ?? 'graph-store',
-    ...(options.storagePath ? { storagePath: options.storagePath } : {}),
-    ...(options.engine ? { engine: options.engine } : {}),
-  });
-  await database.define(readGraphStoreSchema());
-  return database;
+): Promise<StoreOpenResult> {
+  return openSchemaDatabase(
+    { name: options.name ?? 'graph-store', storagePath: options.storagePath, engine: options.engine },
+    readGraphStoreSchema(),
+  );
 }
 
 /**

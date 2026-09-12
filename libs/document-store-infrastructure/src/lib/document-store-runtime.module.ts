@@ -52,7 +52,7 @@ export class DocumentStoreRuntimeModule {
         ? join(storagePath, `${options.name ?? 'document-store'}.db`)
         : ':memory:',
     );
-    const database = await openDocumentStore({
+    const { database } = await openDocumentStore({
       ...(options.name ? { name: options.name } : {}),
       engine,
     });
