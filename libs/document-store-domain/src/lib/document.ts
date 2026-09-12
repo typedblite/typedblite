@@ -10,7 +10,13 @@ import type { ExecutionDiagnostic } from '@lean-agile-os/persistence-domain';
  * `deciders` as attributes fits the 26 ADRs and fails the rest.
  */
 
-/** The kinds seen in the corpus survey. `note` is the escape hatch, not a default. */
+/**
+ * The kinds seen in the corpus survey. `note` is the escape hatch, not a default.
+ *
+ * `review` (2026-09-11): a code-review artifact with findings, ingested from `.mvp/scm/reviews/`
+ * so the findings are searchable when troubleshooting — the file is not a document under `docs/`
+ * and is never one (it names the SHA it reviewed; committing it would change that SHA).
+ */
 export type DocumentKind =
   | 'adr'
   | 'standard'
@@ -20,6 +26,7 @@ export type DocumentKind =
   | 'initiative'
   | 'content'
   | 'vision'
+  | 'review'
   | 'note';
 
 /** One piece of optional metadata, stored as `name:value` (ADR-024 D2). */
@@ -375,6 +382,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   'initiative',
   'content',
   'vision',
+  'review',
   'note',
 ];
 
