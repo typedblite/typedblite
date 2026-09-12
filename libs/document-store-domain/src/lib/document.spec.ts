@@ -43,7 +43,7 @@ describe('namespacedId', () => {
     expect(() => namespacedId('   ')).toThrow(DocumentStoreError);
   });
 
-  // d-20260908-document-ids-are-namespaced-with-the: the namespace is the PROJECT the marker
+  // d-20260912-document-ids-carry-the-constant-namespace: the namespace is the PROJECT the marker
   // names, not a constant — `portfolio`'s corpus ingested as `lean-agile-os:planning/…`, which is
   // a second repository's identity on a document that could later replicate into a shared store.
   it('takes the project as the namespace, idempotently for that project and never the constant', () => {
