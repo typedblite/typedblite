@@ -259,26 +259,34 @@ export class DuplicateDocumentError extends DocumentStoreError {
   }
 }
 
+/** This repository's own namespace — the default where no project marker names one. */
 export const ID_NAMESPACE = 'lean-agile-os';
 
 /**
- * `lean-agile-os:<local-id>` (ADR-024 D5).
+ * `<project>:<local-id>` (ADR-024 D5) — `lean-agile-os:adr-024-…` here, `portfolio:planning/…` there.
  *
  * 🔴 The namespace exists so federation stays possible. `singularity`'s `docs-store` ids are
  * `adr-<NNN>-<slug>` with no repository prefix, so *its* ADR-020 and *this* repository's collide by
  * number. Merging the two corpora is out of scope and may never happen — an id scheme that
  * **forecloses** it would be a decision made by accident.
+ *
+ * 🔴 **The namespace is the project the marker names, never a constant.** It was `lean-agile-os`
+ * whatever the workspace, so `portfolio`'s eighty documents ingested under this repository's
+ * identity (d-20260912-document-ids-carry-the-constant-namespace) — exactly the collision the
+ * namespace is for, manufactured. A namespace is one segment: no colon, no blank.
  */
-export function namespacedId(localId: string): string {
+export function namespacedId(localId: string, namespace: string = ID_NAMESPACE): string {
   const trimmed = localId.trim();
   if (!trimmed) {
     throw new DocumentStoreError('A document needs a local id to be namespaced.');
   }
-  // Idempotent: re-namespacing an id must not produce `lean-agile-os:lean-agile-os:…`, which would
-  // be a second identity for the same document and would replicate as one.
-  return trimmed.startsWith(`${ID_NAMESPACE}:`)
-    ? trimmed
-    : `${ID_NAMESPACE}:${trimmed}`;
+  const project = namespace.trim();
+  if (!project || project.includes(':')) {
+    throw new DocumentStoreError(`A namespace is one segment with no colon; received ${JSON.stringify(namespace)}.`);
+  }
+  // Idempotent: re-namespacing an id must not produce `portfolio:portfolio:…`, which would be a
+  // second identity for the same document and would replicate as one.
+  return trimmed.startsWith(`${project}:`) ? trimmed : `${project}:${trimmed}`;
 }
 
 /**
@@ -352,7 +360,9 @@ export function assertDocumentIsWellFormed(document: StoredDocument): void {
       'A document needs a document-id — it is the key replication agrees on.',
     );
   }
-  if (!document.documentId.startsWith(`${ID_NAMESPACE}:`)) {
+  // Namespaced means `<one segment>:<local id>` — any project's, not this repository's constant
+  // (d-20260912-document-ids-carry-the-constant-namespace).
+  if (!/^[^:\s]+:.+/.test(document.documentId)) {
     throw new DocumentStoreError(
       `Document id "${document.documentId}" is not namespaced. Build it with namespacedId().`,
     );

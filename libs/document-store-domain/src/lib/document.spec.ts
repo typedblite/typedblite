@@ -42,6 +42,20 @@ describe('namespacedId', () => {
   it('refuses a blank local id', () => {
     expect(() => namespacedId('   ')).toThrow(DocumentStoreError);
   });
+
+  // d-20260908-document-ids-are-namespaced-with-the: the namespace is the PROJECT the marker
+  // names, not a constant — `portfolio`'s corpus ingested as `lean-agile-os:planning/…`, which is
+  // a second repository's identity on a document that could later replicate into a shared store.
+  it('takes the project as the namespace, idempotently for that project and never the constant', () => {
+    expect(namespacedId('planning/career-coach', 'portfolio')).toBe('portfolio:planning/career-coach');
+    expect(namespacedId('portfolio:planning/career-coach', 'portfolio')).toBe('portfolio:planning/career-coach');
+    expect(namespacedId('adr-024', 'lean-agile-os')).toBe(`${ID_NAMESPACE}:adr-024`);
+    expect(() => namespacedId('adr-024', '  ')).toThrow(DocumentStoreError);
+    expect(() => namespacedId('adr-024', 'a:b')).toThrow(DocumentStoreError);
+    // And the well-formedness check admits any project's namespace, refusing only the un-namespaced.
+    expect(() => assertDocumentIsWellFormed({ ...checklist, documentId: 'portfolio:planning/x' })).not.toThrow();
+    expect(() => assertDocumentIsWellFormed({ ...checklist, documentId: 'planning/x' })).toThrow(/not namespaced/);
+  });
 });
 
 describe('facet normalisation', () => {
