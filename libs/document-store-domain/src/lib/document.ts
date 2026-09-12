@@ -280,13 +280,36 @@ export function namespacedId(localId: string, namespace: string = ID_NAMESPACE):
   if (!trimmed) {
     throw new DocumentStoreError('A document needs a local id to be namespaced.');
   }
-  const project = namespace.trim();
-  if (!project || project.includes(':')) {
-    throw new DocumentStoreError(`A namespace is one segment with no colon; received ${JSON.stringify(namespace)}.`);
-  }
+  const project = assertNamespace(namespace);
   // Idempotent: re-namespacing an id must not produce `portfolio:portfolio:…`, which would be a
-  // second identity for the same document and would replicate as one.
-  return trimmed.startsWith(`${project}:`) ? trimmed : `${project}:${trimmed}`;
+  // second identity for the same document and would replicate as one. And a local id carrying a
+  // colon of its own is refused rather than doubly namespaced or, worse, mistaken for one already
+  // namespaced (`docs/zeta:notes/hello` in project `zeta` collided with `docs/notes/hello`).
+  if (trimmed.startsWith(`${project}:`)) return trimmed;
+  if (trimmed.includes(':')) {
+    throw new DocumentStoreError(`A local id carries no colon; received ${JSON.stringify(localId)} for namespace ${JSON.stringify(project)}.`);
+  }
+  return `${project}:${trimmed}`;
+}
+
+/** The pattern every namespace meets — one segment, no whitespace, no colon — and `assertDocumentIsWellFormed` checks ids against. */
+export const NAMESPACE_PATTERN = /^[^\s:]+$/;
+
+/**
+ * The one rule for a namespace, applied where an id is built and where a marker's project name
+ * is about to become one: a single segment, no whitespace, no colon. `namespacedId` and the
+ * well-formedness check used to disagree on whitespace, so a project named `My Docs` built ids
+ * the store then refused as "not namespaced" (review of d-20260912, round 1).
+ */
+export function assertNamespace(namespace: string): string {
+  const project = namespace.trim();
+  if (!NAMESPACE_PATTERN.test(project)) {
+    throw new DocumentStoreError(
+      `A namespace is one segment with no whitespace and no colon; received ${JSON.stringify(namespace)}. ` +
+        'Name the project in .mvp/project.json accordingly.',
+    );
+  }
+  return project;
 }
 
 /**
@@ -342,7 +365,8 @@ export function facetFromAttribute(attribute: string): DocumentFacet {
   };
 }
 
-const KINDS: readonly DocumentKind[] = [
+/** Every kind the store admits — for a caller that must sweep the store one kind at a time. */
+export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   'adr',
   'standard',
   'feature',
@@ -362,7 +386,7 @@ export function assertDocumentIsWellFormed(document: StoredDocument): void {
   }
   // Namespaced means `<one segment>:<local id>` — any project's, not this repository's constant
   // (d-20260912-document-ids-carry-the-constant-namespace).
-  if (!/^[^:\s]+:.+/.test(document.documentId)) {
+  if (!/^[^\s:]+:[^\s].*/.test(document.documentId)) {
     throw new DocumentStoreError(
       `Document id "${document.documentId}" is not namespaced. Build it with namespacedId().`,
     );
@@ -375,9 +399,9 @@ export function assertDocumentIsWellFormed(document: StoredDocument): void {
       `Document "${document.documentId}" needs a path — path is data, not provenance.`,
     );
   }
-  if (!KINDS.includes(document.kind)) {
+  if (!DOCUMENT_KINDS.includes(document.kind)) {
     throw new DocumentStoreError(
-      `Document "${document.documentId}" has kind "${document.kind}", which is not one of: ${KINDS.join(', ')}.`,
+      `Document "${document.documentId}" has kind "${document.kind}", which is not one of: ${DOCUMENT_KINDS.join(', ')}.`,
     );
   }
   // 🔴 An empty body is allowed and an absent one is not. A document with nothing in it is a real
