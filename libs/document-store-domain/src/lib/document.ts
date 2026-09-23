@@ -27,6 +27,7 @@ export type DocumentKind =
   | 'content'
   | 'vision'
   | 'review'
+  | 'memory'
   | 'note';
 
 /** One piece of optional metadata, stored as `name:value` (ADR-024 D2). */
@@ -383,6 +384,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   'content',
   'vision',
   'review',
+  'memory',
   'note',
 ];
 
