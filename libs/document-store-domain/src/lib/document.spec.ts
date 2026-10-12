@@ -61,7 +61,7 @@ describe('namespacedId', () => {
 describe('facet normalisation', () => {
   // 🔴 docs-store stores ADR status as `Accepted`, and Nouveau makes capitalised values
   // unqueryable — the filter returns nothing rather than erroring. doc-facet is read here by exact
-  // TypeQL match, and that path is case-sensitive.
+  // TypeQLite match, and that path is case-sensitive.
   it('lower-cases and trims both name and value', () => {
     expect(normaliseFacet({ name: '  Status ', value: ' Accepted ' })).toEqual({
       name: 'status',
@@ -102,10 +102,10 @@ describe('facet normalisation', () => {
     const result = normalised({
       ...checklist,
       facets: [{ name: 'Status', value: 'Accepted' }],
-      tags: ['TypeQLite'],
+      tags: ['TypeDBLite'],
     });
     expect(result.facets).toEqual([{ name: 'status', value: 'accepted' }]);
-    expect(result.tags).toEqual(['typeqlite']);
+    expect(result.tags).toEqual(['typedblite']);
   });
 });
 
@@ -119,7 +119,7 @@ describe('assertDocumentIsWellFormed', () => {
     expect(() => assertDocumentIsWellFormed({ ...checklist, body: '' })).not.toThrow();
   });
 
-  // 🔴 An absent body reaching a TypeQL insert writes the string "undefined" — ADR-015 D13 in slow
+  // 🔴 An absent body reaching a TypeQLite insert writes the string "undefined" — ADR-015 D13 in slow
   // motion, and unrecoverable once stored.
   it('refuses an absent body', () => {
     expect(() =>

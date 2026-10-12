@@ -1,14 +1,14 @@
 /**
- * A `graph-store` node as its own OS process: real Nest CQRS context, real TypeQLite store, real
+ * A `graph-store` node as its own OS process: real Nest CQRS context, real TypeDBLite store, real
  * replication against a hub.
  *
  * 🔴 This is what Goal 4 means by "proven". Every previous fixture drove the interpreter directly;
  * this one issues **Commands through the CommandBus** and reads through the **QueryBus**, so the
  * capability is exercised the way an application uses it rather than the way its tests do.
  *
- * 🔴 It lives in `graph-store`, not in `typeqlite-runtime`, and that placement is not incidental.
+ * 🔴 It lives in `graph-store`, not in `typedblite-runtime`, and that placement is not incidental.
  * Putting it beside the engine made Nx refuse the build outright:
- * `typeqlite-runtime → graph-store-infrastructure → persistence-infrastructure → typeqlite-runtime`.
+ * `typedblite-runtime → graph-store-infrastructure → persistence-infrastructure → typedblite-runtime`.
  * The engine must not depend on a consumer to prove itself — the consumer proves the engine.
  */
 import 'reflect-metadata';
@@ -30,12 +30,12 @@ import { GRAPH_REPOSITORY } from '../../../application/src/lib/graph-repository.
 import { GraphStoreApplicationModule } from '../../../application/src/lib/graph-store-application.module.js';
 import {
   openGraphStore,
-  TypeQliteGraphRepository,
-} from '../../src/lib/typeqlite-graph.repository.js';
+  TypeDBLiteGraphRepository,
+} from '../../src/lib/typedblite-graph.repository.js';
 import {
   SqliteEngine,
-  TypeQliteReplicator,
-} from '@lean-agile-os/typeqlite-runtime';
+  TypeDBLiteReplicator,
+} from '@lean-agile-os/typedblite-runtime';
 
 const [, , dbPath, hubUrl, prefix, expectText] = process.argv;
 const expect = Number(expectText);
@@ -44,7 +44,7 @@ const expect = Number(expectText);
 // not expose — ADR-018's boundary stays intact.
 const engine = new SqliteEngine(dbPath);
 const { database } = await openGraphStore({ engine });
-const repository = new TypeQliteGraphRepository(database);
+const repository = new TypeDBLiteGraphRepository(database);
 
 const moduleRef = await Test.createTestingModule({
   imports: [
@@ -59,7 +59,7 @@ await context.init();
 const commands = context.get(CommandBus);
 const queries = context.get(QueryBus);
 
-const replicator = new TypeQliteReplicator(engine.changeLog, hubUrl, 60);
+const replicator = new TypeDBLiteReplicator(engine.changeLog, hubUrl, 60);
 const session = replicator.replicateContinuously({ direction: 'duplex' });
 
 // Real Commands, not direct writes.

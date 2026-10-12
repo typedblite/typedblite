@@ -1,19 +1,19 @@
 import {
   openSchemaDatabase,
   readSchemaFile,
-  type TypeDbDatabase,
-  typeQlValue,
+  type TypeDBLiteDatabase,
+  typeQLiteValue,
   requiredRowString,
   isUniqueConstraintViolation,
   type EmbeddedDatabase,
   type StoreOpenResult,
-  type TypeDbRow,
+  type TypeDBLiteRow,
 } from '@lean-agile-os/persistence-infrastructure';
 // 🔴 **`import type`, because the runtime module loads this library dynamically.** A dynamic
 // `import()` marks a library lazy-loaded, and `@nx/enforce-module-boundaries` then forbids a
 // *static* import of it elsewhere. `SqliteEngine` is only ever a type here — it is constructed in
 // `document-store-runtime.module.ts` — so a type-only import is both legal and honest.
-import type { SqliteEngine } from '@lean-agile-os/typeqlite-runtime';
+import type { SqliteEngine } from '@lean-agile-os/typedblite-runtime';
 import {
   assertCriteriaAreUsable,
   assertDocumentIsWellFormed,
@@ -40,7 +40,7 @@ import {
  * tests and not in the built binary is a failure this repository has already shipped once.
  */
 export function readDocumentStoreSchema(): string {
-  return readSchemaFile(__dirname, 'document-store.schema.typeql');
+  return readSchemaFile(__dirname, 'document-store.schema.typeqlite');
 }
 
 export interface OpenDocumentStoreOptions {
@@ -79,14 +79,14 @@ export async function openDocumentStore(
 }
 
 /**
- * DocumentStore on TypeQLite.
+ * DocumentStore on TypeDBLite.
  *
- * Every interpolation goes through `typeQlValue`, which throws on an object rather than writing
+ * Every interpolation goes through `typeQLiteValue`, which throws on an object rather than writing
  * `"[object Object]"` — the defect ADR-015 D13 names, and one a `String()` at a call site would
  * quietly reintroduce. It matters more here than anywhere else in this repository: `doc-body` holds
  * whole Markdown files, full of quotes, backslashes, `$` and braces.
  */
-export class TypeQliteDocumentRepository extends DocumentRepository {
+export class TypeDBLiteDocumentRepository extends DocumentRepository {
   /**
    * 🔴 **The engine is required, not optional.**
    *
@@ -97,7 +97,7 @@ export class TypeQliteDocumentRepository extends DocumentRepository {
    * not arise.
    */
   public constructor(
-    private readonly database: TypeDbDatabase,
+    private readonly database: TypeDBLiteDatabase,
     private readonly engine: SqliteEngine,
   ) {
     super();
@@ -123,19 +123,19 @@ export class TypeQliteDocumentRepository extends DocumentRepository {
 
   private async insert(clean: StoredDocument): Promise<DocumentWriteOutcome> {
     const facets = clean.facets
-      .map((facet) => `\n        has doc-facet ${typeQlValue(facetToAttribute(facet))},`)
+      .map((facet) => `\n        has doc-facet ${typeQLiteValue(facetToAttribute(facet))},`)
       .join('');
     const tags = clean.tags
-      .map((tag) => `\n        has doc-tag ${typeQlValue(tag)},`)
+      .map((tag) => `\n        has doc-tag ${typeQLiteValue(tag)},`)
       .join('');
 
     return this.database.execute(`
       insert $d isa document,
-        has doc-id ${typeQlValue(clean.documentId)},
-        has doc-title ${typeQlValue(clean.title)},
-        has doc-kind ${typeQlValue(clean.kind)},
-        has doc-path ${typeQlValue(clean.path)},${facets}${tags}
-        has doc-body ${typeQlValue(clean.body)};
+        has doc-id ${typeQLiteValue(clean.documentId)},
+        has doc-title ${typeQLiteValue(clean.title)},
+        has doc-kind ${typeQLiteValue(clean.kind)},
+        has doc-path ${typeQLiteValue(clean.path)},${facets}${tags}
+        has doc-body ${typeQLiteValue(clean.body)};
     `);
   }
 
@@ -150,7 +150,7 @@ export class TypeQliteDocumentRepository extends DocumentRepository {
   public async get(documentId: string): Promise<StoredDocument | undefined> {
     const base = await this.database.query(`
       match $d isa document,
-        has doc-id ${typeQlValue(documentId)},
+        has doc-id ${typeQLiteValue(documentId)},
         has doc-title $title,
         has doc-kind $kind,
         has doc-path $path,
@@ -177,7 +177,7 @@ export class TypeQliteDocumentRepository extends DocumentRepository {
    *
    * `FullTextIndex` builds its `tags` column from attributes matching `/(^|-)tags?$/` — `doc-tag`
    * matches and is indexed for free. **`doc-facet` does not**, so a facet is answered by exact
-   * TypeQL match rather than by pretending FTS5 can do it. Asking FTS5 for `text:status:accepted`
+   * TypeQLite match rather than by pretending FTS5 can do it. Asking FTS5 for `text:status:accepted`
    * would tokenise the colon away and match any document *mentioning* either word, which returns
    * rows and answers a different question.
    *
@@ -274,7 +274,7 @@ export class TypeQliteDocumentRepository extends DocumentRepository {
     return ids;
   }
 
-  /** The TypeQL half — kind and facets — or `undefined` when the caller asked neither. */
+  /** The TypeQLite half — kind and facets — or `undefined` when the caller asked neither. */
   private async structuralIds(
     criteria: DocumentSearchCriteria,
   ): Promise<Set<string> | undefined> {
@@ -282,9 +282,9 @@ export class TypeQliteDocumentRepository extends DocumentRepository {
     if (!criteria.kind && facets.length === 0) return undefined;
 
     const patterns = [
-      criteria.kind ? `        has doc-kind ${typeQlValue(criteria.kind)},` : '',
+      criteria.kind ? `        has doc-kind ${typeQLiteValue(criteria.kind)},` : '',
       ...facets.map(
-        (facet) => `        has doc-facet ${typeQlValue(facetToAttribute(facet))},`,
+        (facet) => `        has doc-facet ${typeQLiteValue(facetToAttribute(facet))},`,
       ),
     ].filter(Boolean);
 
@@ -295,7 +295,7 @@ ${patterns.join('\n')}
       select $id;
     `);
     return new Set(
-      result.rows.map((row: TypeDbRow) => requiredRowString(row, 'id')),
+      result.rows.map((row: TypeDBLiteRow) => requiredRowString(row, 'id')),
     );
   }
 
@@ -304,7 +304,7 @@ ${patterns.join('\n')}
   ): Promise<DocumentSearchHit | undefined> {
     const result = await this.database.query(`
       match $d isa document,
-        has doc-id ${typeQlValue(documentId)},
+        has doc-id ${typeQLiteValue(documentId)},
         has doc-title $title,
         has doc-kind $kind,
         has doc-path $path;
@@ -324,7 +324,7 @@ ${patterns.join('\n')}
   /** Removing something absent is a no-op — a re-ingest has no reason to know what it has seen. */
   public async remove(documentId: string): Promise<void> {
     await this.database.execute(`
-      match $d isa document, has doc-id ${typeQlValue(documentId)};
+      match $d isa document, has doc-id ${typeQLiteValue(documentId)};
       delete $d;
     `);
   }
@@ -365,12 +365,12 @@ ${patterns.join('\n')}
   ): Promise<readonly string[]> {
     const result = await this.database.query(`
       match $d isa document,
-        has doc-id ${typeQlValue(documentId)},
+        has doc-id ${typeQLiteValue(documentId)},
         has ${attribute} $value;
       select $value;
     `);
     return result.rows
-      .map((row: TypeDbRow) => requiredRowString(row, 'value'))
+      .map((row: TypeDBLiteRow) => requiredRowString(row, 'value'))
       .sort();
   }
 }
@@ -378,24 +378,24 @@ ${patterns.join('\n')}
 /**
  * A document store with search — the way to construct one.
  *
- * The engine is created here and handed to **both** halves: `TypeDbDatabase` writes through it, and
- * the repository reads `changeLog.fullText` off it. `TypeDbDatabase.open` would otherwise construct
+ * The engine is created here and handed to **both** halves: `TypeDBLiteDatabase` writes through it, and
+ * the repository reads `changeLog.fullText` off it. `TypeDBLiteDatabase.open` would otherwise construct
  * an engine internally that nobody else can reach, which is why a caller that needs the change log
  * has to supply its own (ADR-018's boundary, unchanged).
  */
 export async function createDocumentStore(
   options: OpenDocumentStoreOptions & { readonly engine: SqliteEngine },
 ): Promise<{
-  readonly database: TypeDbDatabase;
+  readonly database: TypeDBLiteDatabase;
   readonly engine: SqliteEngine;
-  readonly repository: TypeQliteDocumentRepository;
+  readonly repository: TypeDBLiteDocumentRepository;
   readonly report: StoreOpenResult['report'];
 }> {
   const { database, report } = await openDocumentStore(options);
   return {
     database,
     engine: options.engine,
-    repository: new TypeQliteDocumentRepository(database, options.engine),
+    repository: new TypeDBLiteDocumentRepository(database, options.engine),
     report,
   };
 }

@@ -1,5 +1,5 @@
 /**
- * DocumentStore against TypeQLite — proven on **this repository's real files**.
+ * DocumentStore against TypeDBLite — proven on **this repository's real files**.
  *
  * 🔴 The corpus is 225 documents of wildly different shapes sitting on disk. A store proven on
  * hand-written samples is proven against the author's idea of a document, which is precisely the
@@ -10,9 +10,9 @@ import { describe, it, beforeAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createDocumentStore } from '../src/lib/typeqlite-document.repository.js';
-import type { TypeQliteDocumentRepository } from '../src/lib/typeqlite-document.repository.js';
-import { SqliteEngine } from '@lean-agile-os/typeqlite-runtime';
+import { createDocumentStore } from '../src/lib/typedblite-document.repository.js';
+import type { TypeDBLiteDocumentRepository } from '../src/lib/typedblite-document.repository.js';
+import { SqliteEngine } from '@lean-agile-os/typedblite-runtime';
 import {
   namespacedId,
   type StoredDocument,
@@ -26,8 +26,8 @@ const read = (relative: string) =>
 const titleOf = (markdown: string) =>
   markdown.split('\n').find((line) => line.startsWith('# '))?.slice(2).trim() ?? '';
 
-describe('TypeQliteDocumentRepository', () => {
-  let repository: TypeQliteDocumentRepository;
+describe('TypeDBLiteDocumentRepository', () => {
+  let repository: TypeDBLiteDocumentRepository;
 
   beforeAll(async () => {
     const store = await createDocumentStore({
@@ -55,7 +55,7 @@ describe('TypeQliteDocumentRepository', () => {
         { name: 'date', value: '2026-09-01' },
         { name: 'extends', value: 'adr-018' },
       ],
-      tags: ['document-store', 'typeqlite'],
+      tags: ['document-store', 'typedblite'],
     };
 
     await repository.add(document);
@@ -73,7 +73,7 @@ describe('TypeQliteDocumentRepository', () => {
       found.facets.find((facet) => facet.name === 'status'),
       { name: 'status', value: 'proposed' },
     );
-    assert.deepEqual([...found.tags], ['document-store', 'typeqlite']);
+    assert.deepEqual([...found.tags], ['document-store', 'typedblite']);
   });
 
   /**
@@ -128,14 +128,14 @@ describe('TypeQliteDocumentRepository', () => {
 
   /**
    * Every document in this corpus is Markdown, and Markdown is adversarial to a string-built query
-   * language. `typeQlValue` is what stands between the two.
+   * language. `typeQLiteValue` is what stands between the two.
    */
-  it('survives a body full of TypeQL-hostile characters', async () => {
+  it('survives a body full of TypeQLite-hostile characters', async () => {
     const body = [
       'match $d isa document, has doc-id "x";',
       'A "quoted" phrase, a backslash \\, a brace { and }, a dollar $var.',
       "An apostrophe's worth of trouble, and a newline follows.",
-      '```typeql\ninsert $x isa thing, has attr "value";\n```',
+      '```typeqlite\ninsert $x isa thing, has attr "value";\n```',
     ].join('\n');
     const id = namespacedId('planning/hostile-body');
 

@@ -6,12 +6,12 @@
 // split it describes is still real. See ADR-028.
 import { beforeEach, describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import type { TypeDbDatabase } from '@lean-agile-os/persistence-infrastructure';
+import type { TypeDBLiteDatabase } from '@lean-agile-os/persistence-infrastructure';
 import { GraphStoreError } from '../../domain/src/lib/graph.js';
 import {
   openGraphStore,
-  TypeQliteGraphRepository,
-} from '../src/lib/typeqlite-graph.repository.js';
+  TypeDBLiteGraphRepository,
+} from '../src/lib/typedblite-graph.repository.js';
 
 /**
  * GraphStore against the real engine, not a mock.
@@ -21,17 +21,17 @@ import {
  * called `sqlite`. Six suites in this repository had already moved for the same reason; this is the
  * seventh, and the failure message (`Cannot find module 'sqlite'`) names the package it invented.
  *
- * The relation cases matter most: an edge is a TypeQL relation, and role players are what the
+ * The relation cases matter most: an edge is a TypeQLite relation, and role players are what the
  * change log's canonical encoding must resolve to *entity ids* rather than local row ids. A model
  * of flat entities would have left that path unproven.
  */
-describe('TypeQliteGraphRepository', () => {
-  let database: TypeDbDatabase;
-  let repository: TypeQliteGraphRepository;
+describe('TypeDBLiteGraphRepository', () => {
+  let database: TypeDBLiteDatabase;
+  let repository: TypeDBLiteGraphRepository;
 
   beforeEach(async () => {
     ({ database } = await openGraphStore({ name: 'graph-store-test' }));
-    repository = new TypeQliteGraphRepository(database);
+    repository = new TypeDBLiteGraphRepository(database);
   });
 
   it('round-trips a graph', async () => {
@@ -116,7 +116,7 @@ describe('TypeQliteGraphRepository', () => {
   });
 
   it('connecting a node that does not exist is a no-op, not a dangling edge', async () => {
-    // TypeQL quantifies the insert over the match, so an empty match inserts nothing. The point is
+    // TypeQLite quantifies the insert over the match, so an empty match inserts nothing. The point is
     // that no half-formed edge is left behind.
     await repository.createGraph({ graphId: 'g-1', graphName: 'First' });
     await repository.addNode({ nodeId: 'n-1', graphId: 'g-1', label: 'A' });

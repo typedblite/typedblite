@@ -22,7 +22,7 @@ export interface GraphNode {
 }
 
 /**
- * A directed edge, modelled as a TypeQL relation.
+ * A directed edge, modelled as a TypeQLite relation.
  *
  * 🔴 Edges exist in this model on purpose: a relation exercises role players, and the canonical
  * encoding resolves those to *entity ids* rather than local row ids. Without an edge, replication
@@ -91,7 +91,7 @@ export class GraphNodeAddedEvent {
   ) {}
 }
 
-/** The port. Infrastructure implements it; nothing in this layer knows about SQLite or TypeQL. */
+/** The port. Infrastructure implements it; nothing in this layer knows about SQLite or TypeQLite. */
 export abstract class GraphRepository {
   abstract createGraph(graph: Graph): Promise<void>;
   abstract addNode(node: GraphNode): Promise<WriteOutcome>;

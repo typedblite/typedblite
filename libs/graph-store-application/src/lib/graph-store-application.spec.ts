@@ -153,9 +153,9 @@ describe('GraphStoreApplicationModule.withRepository', () => {
       {
         range: { start: { line: 0, character: 7 }, end: { line: 0, character: 11 } },
         severity: 3,
-        code: 'typeqlite.wrote',
+        code: 'typedblite.wrote',
         message: 'Wrote 1 thing(s), 3 attribute(s), 0 role player(s).',
-        source: 'typeqlite',
+        source: 'typedblite',
       },
     ];
 

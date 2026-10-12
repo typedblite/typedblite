@@ -125,7 +125,7 @@ describe('createDocumentStoreToolOperations', () => {
     );
 
     // 🔴 The reason validate exists on this surface: `document` is a nested object, and an
-    // `as StoredDocument` cast would hand `{}` straight to a TypeQL insert.
+    // `as StoredDocument` cast would hand `{}` straight to a TypeQLite insert.
     it('names the missing nested field of a document', async () => {
       const envelope = await errorFor('document.add', {
         document: { ...DOCUMENT, title: undefined },
