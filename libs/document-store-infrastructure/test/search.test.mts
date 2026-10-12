@@ -2,16 +2,16 @@
  * Search over DocumentStore — **on a real, mixed slice of this repository**.
  *
  * 🔴 Full text, facets and tags are asserted **separately**, because they fail differently: full
- * text goes through FTS5 and facets through exact TypeQL match (ADR-024 D7/D8). A suite that only
+ * text goes through FTS5 and facets through exact TypeQLite match (ADR-024 D7/D8). A suite that only
  * checked "some rows came back" would pass with either half broken.
  */
 import { describe, it, beforeAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SqliteEngine } from '@lean-agile-os/typeqlite-runtime';
-import { createDocumentStore } from '../src/lib/typeqlite-document.repository.js';
-import type { TypeQliteDocumentRepository } from '../src/lib/typeqlite-document.repository.js';
+import { SqliteEngine } from '@lean-agile-os/typedblite-runtime';
+import { createDocumentStore } from '../src/lib/typedblite-document.repository.js';
+import type { TypeDBLiteDocumentRepository } from '../src/lib/typedblite-document.repository.js';
 import {
   DEFAULT_SEARCH_LIMIT,
   isTruncated,
@@ -76,7 +76,7 @@ const idsOf = (result: { hits: readonly { documentId: string }[] }) =>
   new Set(result.hits.map((hit) => hit.documentId));
 
 describe('DocumentStore search', () => {
-  let repository: TypeQliteDocumentRepository;
+  let repository: TypeDBLiteDocumentRepository;
 
   beforeAll(async () => {
     const store = await createDocumentStore({

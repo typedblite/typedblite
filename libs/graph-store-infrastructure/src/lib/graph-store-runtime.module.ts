@@ -10,9 +10,9 @@ import { CqrsModule } from '@nestjs/cqrs';
 
 import {
   openGraphStore,
-  TypeQliteGraphRepository,
+  TypeDBLiteGraphRepository,
   type OpenGraphStoreOptions,
-} from './typeqlite-graph.repository';
+} from './typedblite-graph.repository';
 
 export interface GraphStoreRuntimeOptions extends OpenGraphStoreOptions {
   /** Repository root. The store is placed at `<cwd>/.mvp/graph-store` (ADR-017 D3). */
@@ -20,7 +20,7 @@ export interface GraphStoreRuntimeOptions extends OpenGraphStoreOptions {
   /**
    * 🔴 **In-memory is a choice, never a default.**
    *
-   * `openGraphStore` forwards `storagePath` only when given one, and `TypeDbDatabase.open` falls
+   * `openGraphStore` forwards `storagePath` only when given one, and `TypeDBLiteDatabase.open` falls
    * back to `':memory:'` — so before this module, a root that simply forgot a location got a store
    * that accepted every write and lost all of them at exit, silently. Removing that meant making
    * the ephemeral case say so out loud rather than swapping one silent default for another.
@@ -61,7 +61,7 @@ export class GraphStoreRuntimeModule {
         CqrsModule,
         GraphStoreApplicationModule.withRepository({
           provide: GRAPH_REPOSITORY,
-          useValue: new TypeQliteGraphRepository(database),
+          useValue: new TypeDBLiteGraphRepository(database),
         }),
       ],
       exports: [GraphStoreApplicationModule],

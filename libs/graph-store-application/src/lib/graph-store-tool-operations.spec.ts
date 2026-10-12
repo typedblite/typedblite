@@ -145,7 +145,7 @@ describe('createGraphStoreToolOperations', () => {
       expect(envelope.error?.message).toContain("'node.label'");
     });
 
-    // The cast the other four contexts use would accept this and hand `undefined` to a TypeQL
+    // The cast the other four contexts use would accept this and hand `undefined` to a TypeQLite
     // insert. Building the domain object field by field is what makes it an input error instead.
     it('refuses an object whose fields are the wrong type', async () => {
       const envelope = await errorFor('graph.create', {

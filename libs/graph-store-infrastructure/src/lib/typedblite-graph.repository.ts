@@ -1,11 +1,11 @@
 import {
   openSchemaDatabase,
   readSchemaFile,
-  type TypeDbDatabase,
-  typeQlValue,
+  type TypeDBLiteDatabase,
+  typeQLiteValue,
   type EmbeddedDatabase,
   type StoreOpenResult,
-  type TypeDbRow,
+  type TypeDBLiteRow,
   type WriteOutcome,
   requiredRowString,
   isUniqueConstraintViolation,
@@ -28,7 +28,7 @@ import {
  * shipped once. This is the third consumer of that decision.
  */
 export function readGraphStoreSchema(): string {
-  return readSchemaFile(__dirname, 'graph-store.schema.typeql');
+  return readSchemaFile(__dirname, 'graph-store.schema.typeqlite');
 }
 
 export interface OpenGraphStoreOptions {
@@ -56,14 +56,14 @@ export async function openGraphStore(
 }
 
 /**
- * GraphStore on TypeQLite.
+ * GraphStore on TypeDBLite.
  *
- * Every interpolation goes through `typeQlValue`, which throws on an object rather than writing
+ * Every interpolation goes through `typeQLiteValue`, which throws on an object rather than writing
  * `"[object Object]"` — the defect ADR-015 D13 names, and one a `String()` at a call site would
  * quietly reintroduce.
  */
-export class TypeQliteGraphRepository extends GraphRepository {
-  public constructor(private readonly database: TypeDbDatabase) {
+export class TypeDBLiteGraphRepository extends GraphRepository {
+  public constructor(private readonly database: TypeDBLiteDatabase) {
     super();
   }
 
@@ -74,8 +74,8 @@ export class TypeQliteGraphRepository extends GraphRepository {
     try {
       await this.database.execute(`
         insert $g isa graph,
-          has graph-id ${typeQlValue(graph.graphId)},
-          has graph-name ${typeQlValue(graph.graphName)};
+          has graph-id ${typeQLiteValue(graph.graphId)},
+          has graph-name ${typeQLiteValue(graph.graphName)};
       `);
     } catch (error) {
       if (isUniqueConstraintViolation(error, 'graph-id')) {
@@ -88,9 +88,9 @@ export class TypeQliteGraphRepository extends GraphRepository {
   public async addNode(node: GraphNode): Promise<WriteOutcome> {
     return this.database.execute(`
       insert $n isa graph-node,
-        has node-id ${typeQlValue(node.nodeId)},
-        has node-label ${typeQlValue(node.label)},
-        has owning-graph-id ${typeQlValue(node.graphId)};
+        has node-id ${typeQLiteValue(node.nodeId)},
+        has node-label ${typeQLiteValue(node.label)},
+        has owning-graph-id ${typeQLiteValue(node.graphId)};
     `);
   }
 
@@ -98,16 +98,16 @@ export class TypeQliteGraphRepository extends GraphRepository {
     assertEdgeIsWellFormed(edge);
     await this.database.execute(`
       match
-        $s isa graph-node, has node-id ${typeQlValue(edge.sourceNodeId)};
-        $t isa graph-node, has node-id ${typeQlValue(edge.targetNodeId)};
+        $s isa graph-node, has node-id ${typeQLiteValue(edge.sourceNodeId)};
+        $t isa graph-node, has node-id ${typeQLiteValue(edge.targetNodeId)};
       insert $e isa graph-edge, links (source: $s, target: $t),
-        has edge-id ${typeQlValue(edge.edgeId)};
+        has edge-id ${typeQLiteValue(edge.edgeId)};
     `);
   }
 
   public async findGraph(graphId: string): Promise<Graph | undefined> {
     const result = await this.database.query(`
-      match $g isa graph, has graph-id ${typeQlValue(graphId)}, has graph-name $name;
+      match $g isa graph, has graph-id ${typeQLiteValue(graphId)}, has graph-name $name;
       select $name;
     `);
     const row = result.rows[0];
@@ -119,12 +119,12 @@ export class TypeQliteGraphRepository extends GraphRepository {
   public async nodesOf(graphId: string): Promise<readonly GraphNode[]> {
     const result = await this.database.query(`
       match $n isa graph-node,
-        has owning-graph-id ${typeQlValue(graphId)},
+        has owning-graph-id ${typeQLiteValue(graphId)},
         has node-id $id,
         has node-label $label;
       select $id, $label;
     `);
-    return result.rows.map((row: TypeDbRow) => ({
+    return result.rows.map((row: TypeDBLiteRow) => ({
       nodeId: requiredRowString(row, 'id'),
       graphId,
       label: requiredRowString(row, 'label'),
@@ -134,12 +134,12 @@ export class TypeQliteGraphRepository extends GraphRepository {
   public async edgesOf(graphId: string): Promise<readonly GraphEdge[]> {
     const result = await this.database.query(`
       match
-        $s isa graph-node, has owning-graph-id ${typeQlValue(graphId)}, has node-id $source;
+        $s isa graph-node, has owning-graph-id ${typeQLiteValue(graphId)}, has node-id $source;
         $t isa graph-node, has node-id $target;
         $e isa graph-edge, links (source: $s, target: $t), has edge-id $id;
       select $id, $source, $target;
     `);
-    return result.rows.map((row: TypeDbRow) => ({
+    return result.rows.map((row: TypeDBLiteRow) => ({
       edgeId: requiredRowString(row, 'id'),
       sourceNodeId: requiredRowString(row, 'source'),
       targetNodeId: requiredRowString(row, 'target'),
@@ -148,7 +148,7 @@ export class TypeQliteGraphRepository extends GraphRepository {
 
   public async deleteNode(nodeId: string): Promise<void> {
     await this.database.execute(`
-      match $n isa graph-node, has node-id ${typeQlValue(nodeId)};
+      match $n isa graph-node, has node-id ${typeQLiteValue(nodeId)};
       delete $n;
     `);
   }

@@ -183,7 +183,7 @@ export function assertNoLuceneSyntax(text: string | undefined): void {
   }
 }
 
-/** The port. Infrastructure implements it; nothing here knows about SQLite or TypeQL. */
+/** The port. Infrastructure implements it; nothing here knows about SQLite or TypeQLite. */
 export abstract class DocumentRepository {
   abstract add(document: StoredDocument): Promise<DocumentWriteOutcome>;
   abstract get(documentId: string): Promise<StoredDocument | undefined>;
@@ -329,7 +329,7 @@ export function assertNamespace(namespace: string): string {
  * matches.
  *
  * FTS5's `unicode61` tokenizer folds case, so the text path here would not reproduce that. This is
- * normalised anyway because `doc-facet` is also read by **exact TypeQL match**, and that path is
+ * normalised anyway because `doc-facet` is also read by **exact TypeQLite match**, and that path is
  * case-sensitive. The presentation form belongs to whoever renders it.
  */
 export function normaliseFacet(facet: DocumentFacet): DocumentFacet {
@@ -415,7 +415,7 @@ export function assertDocumentIsWellFormed(document: StoredDocument): void {
     );
   }
   // 🔴 An empty body is allowed and an absent one is not. A document with nothing in it is a real
-  // state — a placeholder file exists in this corpus — but `undefined` reaching a TypeQL insert
+  // state — a placeholder file exists in this corpus — but `undefined` reaching a TypeQLite insert
   // writes the string "undefined", which is the ADR-015 D13 defect in slow motion.
   if (typeof document.body !== 'string') {
     throw new DocumentStoreError(

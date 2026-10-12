@@ -180,7 +180,7 @@ describe('GraphStoreRuntimeModule composes from outside the context', () => {
 
   /**
    * 🔴 The defect this module was written to remove: `openGraphStore` forwards `storagePath` only
-   * when given one, and `TypeDbDatabase.open` falls back to `':memory:'`. A root that forgot a
+   * when given one, and `TypeDBLiteDatabase.open` falls back to `':memory:'`. A root that forgot a
    * location got a store that accepted every write and lost all of them at exit, with no error.
    * Replacing that with a *different* silent default would have missed the point, so it refuses.
    */

@@ -1,7 +1,7 @@
 # DocumentStore's schema — ADR-024.
 #
 # 🔴 **No relations, and that is a replication decision rather than a modelling preference.**
-# A TypeQL relation with no `@key` falls back to a rowid identity and cannot replicate: identity in
+# A TypeQLite relation with no `@key` falls back to a rowid identity and cannot replicate: identity in
 # the change log is the `@key` value (ADR-020 D10), and `thing.iid` is `last_insert_rowid()`, so two
 # nodes both call their first row 1. All four relations in the skills schema are affected by this.
 # A facet has no natural key — `(document, name, value)` would have to be synthesised into a string

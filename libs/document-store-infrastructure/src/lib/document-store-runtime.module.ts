@@ -5,15 +5,15 @@ import {
   DOCUMENT_REPOSITORY,
   DocumentStoreApplicationModule,
 } from '@lean-agile-os/document-store-application';
-import type { SqliteEngine } from '@lean-agile-os/typeqlite-runtime';
+import type { SqliteEngine } from '@lean-agile-os/typedblite-runtime';
 import { appStatePathOf } from '@lean-agile-os/workspace';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 
 import {
   openDocumentStore,
-  TypeQliteDocumentRepository,
-} from './typeqlite-document.repository';
+  TypeDBLiteDocumentRepository,
+} from './typedblite-document.repository';
 
 export interface DocumentStoreRuntimeOptions {
   readonly name?: string;
@@ -21,7 +21,7 @@ export interface DocumentStoreRuntimeOptions {
   readonly cwd?: string;
   readonly storagePath?: string;
   /**
-   * 🔴 **In-memory is a choice, never a default.** `TypeDbDatabase.open` falls back to `':memory:'`
+   * 🔴 **In-memory is a choice, never a default.** `TypeDBLiteDatabase.open` falls back to `':memory:'`
    * when given no location, so before this module a root that forgot one got a store that accepted
    * every write and lost all of them at exit, silently. `graph-store` removed the same trap in
    * F1 Phase 02; this is the same removal for the second context.
@@ -36,7 +36,7 @@ export interface DocumentStoreRuntimeOptions {
  * until a second root needed it and could not reach it; the guard in
  * `test/composition-root.test.mts` imports this through the package entry point for that reason.
  *
- * 🔴 **The engine is constructed here and handed to both halves.** `TypeDbDatabase.open` would
+ * 🔴 **The engine is constructed here and handed to both halves.** `TypeDBLiteDatabase.open` would
  * otherwise build one internally that nobody can reach — and `search` needs `changeLog.fullText`,
  * which lives on the engine. A repository given only the database cannot search.
  */
@@ -63,7 +63,7 @@ export class DocumentStoreRuntimeModule {
         CqrsModule,
         DocumentStoreApplicationModule.withRepository({
           provide: DOCUMENT_REPOSITORY,
-          useValue: new TypeQliteDocumentRepository(database, engine),
+          useValue: new TypeDBLiteDocumentRepository(database, engine),
         }),
       ],
       exports: [DocumentStoreApplicationModule],
@@ -75,26 +75,26 @@ export class DocumentStoreRuntimeModule {
 /**
  * 🔴 **The ESM-only engine, loaded from a CommonJS package.**
  *
- * `typeqlite-runtime` is `"type": "module"` and reaches ESM-only `langium`; this package is
+ * `typedblite-runtime` is `"type": "module"` and reaches ESM-only `langium`; this package is
  * `"type": "commonjs"`. A plain `import { SqliteEngine }` used as a **value** survives the
  * transpile as a `require`, and dies with `ERR_PACKAGE_PATH_NOT_EXPORTED` naming *langium* — an
  * error that mentions neither package actually in conflict.
  *
  * 🔴 The `new Function` is not superstition. TypeScript and swc both downlevel a literal
  * `import()` to a `require` under `module: commonjs`; building the call at runtime is what stops
- * them seeing it. `loadSqliteEngine` in `typedb-database.ts` carries the same trick and predicted
+ * them seeing it. `loadSqliteEngine` in `typedblite-database.ts` carries the same trick and predicted
  * this: *"Recreating it is the honest cost of making an ESM-only engine the default from a
  * CommonJS package."*
  *
- * This is invisible to a type-only import — `typeqlite-document.repository.ts` mentions
+ * This is invisible to a type-only import — `typedblite-document.repository.ts` mentions
  * `SqliteEngine` in type position only, so esbuild elides it entirely and its tests pass. The
  * failure appears the moment something **constructs** one, which is here.
  */
 async function loadSqliteEngine(): Promise<new (location?: string) => SqliteEngine> {
   type Runtime = { SqliteEngine: new (location?: string) => SqliteEngine };
-  const specifier = '@lean-agile-os/typeqlite-runtime';
+  const specifier = '@lean-agile-os/typedblite-runtime';
 
-  // 🔴 **Try the real import, then fall back — the same two-loader problem `typedb-database.ts`
+  // 🔴 **Try the real import, then fall back — the same two-loader problem `typedblite-database.ts`
   // carries, and the second copy of it.** Under `module: commonjs` a plain `import()` is
   // downlevelled to `require` and fails on an ESM-only package, which is what `new Function` hides
   // it from. Under a real ESM loader the trick is what breaks: a function built that way has no
@@ -105,7 +105,7 @@ async function loadSqliteEngine(): Promise<new (location?: string) => SqliteEngi
     // and warns "critical dependency: the request of a dependency is an expression", which
     // also stops `webpackIgnore` applying to it.
     runtime = await import(
-      /* webpackIgnore: true */ '@lean-agile-os/typeqlite-runtime'
+      /* webpackIgnore: true */ '@lean-agile-os/typedblite-runtime'
     );
   } catch (nativeError) {
     try {

@@ -22,12 +22,12 @@ export default {
       assets: [
         {
           input: '../../../libs/platform/document-store/infrastructure/src/lib',
-          glob: 'document-store.schema.typeql',
+          glob: 'document-store.schema.typeqlite',
           output: '.',
         },
         {
           input: '../../../libs/platform/graph-store/infrastructure/src/lib',
-          glob: 'graph-store.schema.typeql',
+          glob: 'graph-store.schema.typeqlite',
           output: '.',
         },
       ],

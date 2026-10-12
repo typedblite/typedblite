@@ -8,13 +8,13 @@ import { join } from 'node:path';
 import {
   SqliteEngine,
   serveChangeStream,
-} from '@lean-agile-os/typeqlite-runtime';
-import { openGraphStore } from '../src/lib/typeqlite-graph.repository.js';
+} from '@lean-agile-os/typedblite-runtime';
+import { openGraphStore } from '../src/lib/typedblite-graph.repository.js';
 
 /**
  * 🔴 Goal 4: the port proven by a real consumer.
  *
- * Two `graph-store` processes, each with its own Nest CQRS context and its own TypeQLite store,
+ * Two `graph-store` processes, each with its own Nest CQRS context and its own TypeDBLite store,
  * replicating duplex against a hub. Every write goes through a **Command**; every read through a
  * **Query**. Nothing here drives the interpreter directly, which is what separates this from every
  * earlier suite — the capability is exercised the way an application uses it.

@@ -25,7 +25,7 @@ import {
  *
  * `Graph`, `GraphNode` and `GraphEdge` are plain interfaces of required strings, so Skills'
  * `input['skill'] as Skill` cast would let `{}` type-check its way into the repository and surface
- * as a TypeQL insert of `undefined`.
+ * as a TypeQLite insert of `undefined`.
  *
  * `CqrsToolRuntime.dispatch` calls `validate` before `createRequest` and turns a `ToolRuntimeError`
  * into an error envelope carrying its code, message and exit code. Anything else thrown becomes a

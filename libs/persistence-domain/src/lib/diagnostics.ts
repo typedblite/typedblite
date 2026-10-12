@@ -8,7 +8,7 @@
  * Dependency Rule outward for the sake of a data shape, which is exactly what the rule forbids.
  *
  * It lives beside `sync.ts` and `repository.ts` because it is cross-context persistence vocabulary:
- * any TypeQLite-backed repository can report these, not only the one that does first.
+ * any TypeDBLite-backed repository can report these, not only the one that does first.
  */
 
 export interface DiagnosticPosition {
