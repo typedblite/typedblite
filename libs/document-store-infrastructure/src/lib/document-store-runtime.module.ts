@@ -107,13 +107,23 @@ async function loadSqliteEngine(): Promise<new (location?: string) => SqliteEngi
     runtime = await import(
       /* webpackIgnore: true */ '@typedblite/runtime'
     );
+    // 🔴 Webpack caches a partially-initialised module (empty {}) when module-level
+    // initialisation throws — require("langium") fails in a CJS bundle because langium is
+    // ESM-only. The error is swallowed by the cache and never propagates here. Explicitly
+    // verify the export so the new Function fallback runs when needed.
+    if (!runtime.SqliteEngine) {
+      throw new Error('webpack returned empty module for @typedblite/runtime');
+    }
   } catch (nativeError) {
     try {
+      // 🔴 Use __dirname (always set in a webpack CJS bundle to the bundle's directory) to
+      // construct an absolute path to the vendored ESM package. A bare specifier resolves
+      // from process.cwd(), which is the workspace root when `npm run mvp` runs — no
+      // @typedblite/* symlinks there.
+      const esmPath = `${__dirname}/node_modules/@typedblite/runtime/out/index.js`;
       runtime = await (
-        new Function('specifier', 'return import(specifier);') as (
-          specifier: string,
-        ) => Promise<Runtime>
-      )(specifier);
+        new Function('p', 'return import(p);') as (p: string) => Promise<Runtime>
+      )(esmPath);
     } catch (trickError) {
       const reason = (error: unknown) =>
         error instanceof Error ? error.message : String(error);
