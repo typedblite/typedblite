@@ -13,7 +13,7 @@ import {
 // `import()` marks a library lazy-loaded, and `@nx/enforce-module-boundaries` then forbids a
 // *static* import of it elsewhere. `SqliteEngine` is only ever a type here — it is constructed in
 // `document-store-runtime.module.ts` — so a type-only import is both legal and honest.
-import type { SqliteEngine } from '@lean-agile-os/typedblite-runtime';
+import type { SqliteEngine } from '@typedblite/runtime';
 import {
   assertCriteriaAreUsable,
   assertDocumentIsWellFormed,

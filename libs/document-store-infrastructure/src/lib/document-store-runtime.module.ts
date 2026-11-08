@@ -5,7 +5,7 @@ import {
   DOCUMENT_REPOSITORY,
   DocumentStoreApplicationModule,
 } from '@lean-agile-os/document-store-application';
-import type { SqliteEngine } from '@lean-agile-os/typedblite-runtime';
+import type { SqliteEngine } from '@typedblite/runtime';
 import { appStatePathOf } from '@lean-agile-os/workspace';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
@@ -92,7 +92,7 @@ export class DocumentStoreRuntimeModule {
  */
 async function loadSqliteEngine(): Promise<new (location?: string) => SqliteEngine> {
   type Runtime = { SqliteEngine: new (location?: string) => SqliteEngine };
-  const specifier = '@lean-agile-os/typedblite-runtime';
+  const specifier = '@typedblite/runtime';
 
   // 🔴 **Try the real import, then fall back — the same two-loader problem `typedblite-database.ts`
   // carries, and the second copy of it.** Under `module: commonjs` a plain `import()` is
@@ -105,7 +105,7 @@ async function loadSqliteEngine(): Promise<new (location?: string) => SqliteEngi
     // and warns "critical dependency: the request of a dependency is an expression", which
     // also stops `webpackIgnore` applying to it.
     runtime = await import(
-      /* webpackIgnore: true */ '@lean-agile-os/typedblite-runtime'
+      /* webpackIgnore: true */ '@typedblite/runtime'
     );
   } catch (nativeError) {
     try {
