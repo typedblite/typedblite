@@ -120,10 +120,13 @@ async function loadSqliteEngine(): Promise<new (location?: string) => SqliteEngi
       // construct an absolute path to the vendored ESM package. A bare specifier resolves
       // from process.cwd(), which is the workspace root when `npm run mvp` runs — no
       // @typedblite/* symlinks there.
-      const esmPath = `${__dirname}/node_modules/@typedblite/runtime/out/index.js`;
+      const esmPath = join(__dirname, 'node_modules/@typedblite/runtime/out/index.js');
       runtime = await (
         new Function('p', 'return import(p);') as (p: string) => Promise<Runtime>
       )(esmPath);
+      if (!runtime.SqliteEngine) {
+        throw new Error('vendored @typedblite/runtime loaded but SqliteEngine is missing');
+      }
     } catch (trickError) {
       const reason = (error: unknown) =>
         error instanceof Error ? error.message : String(error);
