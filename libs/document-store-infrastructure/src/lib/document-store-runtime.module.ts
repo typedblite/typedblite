@@ -1,10 +1,12 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
   DOCUMENT_REPOSITORY,
   DocumentStoreApplicationModule,
 } from '@lean-agile-os/document-store-application';
+import { installedRuntimeEntry } from '@lean-agile-os/persistence-infrastructure';
 import type { SqliteEngine } from '@typedblite/runtime';
 import { appStatePathOf } from '@lean-agile-os/workspace';
 import { Module, type DynamicModule } from '@nestjs/common';
@@ -116,16 +118,14 @@ async function loadSqliteEngine(): Promise<new (location?: string) => SqliteEngi
     }
   } catch (nativeError) {
     try {
-      // 🔴 Use __dirname (always set in a webpack CJS bundle to the bundle's directory) to
-      // construct an absolute path to the vendored ESM package. A bare specifier resolves
-      // from process.cwd(), which is the workspace root when `npm run mvp` runs — no
-      // @typedblite/* symlinks there.
-      const esmPath = join(__dirname, 'node_modules/@typedblite/runtime/out/index.js');
+      // 🔴 Resolve the installed package from `__dirname`, as `typedblite-database.ts` does and for the
+      // same reason: a bare specifier resolves from the cwd, and nothing is vendored inside the bundle.
+      const esmPath = pathToFileURL(installedRuntimeEntry(__dirname)).href;
       runtime = await (
         new Function('p', 'return import(p);') as (p: string) => Promise<Runtime>
       )(esmPath);
       if (!runtime.SqliteEngine) {
-        throw new Error('vendored @typedblite/runtime loaded but SqliteEngine is missing');
+        throw new Error('@typedblite/runtime loaded from the installed package but SqliteEngine is missing');
       }
     } catch (trickError) {
       const reason = (error: unknown) =>
