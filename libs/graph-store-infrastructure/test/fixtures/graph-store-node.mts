@@ -35,7 +35,7 @@ import {
 import {
   SqliteEngine,
   TypeDBLiteReplicator,
-} from '@lean-agile-os/typedblite-runtime';
+} from '@typedblite/runtime';
 
 const [, , dbPath, hubUrl, prefix, expectText] = process.argv;
 const expect = Number(expectText);

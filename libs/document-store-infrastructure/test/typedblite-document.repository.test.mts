@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createDocumentStore } from '../src/lib/typedblite-document.repository.js';
 import type { TypeDBLiteDocumentRepository } from '../src/lib/typedblite-document.repository.js';
-import { SqliteEngine } from '@lean-agile-os/typedblite-runtime';
+import { SqliteEngine } from '@typedblite/runtime';
 import {
   namespacedId,
   type StoredDocument,
