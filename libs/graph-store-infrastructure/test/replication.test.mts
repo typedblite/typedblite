@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import {
   SqliteEngine,
   serveChangeStream,
-} from '@lean-agile-os/typedblite-runtime';
+} from '@typedblite/runtime';
 import { openGraphStore } from '../src/lib/typedblite-graph.repository.js';
 
 /**

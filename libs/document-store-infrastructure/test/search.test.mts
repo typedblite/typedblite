@@ -9,7 +9,7 @@ import { describe, it, beforeAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SqliteEngine } from '@lean-agile-os/typedblite-runtime';
+import { SqliteEngine } from '@typedblite/runtime';
 import { createDocumentStore } from '../src/lib/typedblite-document.repository.js';
 import type { TypeDBLiteDocumentRepository } from '../src/lib/typedblite-document.repository.js';
 import {
