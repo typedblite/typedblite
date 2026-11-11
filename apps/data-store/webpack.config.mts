@@ -1,5 +1,6 @@
 import { NxAppWebpackPlugin } from '@nx/webpack/app-plugin';
 import { join } from 'node:path';
+import { BannerPlugin } from 'webpack';
 
 export default {
   output: {
@@ -10,6 +11,9 @@ export default {
     }),
   },
   plugins: [
+    // `bin` makes main.js an executable npm links; without a shebang the OS has no interpreter for it once PATH invokes it
+    // directly rather than via `node`. `package.publish` refuses an app whose bin file has none.
+    new BannerPlugin({ banner: '#!/usr/bin/env node', raw: true, entryOnly: true }),
     new NxAppWebpackPlugin({
       target: 'node',
       compiler: 'tsc',
