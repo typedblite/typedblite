@@ -2,7 +2,7 @@ import {
   TOOL_EXIT_CODES,
   ToolRuntimeError,
   type ToolOperationDescriptor,
-} from '@lean-agile-os/cqrs-tool-runtime';
+} from '@devx-micro/cqrs-tool-runtime';
 import type {
   DocumentFacet,
   DocumentKind,
