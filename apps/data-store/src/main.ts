@@ -6,7 +6,7 @@ import {
   runInteractiveRepl,
   runJsonLinesDriver,
   runOneShot,
-} from '@lean-agile-os/cqrs-tool-runtime';
+} from '@devx-micro/cqrs-tool-runtime';
 import { WorkspaceError } from '@lean-agile-os/workspace';
 
 import { AppModule } from './app/app.module';

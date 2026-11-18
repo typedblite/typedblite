@@ -1,5 +1,5 @@
 import { Module, type DynamicModule } from '@nestjs/common';
-import { CqrsToolRuntime } from '@lean-agile-os/cqrs-tool-runtime';
+import { CqrsToolRuntime } from '@devx-micro/cqrs-tool-runtime';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 
 import { DataStoreRuntimeModule, type DataStoreRuntimeOptions } from './data-store-runtime.module';
