@@ -1,7 +1,7 @@
 import {
   CqrsToolRuntime,
   type ToolOperationDescriptor,
-} from '@devx-micro/cqrs-tool-runtime';
+} from '@devx-micro/app-runtime';
 import { createDocumentStoreToolOperations } from '@lean-agile-os/document-store-application';
 import { createGraphStoreToolOperations } from '@lean-agile-os/graph-store-application';
 import {

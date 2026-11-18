@@ -2,11 +2,9 @@ import 'reflect-metadata';
 import type { Readable, Writable } from 'node:stream';
 import { Logger, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import {
-  runInteractiveRepl,
-  runJsonLinesDriver,
-  runOneShot,
-} from '@devx-micro/cqrs-tool-runtime';
+import { runOneShot } from '@devx-micro/app-cli';
+import { runInteractiveRepl } from '@devx-micro/app-repl';
+import { runJsonLinesDriver } from '@devx-micro/app-sidecar';
 import { WorkspaceError } from '@lean-agile-os/workspace';
 
 import { AppModule } from './app/app.module';

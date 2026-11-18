@@ -3,7 +3,7 @@ import {
   TOOL_EXIT_CODES,
   type ToolBus,
   type ToolEnvelope,
-} from '@devx-micro/cqrs-tool-runtime';
+} from '@devx-micro/app-runtime';
 
 import {
   AddNodeCommand,

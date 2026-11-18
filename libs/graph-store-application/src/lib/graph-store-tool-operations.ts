@@ -2,7 +2,7 @@ import {
   TOOL_EXIT_CODES,
   ToolRuntimeError,
   type ToolOperationDescriptor,
-} from '@devx-micro/cqrs-tool-runtime';
+} from '@devx-micro/app-runtime';
 import type { Graph, GraphEdge, GraphNode } from '@lean-agile-os/graph-store-domain';
 
 import {

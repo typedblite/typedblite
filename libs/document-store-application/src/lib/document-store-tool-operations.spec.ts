@@ -2,7 +2,7 @@ import {
   CqrsToolRuntime,
   TOOL_EXIT_CODES,
   type ToolBus,
-} from '@devx-micro/cqrs-tool-runtime';
+} from '@devx-micro/app-runtime';
 
 import {
   AddDocumentCommand,

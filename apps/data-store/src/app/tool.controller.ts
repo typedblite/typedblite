@@ -15,8 +15,8 @@ import {
 // the controller and not the import. Nest's own message lists this as the first likely cause, and
 // it was the cause. The explicit token is the same rule the handlers follow: tsx/esbuild emits no
 // decorator metadata, so a bare typed parameter cannot be relied on either.
-import { unwrap } from '@devx-micro/cqrs-http-transport';
-import { CqrsToolRuntime } from '@devx-micro/cqrs-tool-runtime';
+import { unwrap } from '@devx-micro/app-http';
+import { CqrsToolRuntime } from '@devx-micro/app-runtime';
 
 /**
  * HTTP transport — **generic dispatch, not a route per operation.**
