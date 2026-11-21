@@ -33,7 +33,7 @@ export interface ExecutionDiagnostic {
   readonly range: DiagnosticRange;
   readonly severity?: DiagnosticSeverityCode;
   readonly code?: string | number;
-  /** Plain text, or the engine's markup form (LSP `MarkupContent`): read the object's `value`. */
+  /** Plain text, or the engine's markup form (LSP `MarkupContent`): a reader must take the object's `value`. */
   readonly message: string | { readonly kind: string; readonly value: string };
   readonly source?: string;
 }
