@@ -8,7 +8,7 @@ import {
   type EmbeddedDatabase,
   type StoreOpenResult,
   type TypeDBLiteRow,
-} from '@lean-agile-os/persistence-infrastructure';
+} from '@typedblite/node-host';
 // 🔴 **`import type`, because the runtime module loads this library dynamically.** A dynamic
 // `import()` marks a library lazy-loaded, and `@nx/enforce-module-boundaries` then forbids a
 // *static* import of it elsewhere. `SqliteEngine` is only ever a type here — it is constructed in
