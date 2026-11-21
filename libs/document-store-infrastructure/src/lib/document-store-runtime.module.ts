@@ -84,7 +84,7 @@ export class DocumentStoreRuntimeModule {
  *
  * 🔴 The `new Function` is not superstition. TypeScript and swc both downlevel a literal
  * `import()` to a `require` under `module: commonjs`; building the call at runtime is what stops
- * them seeing it. `loadSqliteEngine` in `typedblite-database.ts` carries the same trick and predicted
+ * them seeing it. `loadSqliteEngine` in `@typedblite/node-host`'s `typedblite-database.ts` carries the same trick and predicted
  * this: *"Recreating it is the honest cost of making an ESM-only engine the default from a
  * CommonJS package."*
  *
@@ -96,8 +96,8 @@ async function loadSqliteEngine(): Promise<new (location?: string) => SqliteEngi
   type Runtime = { SqliteEngine: new (location?: string) => SqliteEngine };
   const specifier = '@typedblite/runtime';
 
-  // 🔴 **Try the real import, then fall back — the same two-loader problem `typedblite-database.ts`
-  // carries, and the second copy of it.** Under `module: commonjs` a plain `import()` is
+  // 🔴 **Try the real import, then fall back — the same two-loader problem
+  // `@typedblite/node-host`'s `typedblite-database.ts` carries, and the second copy of it.** Under `module: commonjs` a plain `import()` is
   // downlevelled to `require` and fails on an ESM-only package, which is what `new Function` hides
   // it from. Under a real ESM loader the trick is what breaks: a function built that way has no
   // dynamic-import callback. Attempting the import is the only honest test of which world this is.
@@ -118,7 +118,7 @@ async function loadSqliteEngine(): Promise<new (location?: string) => SqliteEngi
     }
   } catch (nativeError) {
     try {
-      // 🔴 Resolve the installed package from `__dirname`, as `typedblite-database.ts` does and for the
+      // 🔴 Resolve the installed package from `__dirname`, as `@typedblite/node-host`'s `typedblite-database.ts` does and for the
       // same reason: a bare specifier resolves from the cwd, and nothing is vendored inside the bundle.
       const esmPath = pathToFileURL(installedRuntimeEntry(__dirname)).href;
       runtime = await (
