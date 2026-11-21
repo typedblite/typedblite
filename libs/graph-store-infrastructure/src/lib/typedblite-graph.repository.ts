@@ -9,7 +9,7 @@ import {
   type WriteOutcome,
   requiredRowString,
   isUniqueConstraintViolation,
-} from '@lean-agile-os/persistence-infrastructure';
+} from '@typedblite/node-host';
 import {
   assertEdgeIsWellFormed,
   assertGraphIsWellFormed,

@@ -6,7 +6,7 @@ import {
   DOCUMENT_REPOSITORY,
   DocumentStoreApplicationModule,
 } from '@lean-agile-os/document-store-application';
-import { installedRuntimeEntry } from '@lean-agile-os/persistence-infrastructure';
+import { installedRuntimeEntry } from '@typedblite/node-host';
 import type { SqliteEngine } from '@typedblite/runtime';
 import { appStatePathOf } from '@lean-agile-os/workspace';
 import { Module, type DynamicModule } from '@nestjs/common';
