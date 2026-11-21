@@ -6,7 +6,7 @@
 // split it describes is still real. See ADR-028.
 import { beforeEach, describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import type { TypeDBLiteDatabase } from '@lean-agile-os/persistence-infrastructure';
+import type { TypeDBLiteDatabase } from '@typedblite/node-host';
 import { GraphStoreError } from '../../domain/src/lib/graph.js';
 import {
   openGraphStore,
