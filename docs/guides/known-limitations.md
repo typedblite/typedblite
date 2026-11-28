@@ -24,8 +24,9 @@ of TypeQL 3.x, and the [language guide](typeqlite-language.md) says what that di
 A construct TypeQLite does not support is refused by name (`typedblite.not-implemented`, or a parse error).
 It is never silently skipped. From the [language guide](typeqlite-language.md#what-typeqlite-does-not-do-yet):
 
-- **A function that returns things.** A function can return values and attributes, but not entities,
-  relations or types.
+- **A function that returns a type.** A function can return entities, relations and values. A thing it returns is
+  bound with `let` and used in patterns; it cannot be used inside an expression or a `fetch`'s `return` sub-query.
+- **A recursive function over data that loops** (a place located inside itself). It is refused; TypeDB would answer.
 - **Writing list values.** `owns tag[]` can be declared, but `has tag[] [ … ]` cannot be written.
 - **Value-type conversion functions**, such as `double($a)`.
 - **`let … in`** over anything but a function call.

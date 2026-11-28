@@ -35,6 +35,7 @@ import {
   isIsPattern,
   isNegationPattern,
   isOptionalPattern,
+  isFunctionExpression,
   isVariableExpression,
   isLiteralExpression,
   isMatchStage,
@@ -101,7 +102,7 @@ import { applyRedefine, applyUndefine } from './schema-mutation.js';
 import { type SchemaContext } from './expressions.js';
 import type { BlockKind, ScopeVariable, StageInfo, StageKind, StepHook, ThingDescription } from './step-hook.js';
 import { SelfCheckingRecorder } from './recorder.js';
-import { applyValueStatements, type ValueStatementObserver, useSchemaFunctions, compareStrings, compareValues, temporalKey, variablesOf, inferValueType, letVariables, type ValueStatements, numericOf, orderValueStatements, valueOf, INTEGER_MAX, INTEGER_MIN, type ValueBinding } from './expressions.js';
+import { applyValueStatements, checkExpression, checkLetShape, evaluate, userFunctionOf, type ValueStatementObserver, useSchemaFunctions, compareStrings, compareValues, temporalKey, variablesOf, inferValueType, letVariables, type ValueStatements, numericOf, orderValueStatements, valueOf, INTEGER_MAX, INTEGER_MIN, type ValueBinding } from './expressions.js';
 import { applyReduce, checkReduce } from './reduce.js';
 import { canonicalTemporal } from './temporal.js';
 import { checkFetch, fetchDocument, ownershipMax, roleMax, type FetchContext, type FetchScope, type JsonValue } from './fetch.js';
@@ -2054,8 +2055,71 @@ export class TypeDBLiteInterpreter {
         if (binding === undefined || typeof binding === 'string' || (typeof binding === 'object' && binding.kind !== 'attribute')) return undefined;
         return this.cellOf(binding).iidHex;
       },
-      call: (definition, args, at) => this.callFunction(definition, args, at),
+      call: (definition, args, at) =>
+        this.callFunction(definition, args, at).map((tuple) => tuple.map((answered) => this.valueOnly(answered, 'in an expression', at))),
     };
+  }
+
+  /** What an expression or a `fetch`'s `return` can take: a value, never a thing or a type. */
+  private valueOnly(binding: Binding | undefined, where: string, at: Range | undefined): ValueBinding | undefined {
+    if (binding === undefined || typeof binding === 'object') return binding;
+    return this.refuse(DiagnosticCode.notImplemented, `TypeDBLite does not use a ${typeof binding === 'number' ? 'thing' : 'type'} a function returns ${where} yet: return its attributes.`, at);
+  }
+
+  // ── functions that return things ────────────────────────────────────────────
+
+  /** For each output of a call, whether it is an entity or a relation. */
+  private thingOutputs(expression: Expression): boolean[] {
+    const definition = userFunctionOf(expression);
+    return definition === undefined ? [] : definition.output.types.map(({ type }) => this.schema.types.has(type) && !this.schema.attributes.has(type));
+  }
+
+  /**
+   * A `let` whose function answers a thing. It is not a value statement: what it binds is joined to the match as any
+   * concept pattern's would be.
+   */
+  private isThingLet(pattern: Pattern): pattern is LetPattern {
+    return isLetPattern(pattern) && this.thingOutputs(pattern.expression).includes(true);
+  }
+
+  /** The variables the `let`s of a conjunction bind to things. */
+  private thingLetVariables(patterns: readonly Pattern[]): string[] {
+    return patterns.flatMap((pattern) => {
+      if (!this.isThingLet(pattern)) return [];
+      const things = this.thingOutputs(pattern.expression);
+      return letVariables(pattern).filter((_, i) => things[i] === true);
+    });
+  }
+
+  /** Join each answer of the call to each combination: a variable already bound has to be the same concept. */
+  private joinCall(statement: LetPattern, combinations: Array<Record<string, Binding>>): Array<Record<string, Binding>> {
+    const call = statement.expression;
+    const definition = userFunctionOf(call);
+    if (definition === undefined || !isFunctionExpression(call)) return combinations;
+    const at = rangeOf(statement);
+    const variables = letVariables(statement);
+    return combinations.flatMap((combination) => {
+      const env = (variable: string): ValueBinding | undefined => {
+        const bound = combination[variable];
+        return typeof bound === 'object' ? bound : undefined;
+      };
+      const args = call.arguments.map((argument): Binding | undefined => {
+        if (isVariableExpression(argument)) return combination[argument.variable];
+        const value = evaluate(argument, env, this.refuse, this.evaluationContext(combination));
+        return { kind: 'value', valueType: value.valueType, value: value.text };
+      });
+      return this.callFunction(definition, args, at).flatMap((tuple) => {
+        const extended: Record<string, Binding> = { ...combination };
+        for (const [i, variable] of variables.entries()) {
+          const answered = tuple[i];
+          if (answered === undefined) return [];
+          const already = extended[variable];
+          if (already === undefined) extended[variable] = answered;
+          else if (!sameConcept(already, answered)) return [];
+        }
+        return [extended];
+      });
+    });
   }
 
   /** Each function body, planned once — its stages checked before any row, as any pipeline's are. */
@@ -2093,11 +2157,14 @@ export class TypeDBLiteInterpreter {
     for (const definition of pipeline.functions) this.planFunction(definition);
   }
 
+  /** The calls being answered, by function and arguments. */
+  private readonly calling = new Set<string>();
+
   /**
    * One call: the body runs seeded with the arguments, and its `return` answers — `{ … }` a tuple per
    * answer, `first`/`last` one tuple or none, reducers one tuple over every answer.
    */
-  private callFunction(definition: FunctionDefinition, args: ReadonlyArray<Binding | undefined>, at: Range | undefined): Array<Array<ValueBinding | undefined>> {
+  private callFunction(definition: FunctionDefinition, args: ReadonlyArray<Binding | undefined>, at: Range | undefined): Array<Array<Binding | undefined>> {
     if (args.length !== definition.parameters.length) {
       this.refuse(DiagnosticCode.functionArity, `Function '${definition.name}' expects '${definition.parameters.length}' arguments but received '${args.length}'.`, at);
     }
@@ -2107,10 +2174,21 @@ export class TypeDBLiteInterpreter {
       if (argument !== undefined) seed[parameter.variable] = argument;
     });
     const plan = this.planFunction(definition);
-    this.stepHook?.frameStart({ kind: 'function', name: definition.name, range: rangeOf(definition), at });
-    const rows = this.runStages(definition.body, plan, [seed]);
-    this.stepHook?.frameEnd();
-    return this.returned(definition.body.returnStage, rows, plan[plan.length - 1], at);
+    // A call made again while it is being answered would be answered the same way, for ever: recursion over data
+    // that loops. TypeDB finds the answers; this refuses by name rather than running out of stack.
+    const key = `${definition.name}\u0000${rowKeyOf(seed)}`;
+    if (this.calling.has(key)) {
+      this.refuse(DiagnosticCode.notImplemented, `TypeDBLite does not follow '${definition.name}' round a loop in the data yet: it calls itself with the same arguments.`, at);
+    }
+    this.calling.add(key);
+    try {
+      this.stepHook?.frameStart({ kind: 'function', name: definition.name, range: rangeOf(definition), at });
+      const rows = this.runStages(definition.body, plan, [seed]);
+      this.stepHook?.frameEnd();
+      return this.answers(definition.body.returnStage, rows, plan[plan.length - 1], at);
+    } finally {
+      this.calling.delete(key);
+    }
   }
 
   /**
@@ -2119,9 +2197,14 @@ export class TypeDBLiteInterpreter {
    * @internal
    */
   returned(stage: ReturnStage, rows: Array<Record<string, Binding>>, scope: StreamScope, at: Range | undefined): Array<Array<ValueBinding | undefined>> {
-    const value = (binding: Binding | undefined): ValueBinding | undefined => {
-      if (binding === undefined || typeof binding === 'object') return binding;
-      return this.refuse(DiagnosticCode.notImplemented, 'TypeDBLite does not return a thing or a type from a function yet: return its attributes.', at);
+    return this.answers(stage, rows, scope, at).map((tuple) => tuple.map((answered) => this.valueOnly(answered, 'here', at)));
+  }
+
+  /** The tuples a `return` answers, things among them. */
+  private answers(stage: ReturnStage, rows: Array<Record<string, Binding>>, scope: StreamScope, at: Range | undefined): Array<Array<Binding | undefined>> {
+    const value = (binding: Binding | undefined): Binding | undefined => {
+      if (typeof binding !== 'string') return binding;
+      return this.refuse(DiagnosticCode.notImplemented, 'TypeDBLite does not return a type from a function yet.', at);
     };
     if (stage.streamed.length > 0) return rows.map((row) => stage.streamed.map((variable) => value(row[variable])));
     if (stage.selector !== undefined) {
@@ -2221,7 +2304,8 @@ export class TypeDBLiteInterpreter {
         for (const pattern of patterns) {
           if (!isLetPattern(pattern)) continue;
           const inferred = inferValueType(pattern.expression, (v) => scope.valueTypes.get(v));
-          for (const variable of letVariables(pattern)) scope.valueTypes.set(variable, inferred);
+          const things = new Set(this.thingLetVariables([pattern]));
+          for (const variable of letVariables(pattern)) if (!things.has(variable)) scope.valueTypes.set(variable, inferred);
         }
         scope.patterns.push(...patterns);
         scope.segments.push(segment);
@@ -4013,11 +4097,34 @@ export class TypeDBLiteInterpreter {
     const either = new Set(constraints.filter(isBareTypeIsa).map((c) => c.variable));
     const conceptKind = this.conceptKindOf(constraints, patterns);
     const ownKind = (variable: string): 'thing' | 'type' | undefined => (either.has(variable) ? undefined : conceptKind(variable));
+    const calls = patterns.filter((pattern): pattern is LetPattern => this.isThingLet(pattern));
+    const available = new Set([
+      ...this.conceptVariablesOf(constraints, patterns),
+      ...seedVariables,
+      ...this.nestedBound(patterns.filter(isDisjunctionPattern)),
+      ...patterns.flatMap((p) => (isLetPattern(p) ? letVariables(p) : [])),
+      ...constraints.flatMap((c) => c.bindings.map((b) => b.variable)),
+    ]);
+    for (const call of calls) {
+      checkLetShape(call, this.refuse);
+      checkExpression(call.expression, () => undefined, this.refuse, this.schema);
+      for (const variable of variablesOf(call.expression)) {
+        if (!available.has(variable)) {
+          this.refuse(DiagnosticCode.unboundValue, `The variable '${variable.slice(1)}' must be bound to a value before it's used.`, rangeOf(call));
+        }
+      }
+    }
     const statements = orderValueStatements(
-      patterns,
+      patterns.filter((pattern) => !this.isThingLet(pattern)),
       // What a `try` binds may be EMPTY, so the conjunction around it may not read it (expression.feature
       // L137); what every branch of a disjunction binds, it may.
-      new Set([...this.conceptVariablesOf(constraints, patterns), ...seedVariables, ...this.nestedBound(patterns.filter(isDisjunctionPattern))]),
+      new Set([
+        ...this.conceptVariablesOf(constraints, patterns),
+        ...seedVariables,
+        ...this.nestedBound(patterns.filter(isDisjunctionPattern)),
+        // A value a thing-returning call answers beside the thing.
+        ...calls.flatMap(letVariables),
+      ]),
       this.refuse,
       (variable) => {
         const own = ownKind(variable);
@@ -4097,6 +4204,24 @@ export class TypeDBLiteInterpreter {
         note(`relation ${relation.variable} early filter`);
       }
     };
+    // A function that answers things runs as soon as its arguments are bound. Those the row already binds go first,
+    // so what they answer narrows the match instead of being compared with all of it afterwards.
+    let pending = patterns.filter((pattern): pattern is LetPattern => this.isThingLet(pattern));
+    const callReady = (): void => {
+      for (let progressed = true; progressed && combinations.length > 0; ) {
+        progressed = false;
+        const sample = combinations[0] as Record<string, Binding>;
+        const next = pending.find((call) => variablesOf(call.expression).every((variable) => sample[variable] !== undefined));
+        if (next === undefined) return;
+        pending = pending.filter((call) => call !== next);
+        hook?.stepStart({ name: sourceText(next), kind: 'values', ranges: rangesOf([rangeOf(next)]) }, combinations.length);
+        combinations = this.joinCall(next, combinations);
+        hook?.stepEnd(combinations);
+        note(`call ${next.variable}`);
+        progressed = true;
+      }
+    };
+    callReady();
     pushDownRelations();
     for (const constraint of things) {
       hook?.stepStart({ name: `thing ${constraint.variable}`, kind: 'thing', ranges: thingRanges(constraint, patterns) }, combinations.length);
@@ -4181,7 +4306,9 @@ export class TypeDBLiteInterpreter {
     // `let`s and comparisons whose inputs the concepts already bind run BEFORE the nested blocks, so a
     // block can read them (`let $x = 1; { $x < 5; } or { … };` — variables.feature L126); the rest
     // read what a block binds, and run after it.
-    const ready = new Set([...this.conceptVariablesOf(constraints, patterns), ...Object.keys(seed)]);
+    callReady();
+    const unanswered = new Set(pending.flatMap(letVariables));
+    const ready = new Set([...this.conceptVariablesOf(constraints, patterns), ...Object.keys(seed)].filter((variable) => !unanswered.has(variable)));
     const early = { lets: [] as LetPattern[], comparisons: [] as ComparisonPattern[] };
     const late = { lets: [] as LetPattern[], comparisons: [] as ComparisonPattern[] };
     for (const statement of statements.lets) {
@@ -4194,6 +4321,7 @@ export class TypeDBLiteInterpreter {
     }
     const either = new Set(constraints.filter(isBareTypeIsa).map((c) => c.variable));
     combinations = this.valuesStep(hook, early, combinations, either);
+    callReady();
     // Nested blocks that EXTEND an answer, each a sub-match seeded with it: every branch of a
     // disjunction answers its own extensions (disjunction.feature L38), and a `try` extends the
     // answer when it matches and keeps it unextended when it does not (optional.feature L66).
@@ -4235,7 +4363,10 @@ export class TypeDBLiteInterpreter {
         note('optional');
       }
     }
+    // What a branch or a `try` bound may be what a call was waiting for.
+    callReady();
     combinations = this.valuesStep(hook, late, combinations, either);
+    callReady();
     // Then the FILTERS, last, so everything they read is bound: `$x is $y` holds when both are the
     // one concept (binding one from the other when only one is bound), and `not { … }` keeps the
     // answer only if its block, seeded with it, matches nothing (negation.feature).
@@ -4524,13 +4655,17 @@ export class TypeDBLiteInterpreter {
     // `$x has name $y; $y iid …`).
     const onlyIid = (c: ThingConstraint): boolean =>
       (c.iids?.length ?? 0) > 0 && c.isas.length === 0 && c.literals.length === 0 && c.bindings.length === 0 && c.roles.length === 0;
-    const thingVariables = new Set(constraints.flatMap((c) => [...(onlyIid(c) ? [] : [c.variable]), ...c.roles.map((r) => r.player)]));
+    const thingVariables = new Set([
+      ...constraints.flatMap((c) => [...(onlyIid(c) ? [] : [c.variable]), ...c.roles.map((r) => r.player)]),
+      ...this.thingLetVariables(patterns),
+    ]);
     return (variable) => (thingVariables.has(variable) ? 'thing' : typeVariables.has(variable) ? 'type' : undefined);
   }
 
   /** Every variable the match's concept patterns bind — a `let` may not reuse one, and may read one. */
   private conceptVariablesOf(constraints: readonly ThingConstraint[], patterns: readonly Pattern[]): Set<string> {
     return new Set([
+      ...this.thingLetVariables(patterns),
       ...constraints.flatMap((c) => [
         c.variable,
         ...c.isas.flatMap((isa) => (isa.typeVariable === undefined ? [] : [isa.typeVariable])),
