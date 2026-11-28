@@ -1022,7 +1022,7 @@ export const letVariables = (statement: LetPattern): string[] => [statement.vari
  * `let $k, $v in get_all_meta(…)` two. 🔴 `in` iterates — over a schema call's tuples here; over a
  * list it is not implemented, and refused by name rather than read as `=`.
  */
-function checkLetShape(statement: LetPattern, refuse: Refuse): void {
+export function checkLetShape(statement: LetPattern, refuse: Refuse): void {
   const at = rangeOf(statement);
   const width = letVariables(statement).length;
   const call = isSchemaCall(statement.expression) && isFunctionExpression(statement.expression) ? statement.expression : undefined;
