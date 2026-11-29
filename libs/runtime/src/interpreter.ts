@@ -4798,23 +4798,32 @@ export class TypeDBLiteInterpreter {
 
   /**
    * A role in `links (…)` matches the role and every role that specializes it, at any depth:
-   * `(spouse: $x)` finds a `husband` of a `hetero-marriage` (match.feature L1484). `role_player`
-   * holds role NAMES, so the family is a set of names; the relation's own `isa` keeps it honest.
+   * `(spouse: $x)` finds a `husband` of a `hetero-marriage` (match.feature L1484). `t` is the relation's own row in
+   * `thing`, in the query this is written into.
+   *
+   * 🔴 `role_player` holds role NAMES, and a name is a role only together with its relation. A specializing role is
+   * matched in the relations that have it: another relation's role of the same name may specialize something else, or
+   * nothing. Matched by name alone, `in-region`'s `country`, a `located`, was also a `place` because `in-country`'s
+   * `country` is one, and things were found located in themselves.
    */
   private roleFilter(alias: string, role: string, params: Array<string | number>): string {
-    const family = new Set([role]);
+    const conditions = [`${alias}.role = ?`];
+    params.push(role);
     for (const [child] of this.schema.specialises) {
-      let current: string | undefined = child;
-      while (current !== undefined) {
-        if (current.split(':')[1] === role) {
-          family.add(child.split(':')[1]);
-          break;
-        }
-        current = this.schema.specialises.get(current);
-      }
+      const [declaring, name] = child.split(':') as [string, string];
+      // By its own name it is matched already.
+      if (name === role) continue;
+      let current = this.schema.specialises.get(child);
+      while (current !== undefined && current.split(':')[1] !== role) current = this.schema.specialises.get(current);
+      if (current === undefined) continue;
+      // The relation that declares it, and those below which have it from there and not a role of their own.
+      const relations = this.subtypesOf(declaring).filter(
+        (type) => this.typeFamily(type, 'inherited').find((t) => this.schema.roles.get(t)?.has(name)) === declaring,
+      );
+      conditions.push(`(${alias}.role = ? AND t.type IN (${relations.map(() => '?').join(', ')}))`);
+      params.push(name, ...relations);
     }
-    params.push(...family);
-    return family.size === 1 ? ` AND ${alias}.role = ?` : ` AND ${alias}.role IN (${[...family].map(() => '?').join(', ')})`;
+    return conditions.length === 1 ? ` AND ${conditions[0]}` : ` AND (${conditions.join(' OR ')})`;
   }
 
   /**
