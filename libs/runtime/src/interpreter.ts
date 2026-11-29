@@ -2161,6 +2161,19 @@ export class TypeDBLiteInterpreter {
   private readonly calling = new Set<string>();
 
   /**
+   * What each call has answered, by its arguments, while the data is as it was.
+   *
+   * 🔴 A query asks for the same calls again and again: a body that binds every place and then calls itself for each
+   * child made as many calls as there are places, times its children, at every level down, so two levels of 55 places
+   * took 90 seconds; and a call joined to the rows of a match is made once for each of them. Forgotten at the start of
+   * a pipeline, which is where a rollback or another connection's write is first seen, and whenever this connection has
+   * written since (`answeredAt`).
+   */
+  private readonly answered = new Map<FunctionDefinition, Map<string, Array<Array<Binding | undefined>>>>();
+  /** SQLite's count of rows this connection has changed, when `answered` was last known to hold. */
+  private answeredAt = -1;
+
+  /**
    * One call: the body runs seeded with the arguments, and its `return` answers — `{ … }` a tuple per
    * answer, `first`/`last` one tuple or none, reducers one tuple over every answer.
    */
@@ -2174,9 +2187,19 @@ export class TypeDBLiteInterpreter {
       if (argument !== undefined) seed[parameter.variable] = argument;
     });
     const plan = this.planFunction(definition);
+    // A debugger is shown every call, so nothing is remembered while one watches.
+    const remember = this.stepHook === undefined;
+    const argumentsKey = rowKeyOf(seed);
+    if (this.calling.size === 0) {
+      const changes = Number((this.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n);
+      if (changes !== this.answeredAt) this.answered.clear();
+      this.answeredAt = changes;
+    }
+    const known = remember ? this.answered.get(definition)?.get(argumentsKey) : undefined;
+    if (known !== undefined) return known;
     // A call made again while it is being answered would be answered the same way, for ever: recursion over data
     // that loops. TypeDB finds the answers; this refuses by name rather than running out of stack.
-    const key = `${definition.name}\u0000${rowKeyOf(seed)}`;
+    const key = `${definition.name}\u0000${argumentsKey}`;
     if (this.calling.has(key)) {
       this.refuse(DiagnosticCode.notImplemented, `TypeDBLite does not follow '${definition.name}' round a loop in the data yet: it calls itself with the same arguments.`, at);
     }
@@ -2185,7 +2208,12 @@ export class TypeDBLiteInterpreter {
       this.stepHook?.frameStart({ kind: 'function', name: definition.name, range: rangeOf(definition), at });
       const rows = this.runStages(definition.body, plan, [seed]);
       this.stepHook?.frameEnd();
-      return this.answers(definition.body.returnStage, rows, plan[plan.length - 1], at);
+      const tuples = this.answers(definition.body.returnStage, rows, plan[plan.length - 1], at);
+      if (remember) {
+        const calls = this.answered.get(definition) ?? new Map<string, Array<Array<Binding | undefined>>>();
+        this.answered.set(definition, calls.set(argumentsKey, tuples));
+      }
+      return tuples;
     } finally {
       this.calling.delete(key);
     }
@@ -2410,6 +2438,8 @@ export class TypeDBLiteInterpreter {
 
   /** Stream rows through each stage; `start` is the rows before the first (`[{}]`, or a parent answer). */
   private runStages(pipeline: Stages, scopes: readonly StreamScope[], start: Array<Record<string, Binding>>): Array<Record<string, Binding>> {
+    // Not for a function's own body, which runs with its call.
+    if (this.calling.size === 0) this.answered.clear();
     let rows = start;
     const hook = this.stepHook;
     pipeline.stages.forEach((stage, index) => {
