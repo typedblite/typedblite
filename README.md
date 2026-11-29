@@ -31,8 +31,6 @@ affiliated with, sponsored by, or endorsed by TypeDB Ltd.
 
 TypeDBLite is an embedded library, not a server, and it is not TypeDB. Some of what is not there:
 
-- **A release candidate.** The npm packages are at `0.1.0-rc.3`, under the `next` tag. The VS Code
-  extension is on [Open VSX](https://open-vsx.org/extension/typedblite/typedblite-workbench).
 - **Some annotations are accepted and not enforced** on writes, such as `@card` bounds, `@range` and
   `@values`. Nothing is silently dropped, and the language guide lists them.
 - **One writer at a time,** because SQLite allows one.
@@ -46,14 +44,18 @@ The full list, with the source of each item, is in [Known limitations](docs/guid
 You need Node.js 22.16 or later. Run a statement with nothing to install:
 
 ```bash
-npx typedblite@next --exec 'define entity person, owns name; attribute name, value string;'
+npx typedblite --exec 'define entity person, owns name; attribute name, value string;'
 ```
 
 Or add the engine to your project:
 
 ```bash
-npm install @typedblite/runtime@next
+npm install @typedblite/runtime
 ```
+
+The npm packages and the [VS Code extension](https://open-vsx.org/extension/typedblite/typedblite-workbench) are one
+bundle, released together at one version. [Versions and compatibility](docs/guides/compatibility.md) says what a version
+number promises.
 
 ### From source
 

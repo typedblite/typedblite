@@ -142,9 +142,5 @@ The site was first planned for GitHub Pages; that workflow (`site.yml`) never ra
 The repository is public, so the site links to it: `REPO_PUBLIC` in `apps/website/scripts/content-map.mjs` is `true`.
 Set to `false`, it removes every link to the repository, and `check-site.mjs` fails the build if one gets in.
 
-At the stable `0.1.0` release of the npm packages:
-
-1. Remove the landing page's "Pre-release" notice, the README's "A release candidate" bullet and the guides' release
-   candidate notes, and drop `@next` from the install commands. `apps/vscode/test/tour-structure.test.ts` expects the
-   tour's note.
-2. Redeploy with `npm run deploy:site`.
+The "Pre-release" notices came off with `0.3.3`, the first stable release. Redeploy after a release whose pages or
+playground changed.

@@ -98,8 +98,11 @@ describe('the tour is a tour', () => {
     expect(flat).toContain(`**Node.js ${needed} or later**`);
   });
 
-  it('says plainly that the packages are a release candidate, and how to build them instead', () => {
-    expect(flat).toMatch(/release candidate/);
+  it('says which version it is about, and how to build the packages instead', () => {
+    const version = JSON.parse(readFileSync(resolve(ROOT, 'libs/runtime/package.json'), 'utf8')).version as string;
+    // The version it names is the one in the repository, to the minor: a patch changes nothing a tour shows.
+    expect(flat).toContain(`\`${version.split('.').slice(0, 2).join('.')}.`);
+    expect(flat).not.toMatch(/release candidate/);
     expect(markdown).toContain('[Getting started](getting-started.md)');
   });
 

@@ -3,7 +3,7 @@
 This guide takes you from a fresh clone to running a schema and queries, first from the command
 line and then from your own code. It takes about ten minutes.
 
-The packages are also on npm, as the release candidate `0.1.0-rc.3` under the `next` tag: see
+The packages are also on npm: see
 [Installing from npm](#installing-from-npm) to install them instead of building.
 
 ## Prerequisites
@@ -160,7 +160,7 @@ cell. See [Embedding the runtime](embedding-the-runtime.md#reading-results).
 The runtime installs with:
 
 ```bash
-npm install @typedblite/runtime@next
+npm install @typedblite/runtime
 ```
 
 What a version number promises is in
