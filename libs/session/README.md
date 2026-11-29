@@ -27,9 +27,11 @@ await session.close();
 
 - **`Session`**: `run`, `begin`, `commit`, `rollback`, `restart`, `close`, `schema()`, and `location`, `mode`,
   `hasSchema`, `closed`.
-- **`classifyStatement(text)`**: `empty`, `define`, `read` or `write`, from the text alone, and never throws.
+- **`classifyStatement(text)`**: `empty`, `define`, `read` or `write`, from the text alone, and never throws. `define` is any
+  schema statement: `define`, `redefine` or `undefine`.
   Classification is textual on purpose: the interpreter parses properly and has the final say.
-- **`splitStatements(source)`**: a source split into statements. A `match … insert …` pipeline stays whole.
+- **`splitStatements(source)`**: a source split into statements. A `match … insert …` pipeline stays whole. So does a
+  schema block, which ends where a pipeline or another kind of schema block begins.
 
 ## What it promises
 
