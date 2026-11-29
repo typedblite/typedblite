@@ -3,7 +3,7 @@
 What a TypeDBLite version number promises: which changes can break your code or your data, and where
 to read about them before you upgrade.
 
-> **Status: proposed.** The first release candidate, `0.1.0-rc.1`, is on npm. This policy takes effect with
+> **Status: proposed.** The latest release candidate on npm is `0.1.0-rc.2`. This policy takes effect with
 > `0.1.0`.
 
 ## The packages are versioned together
@@ -29,7 +29,8 @@ TypeDBLite follows [Semantic Versioning](https://semver.org).
 
 A **prerelease** (`0.1.0-rc.1`) is published under npm's `next` tag, so `npm install @typedblite/runtime`
 does not pick one up once there is a stable release. Ask for it by version, or by `@next`. Until `0.1.0`, npm's
-`latest` tag also points to `0.1.0-rc.1`, because npm gives a package's first version that tag.
+`latest` tag stays on `0.1.0-rc.1`, because npm gives a package's first version that tag, and later prereleases
+leave it there.
 
 ## What counts as a breaking change
 
