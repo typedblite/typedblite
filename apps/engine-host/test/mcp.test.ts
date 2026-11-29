@@ -120,12 +120,15 @@ describe('the read tier', () => {
     expect(answer.isError).toBe(false);
   });
 
-  // The classifier that gates a call is the one that routes it: a `read` goes to the interpreter's `query`, which
-  // cannot write. `undefine` is classified as a read today (Phase 01's finding), so it reaches `query` and is refused.
-  it('an undefine is routed as a read, so it cannot change the schema either', async () => {
+  // The classifier that gates a call is the one that routes it. These change the schema, so they are no reads.
+  it('refuses an undefine and a redefine, and leaves the schema as it was', async () => {
     const location = await seeded('undefine');
-    const answer = await call(await connect('read'), 'session.run', { location, statement: 'undefine entity person;' });
-    expect(answer.json).toMatchObject({ kind: 'refused', reason: 'engine' });
+    const client = await connect('read');
+    for (const statement of ['undefine person;', 'redefine person owns name @card(0..2);']) {
+      const answer = await call(client, 'session.run', { location, statement });
+      expect(answer.isError).toBe(true);
+      expect(answer.text).toMatch(/read tier runs reads only/);
+    }
     const session = new Session(location);
     expect(session.schema().types).toContain('person');
     await session.close();

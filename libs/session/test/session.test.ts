@@ -49,6 +49,27 @@ describe('a session', () => {
     expect(await names(session)).toEqual(['ada']);
   });
 
+  // These ran as reads, which answered with no rows and changed nothing.
+  it('applies an undefine and a redefine, and says so as for a define', async () => {
+    const session = track(new Session());
+    ok(await session.run(SCHEMA));
+    ok(await session.run('define person owns name @card(0..1);'));
+
+    expect(await session.run('redefine person owns name @card(0..3);')).toMatchObject({ kind: 'ok', statement: 'define' });
+    expect(JSON.stringify(session.schema().annotations)).toContain('@card(0..3)');
+    expect(await session.run('undefine owns name from person;')).toMatchObject({ kind: 'ok', statement: 'define' });
+    expect(session.schema().owns).toEqual([{ owner: 'person', attribute: 'code' }]);
+  });
+
+  it('refuses an undefine the stored data does not allow', async () => {
+    const session = track(new Session());
+    ok(await session.run(SCHEMA));
+    ok(await session.run(insert('ada')));
+
+    expect(await session.run('undefine person;')).toMatchObject({ kind: 'refused', reason: 'engine' });
+    expect(session.schema().types).toContain('person');
+  });
+
   it('refuses a statement before any schema, without leaking SQLite', async () => {
     const session = track(new Session());
     const result = await session.run('insert $p isa person;');
