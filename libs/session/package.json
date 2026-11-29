@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/session",
   "description": "A TypeQLite session over TypeDBLite: one open store with a lifetime, transactions, a restart, and the statement classifier the CLI and the engine host share",
-  "version": "0.1.0-rc.3",
+  "version": "0.3.3",
   "license": "MPL-2.0",
   "keywords": [
     "typedblite",
@@ -35,7 +35,7 @@
     }
   },
   "dependencies": {
-    "@typedblite/runtime": "0.1.0-rc.3"
+    "@typedblite/runtime": "0.3.3"
   },
   "publishConfig": {
     "access": "public"
