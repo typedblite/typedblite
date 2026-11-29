@@ -1,9 +1,26 @@
 # Changelog
 
-All notable changes to the TypeDBLite extension. The extension is versioned separately from the TypeDBLite npm
+All notable changes to the TypeDBLite extension. From 0.3.3 it has the same version as the TypeDBLite npm
 packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.3.3] - 2026-11-29
+
+The extension and the TypeDBLite npm packages are now one bundle, at one version. The engine it runs has these changes
+since 0.3.2.
+
+### Added
+- A function can return entities and relations.
+
+### Fixed
+- `undefine` and `redefine` are applied. They reported success and changed nothing.
+- A query through a parent relation no longer confuses same-named roles of two of its kinds, which could answer links
+  that are not there.
+- A recursive function over a tree answers in seconds where it could take minutes or not finish.
+
+### Changed
+- A recursive function over data that loops is refused by name, where it used to run out of stack.
 
 ## [0.3.2] - 2026-11-26
 

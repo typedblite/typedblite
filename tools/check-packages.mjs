@@ -63,6 +63,14 @@ const root = readJson('package.json');
 const license = readFileSync(join(ROOT, 'LICENSE'), 'utf8');
 const versions = new Map(PUBLISHABLE.map(({ dir }) => [readJson(`${dir}/package.json`).name, readJson(`${dir}/package.json`).version]));
 
+// The libraries, the CLI and the VS Code extensions are one bundle, at one version. A marketplace takes plain x.y.z
+// only, so a release candidate of the packages goes with the extensions at the version it is a candidate for.
+const bundle = String(versions.values().next().value).split('-')[0];
+for (const path of ['apps/vscode/package.json', 'apps/vscode/theme-bridge/package.json']) {
+  const { version } = readJson(path);
+  if (version !== bundle) fail(path, `is at ${version}, and the packages at ${versions.values().next().value}: they are released as one bundle`);
+}
+
 // The release configuration and this list name the same projects, so `nx release` versions what this checks.
 const released = readJson('nx.json').release?.projects ?? [];
 const listed = PUBLISHABLE.map(({ project }) => project);

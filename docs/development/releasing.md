@@ -13,7 +13,7 @@ How the npm packages are versioned, checked and published. The promises a versio
 | --- | --- | --- |
 | `@typedblite/content-revision`, `@typedblite/language`, `@typedblite/runtime`, `@typedblite/session`, `@typedblite/node-host` | npm | One version for all six, released together |
 | `typedblite` (the CLI, `apps/cli`) | npm | The same version |
-| The TypeDBLite VS Code extension (`typedblite-workbench`), and the TypeQLite Theme Bridge (`typeqlite-theme`) | VS Code Marketplace and Open VSX | One version for both: [below](#the-vs-code-extensions) |
+| The TypeDBLite VS Code extension (`typedblite-workbench`), and the TypeQLite Theme Bridge (`typeqlite-theme`) | VS Code Marketplace and Open VSX | The same version: [below](#the-vs-code-extensions) |
 | `typedblite-conformance`, the playground, the sync demo | Not published | `private: true` |
 
 The list of published packages is [`tools/publishable.mjs`](../../tools/publishable.mjs). `release.projects`
@@ -96,6 +96,11 @@ Only the maintainer can do these, once:
 
 ## Making a release
 
+**One bundle, one version.** A release is one pull request that sets the version of the packages and of both
+extensions, and two tags on its merge commit: `v<version>` for npm (below) and `typedblite-v<version>` for the
+[extensions](#the-vs-code-extensions). Run `nx release version` first, then set the two extension manifests and the
+lockfile (`npm install --package-lock-only`): its check fails while only one side has moved.
+
 1. **On a branch, write the release.** In `CHANGELOG.md`, rename `## [Unreleased]` to
    `## [0.1.0-rc.1] - YYYY-MM-DD` and start a new, empty `## [Unreleased]` above it. Then:
 
@@ -146,7 +151,9 @@ no provenance, and the plan says to publish with it. Whether to wait is the main
 Two extensions, published by `typedblite`: **TypeDBLite** (`apps/vscode`) and the **TypeQLite Theme Bridge**
 (`apps/vscode/theme-bridge`), which a remote window needs to color Markdown previews. The two share one version, set in
 both `package.json` files, and a manifest test holds them to it. Each has its own `CHANGELOG.md`, and one tag releases
-both. They are not versioned with the npm packages.
+both. They have the same version as the npm packages, since all are one bundle (from
+0.3.3), and `npm run check-packages` fails if they differ. A release candidate of the packages, `x.y.z-rc.n`, goes with
+the extension at `x.y.z`.
 
 The TypeDBLite extension's first published version is 0.3.1: the editor, notebooks and the debugger are its three
 features so far. 1.0.0 is the release that adds the Live Data Graph Explorer, which makes it feature complete.
