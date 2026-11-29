@@ -3,7 +3,7 @@
 What a TypeDBLite version number promises: which changes can break your code or your data, and where
 to read about them before you upgrade.
 
-> **Status: proposed.** The latest release candidate on npm is `0.1.0-rc.2`. This policy takes effect with
+> **Status: proposed.** The latest release candidate on npm is `0.1.0-rc.3`. This policy takes effect with
 > `0.1.0`.
 
 ## The packages are versioned together

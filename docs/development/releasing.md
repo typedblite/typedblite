@@ -3,7 +3,7 @@
 How the npm packages are versioned, checked and published. The promises a version makes to users are in
 [Versions and compatibility](../guides/compatibility.md). This page is how a maintainer keeps them.
 
-> **Status: `0.1.0-rc.2` is on npm** (2026-11-29), all six packages, published by the release workflow with
+> **Status: `0.1.0-rc.3` is on npm** (2026-11-29), all six packages, published by the release workflow with
 > provenance. Trusted publishing (publishing by OIDC, with no token) has not been run. See
 > [What has been checked](#what-has-been-checked).
 
@@ -247,5 +247,8 @@ without failing the run.
 **The second release (2026-11-29):** `release.yml` published `0.1.0-rc.2` of all six packages with provenance, to the
 `next` tag, and created the GitHub Release. `npm install typedblite@0.1.0-rc.2` from the registry then worked on
 Linux.
+
+**The third release (2026-11-29):** the same way, to the `next` tag. A fresh install from the registry worked a few
+minutes after the run ended.
 
 **Not checked:** publishing by OIDC, and the clean room against the published packages.
