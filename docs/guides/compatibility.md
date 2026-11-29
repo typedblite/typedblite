@@ -27,10 +27,9 @@ TypeDBLite follows [Semantic Versioning](https://semver.org).
 
 **From 1.0:** a breaking change needs a new major version.
 
-A **prerelease** (`0.1.0-rc.1`) is published under npm's `next` tag, so `npm install @typedblite/runtime`
-does not pick one up once there is a stable release. Ask for it by version, or by `@next`. Until `0.1.0`, npm's
-`latest` tag stays on `0.1.0-rc.1`, because npm gives a package's first version that tag, and later prereleases
-leave it there.
+A **prerelease** (`0.1.0-rc.1`) is published under npm's `next` tag. Until there is a stable release, it also takes
+the `latest` tag, so `npm install @typedblite/runtime` gets the newest release candidate. Once there is one, a plain
+install does not pick a prerelease up: ask for it by version, or by `@next`.
 
 ## What counts as a breaking change
 

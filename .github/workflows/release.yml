@@ -4,7 +4,8 @@
 #
 # Publishes the npm packages for a version tag, with provenance, then creates the GitHub Release. Run by hand, on the
 # tag: `gh workflow run release.yml --ref v<version>`. Pushing a tag publishes nothing.
-# A prerelease (a version with a `-`, such as 0.1.0-rc.1) goes to the `next` dist-tag; anything else to `latest`.
+# A stable version goes to the `latest` dist-tag. A prerelease (a version with a `-`, such as 0.1.0-rc.1) goes to
+# `latest` and `next` while no stable version holds `latest`, and to `next` alone after that.
 name: Release
 
 on:
@@ -48,9 +49,17 @@ jobs:
           # Trusted publishing needs npm 11.5.1 or later.
           node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm --version)" \
             || { echo "::error::npm $(npm --version) is older than 11.5.1, which trusted publishing needs"; exit 1; }
-          case "$version" in *-*) tag=next; prerelease=--prerelease ;; *) tag=latest; prerelease= ;; esac
+          # A release candidate takes `latest` until a stable version holds it, so a plain install gets the newest.
+          current="$(npm view @typedblite/runtime dist-tags.latest)"
+          tag=latest; also=; prerelease=
+          case "$version" in
+            *-*)
+              prerelease=--prerelease
+              case "$current" in *-*) also=next ;; *) tag=next ;; esac ;;
+          esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "dist-tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "also-tag=$also" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
       - run: npm ci
@@ -76,3 +85,17 @@ jobs:
         run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" ${{ steps.release.outputs.prerelease }}
         env:
           GH_TOKEN: ${{ github.token }}
+
+      # Last, and not fatal: the packages are published by now. Moving a tag takes a token, which trusted publishing
+      # does not give, so without the secret this warns and `next` is moved by hand.
+      - name: Point the second dist-tag at the version too
+        if: steps.release.outputs.also-tag != ''
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ steps.release.outputs.version }}
+          TAG: ${{ steps.release.outputs.also-tag }}
+        run: |
+          names="$(node -e "import('./tools/publishable.mjs').then((m) => console.log(m.PUBLISHABLE.map((p) => require('./' + p.dir + '/package.json').name).join(' ')))")"
+          for name in $names; do
+            npm dist-tag add "$name@$VERSION" "$TAG" || echo "::warning::move it by hand: npm dist-tag add $name@$VERSION $TAG"
+          done
