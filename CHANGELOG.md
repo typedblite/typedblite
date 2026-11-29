@@ -7,6 +7,9 @@ they are listed here.
 
 ## [Unreleased]
 
+### Fixed
+- **A role of a name two relations use is no longer confused between them.** A role in `links (…)` also matched any specializing role of that name, whichever relation had it, so a query through a parent relation could answer links that are not there: on TypeDB's social network example, countries located in themselves, which its recursive functions then refused as a loop. Queries that answered such rows now answer fewer.
+
 ## [0.1.0-rc.2] - 2026-11-29
 
 ### Added
