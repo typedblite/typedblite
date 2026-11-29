@@ -10,6 +10,9 @@ they are listed here.
 ### Added
 - **A function can return entities and relations** ([#120](https://github.com/typedblite/typedblite/issues/120)). `let $order in orders()` binds a thing that further patterns, and `fetch`, can use; the function may take its arguments from the same `match`, and may be recursive. Returning a type is still refused.
 
+### Fixed
+- **`@typedblite/session` applies `undefine` and `redefine`**. They were classified as reads, so a session, and the CLI and engine host through it, reported success and changed nothing. They are now schema statements, which the engine host's MCP read tier refuses.
+
 ### Changed
 - A recursive function that calls itself again with the same arguments (recursion over data that loops) is refused with `typedblite.not-implemented`, where it used to run out of stack.
 

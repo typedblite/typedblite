@@ -10,17 +10,21 @@
 
 /**
  * - `empty`: nothing but whitespace.
- * - `define`: a schema block, run by the interpreter's `define`.
+ * - `define`: a schema block, starting `define`, `redefine` or `undefine`, run by the interpreter's `define`.
  * - `read`: a pipeline with no write stage, run by `query`.
  * - `write`: anything else, run by `execute`.
  */
 export type StatementKind = 'empty' | 'define' | 'read' | 'write';
 
+const SCHEMA_BLOCK = /^(define|redefine|undefine)\b/i;
+
 /** Classify one statement. It never throws and never touches a store. */
 export function classifyStatement(source: string): StatementKind {
   const text = source.trim();
   if (!text) return 'empty';
-  if (/^define\b/i.test(text)) return 'define';
+  // 🔴 All three schema keywords. `redefine` and `undefine` once fell through to `query()`, which answers a
+  // schema clause with no rows: it reported success and changed nothing.
+  if (SCHEMA_BLOCK.test(text)) return 'define';
   return isRead(text) ? 'read' : 'write';
 }
 
@@ -124,10 +128,13 @@ function statementBounds(text: string): Array<[number, number]> {
     // follows a `;` with `$` or `(` is another pattern of the same stage.
     if (/^\s*[$(]/.test(rest)) continue;
 
-    // A `define` block holds many definitions, each `;`-terminated, so it ends only where a
-    // pipeline begins — or at the end of the input.
-    if (/^define\b/i.test(body)) {
-      if (!/^\s*(match|insert|put|delete|update)\b/i.test(rest)) continue;
+    // A schema block holds many definitions, each `;`-terminated, so it ends only where a pipeline
+    // begins, or a block of another kind (the engine refuses `define` mixed with the others), or at the
+    // end of the input.
+    const block = SCHEMA_BLOCK.exec(body)?.[1]?.toLowerCase();
+    if (block) {
+      const next = /^\s*(match|insert|put|delete|update|define|redefine|undefine)\b/i.exec(rest)?.[1]?.toLowerCase();
+      if (!next || next === block) continue;
     } else if (/^match\b/i.test(body)) {
       // A `match` is `;`-separated patterns followed by a write and/or a projection, so its
       // internal semicolons are NOT terminators. The pipeline ends once its LAST stage has been

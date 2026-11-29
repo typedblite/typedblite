@@ -8,6 +8,8 @@ describe('classifyStatement', () => {
     ['   \n', 'empty'],
     ['define entity person;', 'define'],
     ['  DEFINE entity person;', 'define'],
+    ['undefine person;', 'define'],
+    ['redefine person owns name @card(0..2);', 'define'],
     ['match $p isa person; select $p;', 'read'],
     ['match $p isa person;', 'read'],
     ['insert $p isa person;', 'write'],
@@ -35,6 +37,15 @@ describe('splitStatements', () => {
 
   it('keeps a define block whole, up to the pipeline that follows it', () => {
     expect(splitStatements('define entity a; entity b;\ninsert $x isa a;')).toEqual(['define entity a; entity b;', 'insert $x isa a;']);
+  });
+
+  it('keeps an undefine or redefine block whole', () => {
+    expect(splitStatements('undefine owns name from person; name;\ninsert $x isa person;')).toEqual(['undefine owns name from person; name;', 'insert $x isa person;']);
+    expect(splitStatements('redefine person owns name @card(0..2); person owns age @card(1);')).toHaveLength(1);
+  });
+
+  it('separates schema blocks of different kinds, which cannot be sent together', () => {
+    expect(splitStatements('define entity a; entity b;\nundefine b;\nredefine a owns n @card(2);')).toEqual(['define entity a; entity b;', 'undefine b;', 'redefine a owns n @card(2);']);
   });
 
   it('drops comment lines and keeps an unterminated tail', () => {
