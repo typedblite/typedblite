@@ -7,6 +7,14 @@ they are listed here.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-11-29
+
+The first stable release, and the first at one version with the VS Code extension: the npm packages go from `0.1.0-rc.3` to `0.3.3`, and the extension from `0.3.2`. The packages behave as `0.1.0-rc.3` does.
+
+### Changed
+- The libraries, the CLI, the VS Code extension and the Theme Bridge are one bundle, released together at one version.
+- [Versions and compatibility](docs/guides/compatibility.md) takes effect.
+
 ## [0.1.0-rc.3] - 2026-11-29
 
 ### Fixed

@@ -1,9 +1,13 @@
 # Changelog
 
-All notable changes to the TypeQLite Theme Bridge. It has the same version as the TypeDBLite extension, and is versioned
-separately from the TypeDBLite npm packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+All notable changes to the TypeQLite Theme Bridge. It has the same version as the TypeDBLite extension, and from 0.3.3 that
+of the TypeDBLite npm packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.3.3] - 2026-11-29
+
+No change to the Theme Bridge: its version follows the TypeDBLite bundle's.
 
 ## [0.3.2] - 2026-11-26
 

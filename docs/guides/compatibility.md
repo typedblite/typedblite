@@ -3,14 +3,13 @@
 What a TypeDBLite version number promises: which changes can break your code or your data, and where
 to read about them before you upgrade.
 
-> **Status: proposed.** The latest release candidate on npm is `0.1.0-rc.3`. This policy takes effect with
-> `0.1.0`.
+> **Status: in effect from `0.3.3`**, the first stable release.
 
 ## The packages are versioned together
 
 `@typedblite/runtime`, `@typedblite/language`, `@typedblite/content-revision`, `@typedblite/session`,
 `@typedblite/node-host` and the `typedblite` CLI are released together, at one version number, and each depends on the others at exactly that version. Install
-them at the same version. The VS Code extension is versioned separately, on its own marketplace.
+them at the same version. The VS Code extension and the Theme Bridge, on their marketplaces, are released with them at the same version: they are one bundle.
 
 ## Semantic Versioning, before and after 1.0
 
@@ -18,16 +17,16 @@ TypeDBLite follows [Semantic Versioning](https://semver.org).
 
 **Before 1.0** (`0.y.z`, where TypeDBLite is now):
 
-- A **minor** version (`0.1.0` → `0.2.0`) **may break** things: the API, the language, or what a store
+- A **minor** version (`0.3.0` → `0.4.0`) **may break** things: the API, the language, or what a store
   accepts. Every breaking change is listed, under **Changed** and marked **Breaking**, in
   [CHANGELOG.md](../../CHANGELOG.md), with what to do about it.
-- A **patch** version (`0.1.0` → `0.1.1`) does not break. It fixes bugs and adds things without
+- A **patch** version (`0.3.3` → `0.3.4`) does not break. It fixes bugs and adds things without
   changing what already works.
-- So `~0.1.0` is a safe range, and `^0.1.0` is too, because npm treats a `0.y` caret range as `~`.
+- So `~0.3.3` is a safe range, and `^0.3.3` is too, because npm treats a `0.y` caret range as `~`.
 
 **From 1.0:** a breaking change needs a new major version.
 
-A **prerelease** (`0.1.0-rc.1`) is published under npm's `next` tag. Until there is a stable release, it also takes
+A **prerelease** (`0.4.0-rc.1`) is published under npm's `next` tag. Until there is a stable release, it also takes
 the `latest` tag, so `npm install @typedblite/runtime` gets the newest release candidate. Once there is one, a plain
 install does not pick a prerelease up: ask for it by version, or by `@next`.
 
