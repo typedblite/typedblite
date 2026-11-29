@@ -31,7 +31,7 @@ affiliated with, sponsored by, or endorsed by TypeDB Ltd.
 
 TypeDBLite is an embedded library, not a server, and it is not TypeDB. Some of what is not there:
 
-- **A release candidate.** The npm packages are at `0.1.0-rc.2`, under the `next` tag. The VS Code
+- **A release candidate.** The npm packages are at `0.1.0-rc.3`, under the `next` tag. The VS Code
   extension is on [Open VSX](https://open-vsx.org/extension/typedblite/typedblite-workbench).
 - **Some annotations are accepted and not enforced** on writes, such as `@card` bounds, `@range` and
   `@values`. Nothing is silently dropped, and the language guide lists them.
