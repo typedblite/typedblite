@@ -119,9 +119,11 @@ Only the maintainer can do these, once:
 4. **Approve the run.** [`release.yml`](../../.github/workflows/release.yml) is one job in the `npm` environment, so
    it waits for approval **before it runs anything**. 🔴 Approving is the last decision: once approved, it checks that
    the tag matches the packages' version and that the changelog has a section for it, runs the build, type-check,
-   tests, `check-packages`, `check-api` and `clean-room`, and if they pass publishes with provenance (a version with
-   a `-` goes to the `next` dist-tag, anything else to `latest`) and creates the GitHub Release from the changelog
-   section, without asking again.
+   tests, `check-packages`, `check-api` and `clean-room`, and if they pass publishes with provenance (a stable version
+   to the `latest` dist-tag; a prerelease to `latest` and `next` while no stable version holds `latest`, and to `next`
+   alone after that) and creates the GitHub Release from the changelog
+   section, without asking again. Moving the second tag needs `NPM_TOKEN`; without it the run warns and names the
+   `npm dist-tag add` commands.
 
 🔴 **A successful run does not mean the packages can be installed yet.** With 0.1.0-rc.1, new packages answered 404
 for several minutes, `typedblite` showed a `0.0.0-stage` placeholder, and `@typedblite/runtime`'s tarball arrived
