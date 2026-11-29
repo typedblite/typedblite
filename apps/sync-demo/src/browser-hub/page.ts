@@ -81,8 +81,22 @@ function render(): void {
       : `The hub could not open its store: ${info?.openError ?? 'unknown error'}`;
   }
 
+  renderTasks(state === 'open' ? tasks : []);
+}
+
+/** What the hub's list was last drawn from. */
+let drawn = '';
+
+/**
+ * 🔴 Only when something a row shows has changed. The page asks the hub twice a second, and rebuilding the rows on every
+ * answer replaced them under whoever was reading one: a test reading a row's color got none.
+ */
+function renderTasks(shown: readonly HubTask[]): void {
+  const next = JSON.stringify(shown.map((task) => [task.done, task.title, task.origin]));
+  if (next === drawn) return;
+  drawn = next;
   $('bh-tasks').replaceChildren(
-    ...(state === 'open' ? tasks : []).map((task) => {
+    ...shown.map((task) => {
       const item = document.createElement('li');
       const origin = document.createElement('span');
       origin.className = 'bh-origin';
