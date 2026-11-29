@@ -3,7 +3,7 @@
 How the npm packages are versioned, checked and published. The promises a version makes to users are in
 [Versions and compatibility](../guides/compatibility.md). This page is how a maintainer keeps them.
 
-> **Status: `0.1.0-rc.1` is on npm** (2026-11-27), all six packages, published by the release workflow with
+> **Status: `0.1.0-rc.2` is on npm** (2026-11-29), all six packages, published by the release workflow with
 > provenance. Trusted publishing (publishing by OIDC, with no token) has not been run. See
 > [What has been checked](#what-has-been-checked).
 
@@ -116,11 +116,12 @@ Only the maintainer can do these, once:
    gh workflow run release.yml --ref v0.1.0-rc.1
    ```
 
-4. **Approve the run.** [`release.yml`](../../.github/workflows/release.yml) checks that the tag matches the
-   packages' version and that the changelog has a section for it, then runs the build, type-check, tests,
-   `check-packages` and `clean-room`. Then it waits for approval on the `npm` environment, publishes with
-   provenance (a version with a `-` goes to the `next` dist-tag, anything else to `latest`), and creates the
-   GitHub Release from the changelog section.
+4. **Approve the run.** [`release.yml`](../../.github/workflows/release.yml) is one job in the `npm` environment, so
+   it waits for approval **before it runs anything**. 🔴 Approving is the last decision: once approved, it checks that
+   the tag matches the packages' version and that the changelog has a section for it, runs the build, type-check,
+   tests, `check-packages`, `check-api` and `clean-room`, and if they pass publishes with provenance (a version with
+   a `-` goes to the `next` dist-tag, anything else to `latest`) and creates the GitHub Release from the changelog
+   section, without asking again.
 
 🔴 **A successful run does not mean the packages can be installed yet.** With 0.1.0-rc.1, new packages answered 404
 for several minutes, `typedblite` showed a `0.0.0-stage` placeholder, and `@typedblite/runtime`'s tarball arrived
@@ -242,5 +243,9 @@ Run by hand on Linux, Node 24.19, on 2026-11-15:
 created the GitHub Release. `npm install typedblite@next` from the registry, then `--exec` of a `define`, worked on
 Windows. CI's `clean-room` job runs the packed tarballs on Linux (Node 24 and 22.16.0), and on macOS and Windows
 without failing the run.
+
+**The second release (2026-11-29):** `release.yml` published `0.1.0-rc.2` of all six packages with provenance, to the
+`next` tag, and created the GitHub Release. `npm install typedblite@0.1.0-rc.2` from the registry then worked on
+Linux.
 
 **Not checked:** publishing by OIDC, and the clean room against the published packages.
