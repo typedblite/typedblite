@@ -626,6 +626,13 @@ describe('each device has its own color', () => {
     expect(await page.locator('#bh-tasks li').first().innerText()).toMatch(/^[○✓] Made on A — Device A$/);
   });
 
+  // The page asks the hub twice a second. A row rebuilt by each answer is gone from under whoever is reading it.
+  it('keeps the hub’s rows while nothing about them changes', async () => {
+    const row = await page.locator('#bh-tasks li').first().elementHandle();
+    await page.waitForTimeout(1_200);
+    expect(await row!.evaluate((element) => element.isConnected)).toBe(true);
+  });
+
   it('leaves the status colors to mean what they mean: online is the shipped green, whatever the device', async () => {
     for (const name of NAMES) {
       expect(await color(frame(page, name), '#status')).toBe(ONLINE_LIGHT);
