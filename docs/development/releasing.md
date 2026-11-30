@@ -95,9 +95,11 @@ Only the maintainer can do these, once:
    `403 Forbidden … OIDC permission denied for this action`, with nothing published, as the first run of `0.3.4` did.
    Once ticked, re-run the failed job on the same tag.
 
-   🔴 npm says a new trusted publisher **expires unless a publish uses it within 2 days**, so make the next release
-   promptly. Once one has published (*it has; the rest is still to do*): delete the `NPM_TOKEN` secret, revoke the token, and set each package to
-   require two-factor authentication and disallow tokens.
+   🔴 npm says a new trusted publisher **expires unless a publish uses it within 2 days**.
+
+   *Done 2026-11-30, now that publishing by it has run:* the `NPM_TOKEN` secret is deleted, the token revoked, and each
+   of the six packages requires two-factor authentication and disallows tokens. A new package would need step 4's
+   token again, for its first publish only.
 
 ## Making a release
 
@@ -132,8 +134,9 @@ lockfile (`npm install --package-lock-only`): its check fails while only one sid
    tests, `check-packages`, `check-api` and `clean-room`, and if they pass publishes with provenance (a stable version
    to the `latest` dist-tag; a prerelease to `latest` and `next` while no stable version holds `latest`, and to `next`
    alone after that) and creates the GitHub Release from the changelog
-   section, without asking again. Moving the second tag needs `NPM_TOKEN`; without it the run warns and names the
-   `npm dist-tag add` commands.
+   section, without asking again. Moving the second tag takes a token, which there no longer is: the run warns
+   and names the `npm dist-tag add` commands, to be run by a maintainer who is signed in to npm. A stable release
+   leaves `next` where it was, so it is moved the same way if it is to keep up.
 
 🔴 **A successful run does not mean the packages can be installed yet.** With 0.1.0-rc.1, new packages answered 404
 for several minutes, `typedblite` showed a `0.0.0-stage` placeholder, and `@typedblite/runtime`'s tarball arrived

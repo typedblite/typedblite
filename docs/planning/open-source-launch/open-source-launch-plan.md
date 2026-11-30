@@ -58,8 +58,8 @@ One intermittent failure is known: a `write EPIPE` at the end of the extension's
      one-line reply, and settle [PL-1](#parking-lot). It blocks going public.
 3. ~~**Get CI back**~~ (decision 10). Done 2026-11-26. Left: re-raise the old repository's Capacitor 8 update, decide
    whether `coverage` and macOS become blocking, and add `sync-demo:test-browser`.
-4. **Accounts** ([Releasing](../../development/releasing.md#one-time-setup)): set up npm trusted publishing, then
-   delete the `NPM_TOKEN` secret and revoke the token; claim `typeqlite` on npm; 2FA on the `@typedblite` org and a
+4. **Accounts** ([Releasing](../../development/releasing.md#one-time-setup)): ~~set up npm trusted publishing, then
+   delete the `NPM_TOKEN` secret and revoke the token~~ (done 2026-11-30); claim `typeqlite` on npm; 2FA on the `@typedblite` org and a
    second owner; the Visual Studio Marketplace publisher `typedblite` (optional).
 5. **Governance:** `CODE_OF_CONDUCT.md` (the official Contributor Covenant text); DCO or CLA (decision 4);
    `GOVERNANCE.md` and `ROADMAP.md`; who answers issues and who reviews (8); the launch window (7); review the
