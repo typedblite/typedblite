@@ -78,6 +78,13 @@ and builds the demo's Android app and runs it on an emulator. The gate runs only
 does not run the website check or the five-minute tour from the tarballs, so run the gate too. The gate covers only the
 one Node and OS you run it on.
 
+A docs-only change skips the code. When every file a branch changes since main is Markdown (`.md` or `.mdx`), added or
+edited, CI's first job (`classify the change`) says so, and every build, test and code job is skipped. The gate,
+clean-room and conformance jobs still run, with their steps skipped, so they report the checks branch protection
+requires, and the Node 24 Linux gate checks the Markdown with the notebook format's round-trip test. A notebook
+(`*.tql.md`), anything under `apps/vscode/`, a deleted or renamed file, or any file that is not Markdown makes the
+change a code change, and CI runs in full.
+
 🔴 **Why clean.** `build` is `tsc -b`, which is incremental. A library whose sources did not change
 is not rebuilt, so the packages that depend on it are checked against stale type declarations, even
 with `--skip-nx-cache`. A dependency upgrade once hid a real type error for a whole phase of work in
