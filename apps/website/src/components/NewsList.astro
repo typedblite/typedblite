@@ -1,0 +1,27 @@
+---
+/**
+ * The News page's list: every article in `src/data/news.mjs`, newest first, each with its date, where it is published,
+ * and a line on what it covers. Edit the data file, not this component, to add an article.
+ */
+import { NEWS, formatNewsDate } from '../data/news.mjs';
+---
+
+{
+  NEWS.length === 0 ? (
+    <p class="news-empty">No articles yet. Check back soon.</p>
+  ) : (
+    <ul class="news-list">
+      {NEWS.map((item) => (
+        <li class="news-item">
+          <p class="news-meta">
+            <time datetime={item.date}>{formatNewsDate(item.date)}</time>
+            <span aria-hidden="true"> · </span>
+            <span>{item.source}</span>
+          </p>
+          <a class="news-title" href={item.url}>{item.title}</a>
+          <p class="news-description">{item.description}</p>
+        </li>
+      ))}
+    </ul>
+  )
+}

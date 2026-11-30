@@ -6,7 +6,8 @@ tour, the API reference, the playground, and the project's own documents, all fr
 
 ## One copy of every page
 
-The site holds no page of its own except the landing page (`apps/website/src/content/docs/index.mdx`). Every other
+The site holds no page of its own except the landing page (`apps/website/src/content/docs/index.mdx`) and the News page
+(`news.mdx`, below). Every other
 page is **generated at build time from a Markdown file in the repository**, by `scripts/sync-content.mjs`, so a guide is
 edited where it always was and the site and GitHub cannot disagree. The generated pages are git-ignored.
 
@@ -29,6 +30,15 @@ links to an unpublished document is dropped. To publish another document, add a 
 Also generated, from other places: the brand files (`docs/brand/`) and the favicon, and the TypeQLite grammar that
 colors code fences, which is the VS Code extension's own (`apps/vscode/syntaxes/typeqlite.tmLanguage.json`). ```` ```mermaid ```` fences are drawn in the browser,
 in the reader's theme.
+
+## News
+
+`/news/` lists every article written about TypeDBLite, wherever it is published (davejackson.dev, LinkedIn, …), and the
+sidebar's **News** group links to each one. Both read one list, `apps/website/src/data/news.mjs`, so adding an article is
+adding one entry there: its `title`, `url` (absolute `https://`), `date` (`YYYY-MM-DD`), `source` (shown beside the
+date) and a one-line `description`, plus an optional shorter `label` for the sidebar. Order does not matter: the page
+and the sidebar sort newest first. A missing field, a URL that is not `https://` or a malformed date fails the build.
+With an empty list, the page says there are no articles yet.
 
 ## The playground is a page of the site
 
