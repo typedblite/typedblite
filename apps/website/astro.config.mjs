@@ -55,6 +55,7 @@ export default defineConfig({
         }),
       ],
       customCss: ['./src/styles/site.css'],
+      routeMiddleware: './src/route-data.ts',
       components: { Head: './src/components/Head.astro', Sidebar: './src/components/Sidebar.astro', Footer: './src/components/Footer.astro' },
       ...(REPO_PUBLIC ? { editLink: { baseUrl: `${REPO_URL}/edit/main/` } } : {}),
       // The themes are VS Code's own Dark+ and Light+, the ones the editor and the playground use, so a fence is
@@ -79,6 +80,9 @@ export default defineConfig({
             { label: 'Sync demo', link: '/sync-demo/', attrs: { target: '_self' } },
           ],
         },
+        // The News page, then every article newest first: the route middleware (src/route-data.ts) adds them, from
+        // src/content/docs/news/ and src/data/news-elsewhere.mjs. Keep the label: the middleware finds the group by it.
+        { label: 'News', items: [{ label: 'All news', slug: 'news' }] },
         {
           label: 'Guides',
           items: [
