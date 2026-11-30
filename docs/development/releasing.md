@@ -3,8 +3,8 @@
 How the npm packages are versioned, checked and published. The promises a version makes to users are in
 [Versions and compatibility](../guides/compatibility.md). This page is how a maintainer keeps them.
 
-> **Status: `0.3.3` is on npm** (2026-11-29), the first stable release, all six packages, published by the release workflow with
-> provenance. Trusted publishing (publishing by OIDC, with no token) has not been run. See
+> **Status: `0.3.4` is on npm** (2026-11-29), all six packages, published by the release workflow with provenance and
+> by trusted publishing (OIDC). `0.3.3` was the first stable release. See
 > [What has been checked](#what-has-been-checked).
 
 ## What is released, and with what
@@ -79,7 +79,7 @@ Only the maintainer can do these, once:
    gh secret set NPM_TOKEN --env npm --repo typedblite/typedblite
    ```
 
-5. **Switch to trusted publishing** (*still to do*). npm allows a trusted publisher only for a package that
+5. **Switch to trusted publishing** (*done with `0.3.4`*). npm allows a trusted publisher only for a package that
    exists. It takes npm 11.15 or later, `npm login` and a two-factor code (a token that bypasses two-factor
    authentication is not accepted):
 
@@ -90,8 +90,13 @@ Only the maintainer can do these, once:
    done
    ```
 
+   On npmjs.com, a package's trusted publisher must have **`npm publish` ticked** under its allowed actions
+   (`--allow-publish` above). 🔴 Without it the publish step fails with
+   `403 Forbidden … OIDC permission denied for this action`, with nothing published, as the first run of `0.3.4` did.
+   Once ticked, re-run the failed job on the same tag.
+
    🔴 npm says a new trusted publisher **expires unless a publish uses it within 2 days**, so make the next release
-   promptly. Once one has published: delete the `NPM_TOKEN` secret, revoke the token, and set each package to
+   promptly. Once one has published (*it has; the rest is still to do*): delete the `NPM_TOKEN` secret, revoke the token, and set each package to
    require two-factor authentication and disallow tokens.
 
 ## Making a release
@@ -263,4 +268,9 @@ minutes after the run ended.
 **The first stable release (2026-11-29):** `0.3.3` of the six packages to `latest`, and of both extensions to Open
 VSX, from two tags on one commit.
 
-**Not checked:** publishing by OIDC, and the clean room against the published packages.
+**The second stable release, `0.3.4` (2026-11-29):** the first by trusted publishing. The first run was refused
+with `OIDC permission denied`, until `npm publish` was allowed for each package's publisher; the re-run published all
+six to `latest`. A fresh `npm install typedblite@0.3.4` from the registry then worked on Linux. Both extensions went to
+Open VSX at `0.3.4`.
+
+**Not checked:** the clean room against the published packages.

@@ -1,6 +1,7 @@
 # First run for v0.1.0-rc.1 (2026-11-27): all six packages published with provenance, with an NPM_TOKEN that
-# bypasses two-factor authentication. Publishing by OIDC (trusted publishing, no token) has not been run.
-# npm took several minutes to serve the new packages after the job had succeeded.
+# bypasses two-factor authentication. From 0.3.4 (2026-11-29) they publish by OIDC (trusted publishing): each
+# package's publisher must allow `npm publish`. npm took several minutes to serve new packages after the first job
+# had succeeded.
 #
 # Publishes the npm packages for a version tag, with provenance, then creates the GitHub Release. Run by hand, on the
 # tag: `gh workflow run release.yml --ref v<version>`. Pushing a tag publishes nothing.
