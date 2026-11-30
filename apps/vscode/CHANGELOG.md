@@ -5,6 +5,12 @@ packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-11-29
+
+### Fixed
+- A comment no longer changes what a statement is. A `redefine` or `undefine` after a comment reported success and
+  changed nothing, a `define` after one was refused, and a comment which said `insert` turned a read into a write.
+
 ## [0.3.3] - 2026-11-29
 
 The extension and the TypeDBLite npm packages are now one bundle, at one version. The engine it runs has these changes
