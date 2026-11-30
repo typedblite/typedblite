@@ -137,9 +137,9 @@ spec and passes. This section records what the oracle found about the server its
 
 - **`match` L5298:** for `$l isa loop, links (member: $l)`, TypeDB answers every loop that has a member,
   not just the loop that plays a role in itself. TypeDBLite answers what the spec specifies.
-- **`redefine` L412:** TypeDB cannot parse `redefine relation … label …`. TypeDBLite renames, as the spec
+- **`redefine` L412:** TypeDB does not parse `redefine relation … label …`. TypeDBLite renames, as the spec
   specifies.
-- **Server crashes:** TypeDB 3.10.4 panics and exits on some spec queries (`executor/instruction/checker.rs:1168`,
+- **The server stops:** TypeDB 3.10.4 exits on some spec queries (`executor/instruction/checker.rs:1168`,
   "Check variables without an extractor must have been recorded in the row"). It happened four times in
   one full run.
 

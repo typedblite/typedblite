@@ -98,6 +98,6 @@ own.
 - The card reaches 1,742 pass, 1 fail, 12 deviation, 1 not-applicable.
 - "TypeDB fails it too" stops being prose. It is a command anyone with Docker can re-run:
   `docker run -p 8000:8000 typedb/typedb:3.10.4`, then `npx tsx src/oracle.ts` in `libs/conformance`.
-- TypeDB 3.10.4 panics and exits on some spec queries (`executor/instruction/checker.rs:1168`). The
-  oracle waits for a restarted server (`--restart always`), and the scenario that crashed it fails on
+- TypeDB 3.10.4 exits on some spec queries (`executor/instruction/checker.rs:1168`). The
+  oracle waits for a restarted server (`--restart always`), and the scenario that stopped it fails on
   the TypeDB side only.

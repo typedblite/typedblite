@@ -46,7 +46,7 @@ npx tsx --tsconfig ../../tsconfig.base.json src/oracle.ts [feature[:line,â€¦] â€
 Runs the same steps against a live TypeDB (`TYPEDB_URL`, default `http://localhost:8000`) and prints
 where it and TypeDBLite disagree. A scenario TypeDB itself fails is a deviation owned by ADR-007, not
 an engine gap. It needs a server, so it is never part of the routine suite. Given rows cannot be passed
-over HTTP, and TypeDB 3.10.4 panics on a few spec queries; `--restart always` lets the run continue.
+over HTTP, and TypeDB 3.10.4 exits on a few spec queries; `--restart always` lets the run continue.
 
 ### Comparing speed against TypeDB
 
