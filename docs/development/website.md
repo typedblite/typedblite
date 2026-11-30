@@ -6,7 +6,8 @@ tour, the API reference, the playground, and the project's own documents, all fr
 
 ## One copy of every page
 
-The site holds no page of its own except the landing page (`apps/website/src/content/docs/index.mdx`). Every other
+The site holds no page of its own except the landing page (`apps/website/src/content/docs/index.mdx`) and the News
+section (`news/`, below). Every other
 page is **generated at build time from a Markdown file in the repository**, by `scripts/sync-content.mjs`, so a guide is
 edited where it always was and the site and GitHub cannot disagree. The generated pages are git-ignored.
 
@@ -29,6 +30,23 @@ links to an unpublished document is dropped. To publish another document, add a 
 Also generated, from other places: the brand files (`docs/brand/`) and the favicon, and the TypeQLite grammar that
 colors code fences, which is the VS Code extension's own (`apps/vscode/syntaxes/typeqlite.tmLanguage.json`). ```` ```mermaid ```` fences are drawn in the browser,
 in the reader's theme.
+
+## News
+
+`/news/` lists every article about TypeDBLite, newest first, and the sidebar's **News** group links to the page and to
+each article. There are two kinds, listed together (`apps/website/src/lib/news.ts`):
+
+- **Written for the site:** a Markdown file in `apps/website/src/content/docs/news/`, published at `/news/<file name>/`.
+  Its frontmatter needs a `title`, a one-line `description` and a `date` (`YYYY-MM-DD`, a field the site adds to
+  Starlight's schema in `src/content.config.ts`); `sidebar.label` gives it a shorter name in the sidebar. A News
+  article without a `date` or `description` fails the build.
+- **Published elsewhere** (davejackson.dev, LinkedIn, …): one entry in `apps/website/src/data/news-elsewhere.mjs`, with
+  its `title`, `url` (absolute `https://`), `date`, `source` (shown beside the date), `description` and an optional
+  shorter `label`. A malformed entry fails the build.
+
+The sidebar group is declared in `astro.config.mjs` with only its "All news" link; the route middleware
+`src/route-data.ts` adds the articles in date order, since Starlight's `autogenerate` would list only the folder, in
+file-name order. With no articles, the page says so.
 
 ## The playground is a page of the site
 
