@@ -36,16 +36,20 @@ async function hubTasks(): Promise<Task[] | undefined> {
   return state.hub.tasks;
 }
 
-/** Sync `names` until they and the hub agree, and return what they agree on. */
+/**
+ * Sync `names` until they and the hub agree and none has anything left to send, and return what they agree on. Agreeing
+ * is not enough: a sync which pulls and then fails to push leaves the same tasks, with what it pulled still pending.
+ */
 async function converge(names: readonly string[], rounds = 12): Promise<Task[]> {
   for (let round = 0; round < rounds; round++) {
     for (const name of names) await device(name).syncOnce();
     const hub = await hubTasks();
     const views = names.map((name) => fingerprint(device(name).tasks()));
-    if (hub && views.every((view) => view === fingerprint(hub))) return hub;
+    const sent = names.every((name) => device(name).pending() === 0);
+    if (hub && sent && views.every((view) => view === fingerprint(hub))) return hub;
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
-  const detail = names.map((name) => `${name}: ${fingerprint(device(name).tasks())}`).join('\n');
+  const detail = names.map((name) => `${name}, ${device(name).pending()} pending: ${fingerprint(device(name).tasks())}`).join('\n');
   throw new Error(`did not converge:\nhub: ${fingerprint((await hubTasks()) ?? [])}\n${detail}`);
 }
 
