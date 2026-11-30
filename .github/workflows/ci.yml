@@ -1,7 +1,9 @@
 # The gate from CONTRIBUTING.md. Run by hand only, on a branch: `gh workflow run ci.yml --ref <branch>`. The checks
 # it reports on that commit are the ones branch protection requires.
 # GitHub does not count a manual run's own checks on a pull request, so the `report` job repeats the gate, clean-room
-# and conformance results as commit statuses under the same names.
+# and conformance results as commit statuses under the same names. It waits only for the blocking jobs: the
+# experimental legs (macOS, and the Windows clean room) are jobs of their own, so a runner stuck in the queue there
+# does not hold back the checks a merge needs.
 # The checkout is clean, so this is the "clean tree" gate: build, typecheck, test.
 # A docs-only change (the `classify` job says which) skips every code step and job. The gate, clean-room and
 # conformance jobs still run, with their code steps skipped, so each still reports the check branch protection requires,
@@ -64,28 +66,27 @@ jobs:
     needs: classify
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    # A job marked experimental reports its result but does not fail the run.
-    # macOS is experimental until it is made blocking (the plan's S8). Windows has been blocking since #39,
-    # after its first two complete green runs (43618713890, 43619313563).
+    # The blocking legs, the ones branch protection requires. The experimental ones are `gate-experimental`, a job of
+    # their own with the same steps, so that `report` need not wait for them (a macOS runner can sit in the queue for
+    # longer than the run). Windows has been blocking since #39, after its first two complete green runs (43618713890,
+    # 43619313563).
     # 22.16.0 is the declared minimum: the first Node 22 whose node:sqlite includes FTS5, which the
     # engine requires. 22.12 to 22.15 are not supported (22.12 has no node:sqlite at all).
-    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, node: "24", experimental: false }
-          - { os: ubuntu-latest, node: "22", experimental: false }
-          - { os: ubuntu-latest, node: "22.16.0", experimental: false }
-          - { os: macos-latest, node: "24", experimental: true }
-          - { os: windows-latest, node: "24", experimental: false }
+          - { os: ubuntu-latest, node: "24" }
+          - { os: ubuntu-latest, node: "22" }
+          - { os: ubuntu-latest, node: "22.16.0" }
+          - { os: windows-latest, node: "24" }
     # On a docs-only change every step is skipped, so the leg passes without running code, except that the Node 24 Linux
     # leg checks the Markdown: every file must round-trip through the notebook format and agree with markdown-it about
     # its TypeQL fences (libs/notebook/test/notebook-format.test.ts). That test needs no build.
-    env:
+    env: &gate-env
       CODE: ${{ needs.classify.outputs.code }}
       DOCS_LEG: ${{ needs.classify.outputs.code != 'true' && matrix.os == 'ubuntu-latest' && matrix.node == '24' }}
-    steps:
+    steps: &gate-steps
       - if: env.CODE == 'true' || env.DOCS_LEG == 'true'
         uses: actions/checkout@v7
       - if: env.CODE == 'true' || env.DOCS_LEG == 'true'
@@ -120,25 +121,38 @@ jobs:
         env:
           CI: ""
 
+  # The gate's experimental legs: the same steps (the YAML aliases), on an OS whose result is reported but does not fail
+  # the run. macOS is experimental until it is made blocking (the plan's S8). `report` does not wait for this job, so a
+  # leg still queued when it runs gets no commit status; branch protection does not require one.
+  gate-experimental:
+    name: gate (${{ matrix.os }}, node ${{ matrix.node }})
+    needs: classify
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, node: "24" }
+    env: *gate-env
+    steps: *gate-steps
+
   # The plan's clean-room test: the npm tarballs installed in an empty directory outside the checkout, and used
-  # (tools/clean-room.mjs). macOS and Windows are experimental, a failure there not failing the run: on Windows the CLI
-  # goes through npm's .cmd shim, and the quoting of its arguments is untested.
+  # (tools/clean-room.mjs). These are the blocking legs; macOS and Windows are experimental (`clean-room-experimental`).
   clean-room:
     name: clean room (${{ matrix.os }}, node ${{ matrix.node }})
     needs: classify
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, node: "24", experimental: false }
-          - { os: ubuntu-latest, node: "22.16.0", experimental: false }
-          - { os: macos-latest, node: "24", experimental: true }
-          - { os: windows-latest, node: "24", experimental: true }
+          - { os: ubuntu-latest, node: "24" }
+          - { os: ubuntu-latest, node: "22.16.0" }
     # On a docs-only change every step is skipped, so the leg passes without running code.
-    steps:
+    steps: &clean-room-steps
       - if: needs.classify.outputs.code == 'true'
         uses: actions/checkout@v7
       - if: needs.classify.outputs.code == 'true'
@@ -152,6 +166,23 @@ jobs:
         run: npm run build
       - if: needs.classify.outputs.code == 'true'
         run: npm run clean-room
+
+  # The clean room's experimental legs, the same steps, reported but not failing the run, and not waited for by
+  # `report` (see `gate-experimental`). On Windows the CLI goes through npm's .cmd shim, and the quoting of its
+  # arguments is untested.
+  clean-room-experimental:
+    name: clean room (${{ matrix.os }}, node ${{ matrix.node }})
+    needs: classify
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, node: "24" }
+          - { os: windows-latest, node: "24" }
+    steps: *clean-room-steps
 
   # The 80% coverage thresholds in vitest.shared.ts. Every project passes them since decision 9 (the
   # launch plan): tests raised, and only host-only code excluded, by name, in each project's
@@ -358,7 +389,9 @@ jobs:
       statuses: write
     steps:
       # The jobs are read from the run because `needs` gives one result for a whole matrix, not one for each leg.
-      - name: Post a commit status for each gate, clean-room and conformance job
+      # `needs` names only the blocking jobs, so this runs as soon as they finish. An experimental leg that has finished
+      # by then gets a status too; one still queued or running gets none.
+      - name: Post a commit status for each finished gate, clean-room and conformance job
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -366,7 +399,7 @@ jobs:
           KIND: ${{ needs.classify.outputs.code == 'false' && ' (docs-only change, code skipped)' || '' }}
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name | test("^(gate [(]|clean room [(]|conformance report$)")) | [.name, .conclusion] | @tsv' > jobs.tsv
+            --jq '.jobs[] | select(.status == "completed" and (.name | test("^(gate [(]|clean room [(]|conformance report$)"))) | [.name, .conclusion] | @tsv' > jobs.tsv
           test -s jobs.tsv
           while IFS=$'\t' read -r name conclusion; do
             case "$conclusion" in success) state=success ;; failure) state=failure ;; *) state=error ;; esac
