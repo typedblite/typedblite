@@ -85,6 +85,11 @@ requires, and the Node 24 Linux gate checks the Markdown with the notebook forma
 (`*.tql.md`), anything under `apps/vscode/`, a deleted or renamed file, or any file that is not Markdown makes the
 change a code change, and CI runs in full.
 
+The macOS gate and clean room, and the Windows clean room, are experimental: their result is shown but does not fail
+the run, and branch protection does not require them. They are jobs of their own (`gate-experimental`,
+`clean-room-experimental`), so the job that posts the required checks does not wait for them, and a macOS runner stuck
+in the queue does not hold up a merge.
+
 🔴 **Why clean.** `build` is `tsc -b`, which is incremental. A library whose sources did not change
 is not rebuilt, so the packages that depend on it are checked against stale type declarations, even
 with `--skip-nx-cache`. A dependency upgrade once hid a real type error for a whole phase of work in
