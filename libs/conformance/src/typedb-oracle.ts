@@ -48,10 +48,10 @@ class SyncHttp {
   }
 
   /**
-   * ⚠️ TypeDB 3.10.4 PANICS on some spec queries and exits (`executor/instruction/checker.rs:1168`,
+   * ⚠️ TypeDB 3.10.4 EXITS on some spec queries (`executor/instruction/checker.rs:1168`,
    * "Check variables without an extractor must have been recorded in the row"). Run the container with
    * `--restart always`: an unreachable server is waited for, up to a minute, and the request that
-   * crashed it fails its scenario rather than the rest of the run.
+   * stopped it fails its scenario rather than the rest of the run.
    */
   request(method: string, url: string, headers: Record<string, string>, body?: unknown): { status: number; json: unknown } {
     const deadline = Date.now() + 60_000;
