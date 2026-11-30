@@ -18,9 +18,20 @@ export type StatementKind = 'empty' | 'define' | 'read' | 'write';
 
 const SCHEMA_BLOCK = /^(define|redefine|undefine)\b/i;
 
+/**
+ * The source with each comment turned to spaces, so that every offset stays the source's own. A `#` inside a string
+ * starts no comment.
+ *
+ * 🔴 Every decision here is made on this, never on the source: a comment before `redefine` once had it run as a query,
+ * which reported success and changed nothing (#135).
+ */
+function blankComments(source: string): string {
+  return source.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|#[^\n]*/g, (found) => (found.startsWith('#') ? ' '.repeat(found.length) : found));
+}
+
 /** Classify one statement. It never throws and never touches a store. */
 export function classifyStatement(source: string): StatementKind {
-  const text = source.trim();
+  const text = blankComments(source).trim();
   if (!text) return 'empty';
   // 🔴 All three schema keywords. `redefine` and `undefine` once fell through to `query()`, which answers a
   // schema clause with no rows: it reported success and changed nothing.
@@ -83,8 +94,12 @@ export function locateStatements(source: string): LocatedStatement[] {
   });
 }
 
-/** Where each statement of a comment-free text starts and ends: `[from, to)`, with no surrounding whitespace. */
-function statementBounds(text: string): Array<[number, number]> {
+/**
+ * Where each statement of a text starts and ends: `[from, to)`, with no whitespace or comment around it. A comment
+ * inside a statement is part of it.
+ */
+function statementBounds(source: string): Array<[number, number]> {
+  const text = blankComments(source);
   const bounds: Array<[number, number]> = [];
   const trimmed = (from: number, to: number): [number, number] | undefined => {
     while (from < to && /\s/.test(text[from]!)) from += 1;
@@ -106,11 +121,6 @@ function statementBounds(text: string): Array<[number, number]> {
     }
     if (c === '"' || c === "'") {
       quote = c;
-      continue;
-    }
-    if (c === '#') {
-      const end = text.indexOf('\n', i);
-      i = end < 0 ? text.length : end;
       continue;
     }
     if (c === '{' || c === '[' || c === '(') depth += 1;
