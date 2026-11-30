@@ -3,6 +3,9 @@
 # GitHub does not count a manual run's own checks on a pull request, so the `report` job repeats the gate, clean-room
 # and conformance results as commit statuses under the same names.
 # The checkout is clean, so this is the "clean tree" gate: build, typecheck, test.
+# A docs-only change (the `classify` job says which) skips every code step and job. The gate, clean-room and
+# conformance jobs still run, with their code steps skipped, so each still reports the check branch protection requires,
+# and one gate leg checks the Markdown instead.
 name: CI
 
 on:
@@ -16,8 +19,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Is this a docs-only change? Every file the branch changes since it left main must be Markdown that no build or
+  # test reads, added or edited (not deleted or renamed). Anything else, or any doubt, is a code change: the whole of
+  # CI runs. A run on main itself has nothing to compare, so it is a code change too.
+  classify:
+    name: classify the change
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: classify
+        run: |
+          code=false
+          if ! base=$(git merge-base origin/main HEAD) || [ "$base" = "$(git rev-parse HEAD)" ]; then
+            code=true
+            echo "Nothing to compare with main."
+          else
+            git diff --name-status --no-renames "$base" HEAD > changes.tsv
+            test -s changes.tsv || code=true
+            while IFS=$'\t' read -r status path; do
+              kind=docs
+              case "$status" in A|M) ;; *) kind=code ;; esac
+              case "$path" in
+                # Notebooks: the playground and the VS Code tour run them, and their tests read them.
+                *.tql.md) kind=code ;;
+                # The extension's README and changelog are tested, and its e2e workspace is a fixture.
+                apps/vscode/*) kind=code ;;
+                *.md|*.mdx) ;;
+                *) kind=code ;;
+              esac
+              echo "$kind: $status $path"
+              if [ "$kind" = code ]; then code=true; fi
+            done < changes.tsv
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" = true ]; then echo "A code change: CI runs in full."; else echo "A docs-only change: the code steps and jobs are skipped."; fi
+
   gate:
     name: gate (${{ matrix.os }}, node ${{ matrix.node }})
+    needs: classify
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     # A job marked experimental reports its result but does not fail the run.
@@ -35,25 +79,44 @@ jobs:
           - { os: ubuntu-latest, node: "22.16.0", experimental: false }
           - { os: macos-latest, node: "24", experimental: true }
           - { os: windows-latest, node: "24", experimental: false }
+    # On a docs-only change every step is skipped, so the leg passes without running code, except that the Node 24 Linux
+    # leg checks the Markdown: every file must round-trip through the notebook format and agree with markdown-it about
+    # its TypeQL fences (libs/notebook/test/notebook-format.test.ts). That test needs no build.
+    env:
+      CODE: ${{ needs.classify.outputs.code }}
+      DOCS_LEG: ${{ needs.classify.outputs.code != 'true' && matrix.os == 'ubuntu-latest' && matrix.node == '24' }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - if: env.CODE == 'true' || env.DOCS_LEG == 'true'
+        uses: actions/checkout@v7
+      - if: env.CODE == 'true' || env.DOCS_LEG == 'true'
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm run typecheck
+      - if: env.CODE == 'true' || env.DOCS_LEG == 'true'
+        run: npm ci
+      - if: env.CODE == 'true'
+        run: npm run build
+      - if: env.CODE == 'true'
+        run: npm run typecheck
       # What `npm publish` would ship (tools/check-packages.mjs).
-      - run: npm run check-packages
+      - if: env.CODE == 'true'
+        run: npm run check-packages
       # The API reference builds cleanly, and every type the API mentions is exported (tools/check-api.mjs).
-      - run: npm run check-api
+      - if: env.CODE == 'true'
+        run: npm run check-api
       # `npm test` includes the conformance report card: it fails if any feature's passing count
       # drops below libs/conformance/baseline.json, and if an improvement was not raised.
       # GitHub sets CI=true on every runner, and vitest.shared.ts turns coverage, with its 80%
       # thresholds, on whenever CI is set. The gate runs without coverage, and the `coverage` job
       # checks the floor separately. Every project has been above it since decision 9 (the launch plan).
-      - run: npm test
+      - if: env.CODE == 'true'
+        run: npm test
+        env:
+          CI: ""
+      - name: Check the Markdown (docs-only change)
+        if: env.DOCS_LEG == 'true'
+        run: npx vitest run --root libs/notebook test/notebook-format.test.ts
         env:
           CI: ""
 
@@ -62,6 +125,7 @@ jobs:
   # goes through npm's .cmd shim, and the quoting of its arguments is untested.
   clean-room:
     name: clean room (${{ matrix.os }}, node ${{ matrix.node }})
+    needs: classify
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     continue-on-error: ${{ matrix.experimental }}
@@ -73,21 +137,29 @@ jobs:
           - { os: ubuntu-latest, node: "22.16.0", experimental: false }
           - { os: macos-latest, node: "24", experimental: true }
           - { os: windows-latest, node: "24", experimental: true }
+    # On a docs-only change every step is skipped, so the leg passes without running code.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - if: needs.classify.outputs.code == 'true'
+        uses: actions/checkout@v7
+      - if: needs.classify.outputs.code == 'true'
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm run clean-room
+      - if: needs.classify.outputs.code == 'true'
+        run: npm ci
+      - if: needs.classify.outputs.code == 'true'
+        run: npm run build
+      - if: needs.classify.outputs.code == 'true'
+        run: npm run clean-room
 
   # The 80% coverage thresholds in vitest.shared.ts. Every project passes them since decision 9 (the
   # launch plan): tests raised, and only host-only code excluded, by name, in each project's
   # vitest.config.ts. Still non-blocking: making it blocking is the founder's call.
   coverage:
     name: coverage (non-blocking)
+    needs: classify
+    if: needs.classify.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
@@ -112,19 +184,27 @@ jobs:
 
   conformance-report:
     name: conformance report
+    needs: classify
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # On a docs-only change every step is skipped, so the job passes without running code.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - if: needs.classify.outputs.code == 'true'
+        uses: actions/checkout@v7
+      - if: needs.classify.outputs.code == 'true'
+        uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: npm
-      - run: npm ci
-      - run: npm run build
+      - if: needs.classify.outputs.code == 'true'
+        run: npm ci
+      - if: needs.classify.outputs.code == 'true'
+        run: npm run build
       - name: Run the report card
+        if: needs.classify.outputs.code == 'true'
         run: npm exec nx -- run typedblite-conformance:report 2>&1 | tee conformance-report.txt
-      - uses: actions/upload-artifact@v7
+      - if: needs.classify.outputs.code == 'true'
+        uses: actions/upload-artifact@v7
         with:
           name: conformance-report
           path: conformance-report.txt
@@ -133,6 +213,8 @@ jobs:
   # "Runs in browsers" is a claim, so something has to guard it (ADR-009).
   wasm-and-browser:
     name: wasm and browser
+    needs: classify
+    if: needs.classify.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Non-blocking until its first runs on a hosted runner have been read. The one known failure
@@ -163,6 +245,8 @@ jobs:
   # The editor needs a display. Experimental until it has been seen stable on a hosted runner.
   vscode-e2e:
     name: vscode e2e
+    needs: classify
+    if: needs.classify.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
@@ -180,6 +264,8 @@ jobs:
   # Non-blocking until it has been seen stable on a hosted runner.
   sync-demo:
     name: sync demo (browser and Electron)
+    needs: classify
+    if: needs.classify.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
@@ -202,6 +288,8 @@ jobs:
   # The runner has the Android SDK already (ANDROID_HOME, which mobile/env.sh respects).
   android:
     name: android build
+    needs: classify
+    if: needs.classify.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
@@ -221,6 +309,8 @@ jobs:
   # The Android app run on an emulator, as the phone in the sync demo's story (apps/sync-demo/mobile/ci-story.sh).
   android-emulator:
     name: android emulator
+    needs: classify
+    if: needs.classify.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     continue-on-error: true
@@ -259,7 +349,7 @@ jobs:
   # permission to write statuses is never beside an install script.
   report:
     name: report to branch protection
-    needs: [gate, clean-room, conformance-report]
+    needs: [classify, gate, clean-room, conformance-report]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -272,6 +362,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # A docs-only change passes these checks with their code steps skipped; the status says so.
+          KIND: ${{ needs.classify.outputs.code == 'false' && ' (docs-only change, code skipped)' || '' }}
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
             --jq '.jobs[] | select(.name | test("^(gate [(]|clean room [(]|conformance report$)")) | [.name, .conclusion] | @tsv' > jobs.tsv
@@ -279,5 +371,5 @@ jobs:
           while IFS=$'\t' read -r name conclusion; do
             case "$conclusion" in success) state=success ;; failure) state=failure ;; *) state=error ;; esac
             gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" --silent \
-              -f state="$state" -f context="$name" -f target_url="$RUN_URL" -f description="Manual CI run: $conclusion"
+              -f state="$state" -f context="$name" -f target_url="$RUN_URL" -f description="Manual CI run: $conclusion$KIND"
           done < jobs.tsv
