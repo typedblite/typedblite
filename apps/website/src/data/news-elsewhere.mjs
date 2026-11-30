@@ -1,11 +1,10 @@
 /**
- * The News section: every article written about TypeDBLite, wherever it is published. This list is the one place
- * to edit. It drives both the News page (`/news/`, `src/components/NewsList.astro`) and the News group in the
- * sidebar (`astro.config.mjs`), so adding an article is adding one entry here.
+ * News published somewhere other than this site (davejackson.dev, LinkedIn, …). An article written for the site
+ * itself is a Markdown file in `src/content/docs/news/` instead. The News page (`/news/`) and the sidebar's News group
+ * list both kinds together, newest first (`src/lib/news.ts`), so adding an article published elsewhere is adding
+ * one entry here. Order does not matter. A malformed entry fails the build.
  *
- * Newest first is not required: both the page and the sidebar sort by date. A malformed entry fails the build.
- *
- * @typedef {object} NewsItem
+ * @typedef {object} NewsElsewhere
  * @property {string} title       The article's title, as published.
  * @property {string} url         Where it is published: an absolute https:// URL.
  * @property {string} date        The publication date, YYYY-MM-DD.
@@ -14,8 +13,8 @@
  * @property {string} [label]     A shorter title for the sidebar, when the full title is long.
  */
 
-/** @type {NewsItem[]} */
-const items = [
+/** @type {NewsElsewhere[]} */
+export const NEWS_ELSEWHERE = [
   {
     title: 'My Project Work to Date: A Guided Tour',
     label: 'My Project Work: A Guided Tour',
@@ -53,8 +52,8 @@ const items = [
   },
 ];
 
-for (const [index, item] of items.entries()) {
-  const where = `src/data/news.mjs, entry ${index + 1}${item?.title ? ` ("${item.title}")` : ''}`;
+for (const [index, item] of NEWS_ELSEWHERE.entries()) {
+  const where = `src/data/news-elsewhere.mjs, entry ${index + 1}${item?.title ? ` ("${item.title}")` : ''}`;
   for (const field of ['title', 'url', 'date', 'source', 'description']) {
     if (typeof item?.[field] !== 'string' || item[field].trim() === '') throw new Error(`${where}: "${field}" is missing`);
   }
@@ -63,10 +62,3 @@ for (const [index, item] of items.entries()) {
     throw new Error(`${where}: "date" must be a date written YYYY-MM-DD`);
   }
 }
-
-/** Every article, newest first. */
-export const NEWS = [...items].sort((a, b) => b.date.localeCompare(a.date));
-
-/** A date as the page shows it: "Nov 23, 2026". Read as UTC, so the day never shifts with the build machine's zone. */
-export const formatNewsDate = (date) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });

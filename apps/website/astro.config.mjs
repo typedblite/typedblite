@@ -7,7 +7,6 @@ import { mountBuilt } from './src/integrations/mount-built.mjs';
 import { typeqliteSemanticTokens } from './src/plugins/typeqlite-semantic.mjs';
 import { readFileSync } from 'node:fs';
 import { REPO_PUBLIC, REPO_URL } from './scripts/content-map.mjs';
-import { NEWS } from './src/data/news.mjs';
 
 // The editor's own TypeQLite grammar (copied here by scripts/sync-content.mjs), so a fence on the site is
 // colored the way it is in VS Code. `typeql` is what the guides write; the other names are aliases.
@@ -56,6 +55,7 @@ export default defineConfig({
         }),
       ],
       customCss: ['./src/styles/site.css'],
+      routeMiddleware: './src/route-data.ts',
       components: { Head: './src/components/Head.astro', Sidebar: './src/components/Sidebar.astro', Footer: './src/components/Footer.astro' },
       ...(REPO_PUBLIC ? { editLink: { baseUrl: `${REPO_URL}/edit/main/` } } : {}),
       // The themes are VS Code's own Dark+ and Light+, the ones the editor and the playground use, so a fence is
@@ -80,11 +80,9 @@ export default defineConfig({
             { label: 'Sync demo', link: '/sync-demo/', attrs: { target: '_self' } },
           ],
         },
-        // Every article about TypeDBLite, from src/data/news.mjs, under the News page that lists them all.
-        {
-          label: 'News',
-          items: [{ label: 'All news', slug: 'news' }, ...NEWS.map((item) => ({ label: item.label ?? item.title, link: item.url }))],
-        },
+        // The News page, then every article newest first: the route middleware (src/route-data.ts) adds them, from
+        // src/content/docs/news/ and src/data/news-elsewhere.mjs. Keep the label: the middleware finds the group by it.
+        { label: 'News', items: [{ label: 'All news', slug: 'news' }] },
         {
           label: 'Guides',
           items: [
