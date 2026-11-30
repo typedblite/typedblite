@@ -29,7 +29,7 @@ await session.close();
   `hasSchema`, `closed`.
 - **`classifyStatement(text)`**: `empty`, `define`, `read` or `write`, from the text alone, and never throws. `define` is any
   schema statement: `define`, `redefine` or `undefine`.
-  Classification is textual on purpose: the interpreter parses properly and has the final say.
+  Classification is textual on purpose: the interpreter parses properly and has the final say. A comment changes none of it.
 - **`splitStatements(source)`**: a source split into statements. A `match … insert …` pipeline stays whole. So does a
   schema block, which ends where a pipeline or another kind of schema block begins.
 

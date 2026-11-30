@@ -20,6 +20,18 @@ describe('classifyStatement', () => {
     expect(classifyStatement(text)).toBe(kind);
   });
 
+  it.each([
+    ['# note\ndefine entity a;', 'define'],
+    ['# note\nredefine a;', 'define'],
+    ['  # one\n  # two\nundefine a;', 'define'],
+    ['# then insert it\nmatch $x isa a;', 'read'],
+    ['match $x isa a; # delete nothing', 'read'],
+    ['# only a comment', 'empty'],
+    ['match $x isa a, has note "#"; delete $x;', 'write'],
+  ])('reads %j past its comments, as %s', (text, kind) => {
+    expect(classifyStatement(text)).toBe(kind);
+  });
+
   it('does not take a write keyword inside a string for a write', () => {
     expect(classifyStatement('match $p isa person, has note "please insert this"; select $p;')).toBe('read');
     expect(classifyStatement("match $p isa person, has note 'delete me'; select $p;")).toBe('read');
@@ -33,6 +45,17 @@ describe('splitStatements', () => {
       'match $s isa project;\ninsert $x isa task;',
       'insert $y isa task;',
     ]);
+  });
+
+  it.each([
+    ['define entity a; # note\nmatch $x isa a;', ['define entity a;', 'match $x isa a;']],
+    ['define entity a; # note\nredefine entity b;', ['define entity a;', 'redefine entity b;']],
+    ['insert $a isa a; # two\n$b isa b;', ['insert $a isa a; # two\n$b isa b;']],
+    ['match $x isa a; select $x; # done\n', ['match $x isa a; select $x;']],
+    ['match $x isa a, has note "# not a comment"; # one\ninsert $b isa b;', ['match $x isa a, has note "# not a comment"; # one\ninsert $b isa b;']],
+  ])('splits %j as though its comments were space', (source, statements) => {
+    expect(splitStatements(source)).toEqual(statements);
+    expect(locateStatements(source).map((one) => one.text)).toEqual(statements);
   });
 
   it('keeps a define block whole, up to the pipeline that follows it', () => {

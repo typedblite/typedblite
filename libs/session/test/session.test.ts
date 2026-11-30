@@ -36,6 +36,14 @@ const insert = (name: string) => `insert $p isa person, has name "${name}", has 
 const ok = (result: { kind: string }): void => expect(result.kind).toBe('ok');
 
 describe('a session', () => {
+  it('runs a schema change that starts with a comment, rather than reporting success and doing nothing', async () => {
+    const session = track(new Session());
+    ok(await session.run('# the first schema\ndefine entity car; entity van;'));
+    ok(await session.run('# vans are no more\nundefine van;'));
+    expect(session.schema().types).toEqual(['car']);
+    expect((await session.run('# nothing to run')).kind).toBe('ok');
+  });
+
   it('opens, defines, writes, reads, and says what it holds', async () => {
     const session = track(new Session());
     expect(session.location).toBe(':memory:');

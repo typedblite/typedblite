@@ -7,6 +7,9 @@ they are listed here.
 
 ## [Unreleased]
 
+### Fixed
+- **A comment no longer changes what a statement is** ([#135](https://github.com/typedblite/typedblite/issues/135)). In `@typedblite/session`, and the CLI and engine host through it, a `redefine` or `undefine` after a comment was run as a query: it reported success and changed nothing. A `define` after one was refused, and a comment which said `insert` turned a read into a write. `splitStatements` and `locateStatements` now split as though comments were space, and leave out a comment which belongs to no statement.
+
 ## [0.3.3] - 2026-11-29
 
 The first stable release, and the first at one version with the VS Code extension: the npm packages go from `0.1.0-rc.3` to `0.3.3`, and the extension from `0.3.2`. The packages behave as `0.1.0-rc.3` does.
