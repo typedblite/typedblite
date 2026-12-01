@@ -14,6 +14,13 @@ TypeDBLite is a TypeScript engine over SQLite. It keeps what makes TypeDB worth 
 schema-first design and TypeQL, and removes the server. It runs on Node.js with the built-in `node:sqlite`, and in
 a browser on WASM SQLite, with no native binary to install.
 
+> "After extensive testing — including TypeDB conformance, unit, integration and end-to-end test suites — and a
+> significant investment in documentation, I'm excited to announce the open-source launch of TypeDBLite. It plays a
+> pivotal role in my daily workflow, and I've received a lot of interest from other developers looking to enhance
+> their own productivity with its robust feature set."
+>
+> — Dave Jackson, creator of TypeDBLite
+
 ## What is available today
 
 ### The source, on GitHub
