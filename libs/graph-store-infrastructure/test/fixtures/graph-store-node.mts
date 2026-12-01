@@ -15,23 +15,19 @@ import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
 import { Test } from '@nestjs/testing';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-// 🔴 Defining modules by relative path, not the package barrel.
-//
-// `graph-store-application` is CommonJS and this file is ESM. A CJS package's named exports do not
-// bind through an ESM `import`, and an `export *` barrel is worse — the failure is
-// `does not provide an export named 'AddNodeCommand'`, which reads like a missing export rather
-// than a module-format mismatch. This workspace already has that recorded; it cost the time again.
+// Through the built packages, so this process runs on plain Node with type stripping: the libraries'
+// decorators are compiled already, and nothing here needs a TypeScript loader.
 import {
   AddNodeCommand,
   CreateGraphCommand,
+  GRAPH_REPOSITORY,
+  GraphStoreApplicationModule,
   ListNodesQuery,
-} from '../../../application/src/lib/graph-store-messages.js';
-import { GRAPH_REPOSITORY } from '../../../application/src/lib/graph-repository.token.js';
-import { GraphStoreApplicationModule } from '../../../application/src/lib/graph-store-application.module.js';
+} from '@typedblite/graph-store-application';
 import {
   openGraphStore,
   TypeDBLiteGraphRepository,
-} from '../../src/lib/typedblite-graph.repository.js';
+} from '@typedblite/graph-store-infrastructure';
 import {
   SqliteEngine,
   TypeDBLiteReplicator,

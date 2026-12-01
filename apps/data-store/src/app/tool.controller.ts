@@ -15,7 +15,7 @@ import {
 // the controller and not the import. Nest's own message lists this as the first likely cause, and
 // it was the cause. The explicit token is the same rule the handlers follow: tsx/esbuild emits no
 // decorator metadata, so a bare typed parameter cannot be relied on either.
-import { unwrap } from '@devx-micro/app-http';
+import { unwrap as unwrapEnvelope } from '@devx-micro/app-http';
 import { CqrsToolRuntime } from '@devx-micro/app-runtime';
 
 /**
@@ -36,6 +36,31 @@ import { CqrsToolRuntime } from '@devx-micro/app-runtime';
  * reports failure as a status code. A caller reading `.data` from the CLI reads the body directly
  * here.
  */
+
+/**
+ * `@devx-micro/app-http`'s `unwrap`, with its failure re-thrown as **this** app's `HttpException`.
+ *
+ * 🔴 `@devx-micro/app-http` depends on `@nestjs/common` ^11, and this workspace runs Nest 12, so npm
+ * installs a second copy for it. Nest's exception filter recognises an `HttpException` by class, and
+ * an exception from the other copy is not one: every 400 and 404 went out as a 500. Re-throwing with
+ * the same body and status keeps the mapping in one place (the package) and the class in this one.
+ * It can go once the package takes `@nestjs/common` as a peer dependency.
+ */
+function unwrap(envelope: Parameters<typeof unwrapEnvelope>[0]): unknown {
+  try {
+    return unwrapEnvelope(envelope);
+  } catch (error) {
+    if (
+      !(error instanceof HttpException) &&
+      typeof (error as { getStatus?: unknown })?.getStatus === 'function' &&
+      typeof (error as { getResponse?: unknown })?.getResponse === 'function'
+    ) {
+      const foreign = error as { getStatus(): number; getResponse(): string | object };
+      throw new HttpException(foreign.getResponse(), foreign.getStatus());
+    }
+    throw error;
+  }
+}
 
 @Controller('data-store')
 export class DataStoreController {

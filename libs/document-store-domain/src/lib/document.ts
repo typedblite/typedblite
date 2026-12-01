@@ -1,4 +1,4 @@
-import type { ExecutionDiagnostic } from '@lean-agile-os/persistence-domain';
+import type { ExecutionDiagnostic } from '@typedblite/persistence-domain';
 
 /**
  * The DocumentStore bounded context's model — fixed by

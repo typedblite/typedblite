@@ -1,22 +1,40 @@
 {
   "name": "document-store-application",
-  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "libs/platform/document-store/application/src",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/document-store/application/src",
   "projectType": "library",
   "tags": [
-    "scope:platform",
+    "scope:document-store",
     "type:application"
   ],
   "targets": {
     "build": {
-      "executor": "@nx/js:swc",
-      "outputs": [
-        "{options.outputPath}"
-      ],
+      "executor": "nx:run-commands",
       "options": {
-        "outputPath": "dist/libs/platform/document-store/application",
-        "main": "libs/platform/document-store/application/src/index.ts",
-        "tsConfig": "libs/platform/document-store/application/tsconfig.lib.json"
+        "command": "tsc -b tsconfig.src.json",
+        "cwd": "libs/document-store/application"
+      },
+      "outputs": [
+        "{projectRoot}/out"
+      ]
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "commands": [
+          "tsc -p tsconfig.spec.json --noEmit"
+        ],
+        "cwd": "libs/document-store/application",
+        "parallel": true
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "command": "eslint .",
+        "cwd": "libs/document-store/application"
       }
     },
     "test": {
@@ -26,19 +44,7 @@
       ],
       "options": {
         "command": "vitest run",
-        "cwd": "libs/platform/document-store/application"
-      }
-    },
-    "typecheck": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "options": {
-        "commands": [
-          "tsc -p tsconfig.lib.json --noEmit",
-          "tsc -p tsconfig.spec.json --noEmit"
-        ],
-        "cwd": "libs/platform/document-store/application",
-        "parallel": true
+        "cwd": "libs/document-store/application"
       }
     }
   }

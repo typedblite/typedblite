@@ -22,7 +22,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
-import { DEFAULT_SEARCH_LIMIT } from '@lean-agile-os/document-store-domain';
+import { DEFAULT_SEARCH_LIMIT } from '@typedblite/document-store-domain';
 import { createDataStoreTool } from '../src/app/data-store-tool.js';
 import { runApi, runSidecar } from '../src/main.js';
 

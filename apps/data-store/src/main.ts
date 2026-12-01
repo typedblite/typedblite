@@ -1,19 +1,22 @@
+#!/usr/bin/env node
 import 'reflect-metadata';
+import { realpathSync } from 'node:fs';
 import type { Readable, Writable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 import { Logger, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { runOneShot } from '@devx-micro/app-cli';
 import { runInteractiveRepl } from '@devx-micro/app-repl';
 import { runJsonLinesDriver } from '@devx-micro/app-sidecar';
-import { WorkspaceError } from '@lean-agile-os/workspace';
+import { WorkspaceError } from '@typedblite/workspace';
 
-import { AppModule } from './app/app.module';
+import { AppModule } from './app/app.module.js';
 import {
   createDataStoreTool,
   resolveRoot,
   runtimeOptionsFor,
   type CreateDataStoreToolOptions,
-} from './app/data-store-tool';
+} from './app/data-store-tool.js';
 
 /**
  * `data-store` — the DataStore product root
@@ -108,7 +111,7 @@ export async function runApi(
  */
 /* v8 ignore start -- @preserve
  * 🔴 From here down is reachable only when this file **is** the process entry point: `main` is
- * called by nothing else, and the dispatch below runs behind `require.main === module`. Under any
+ * called by nothing else, and the dispatch below runs behind `isEntryPoint()`. Under any
  * runner this file is imported, so none of it executes. `test/binary.test.mts` spawns the built
  * binary and covers these paths for real.
  */
@@ -150,7 +153,21 @@ const guarded = <T>(started: Promise<T>): Promise<T | void> =>
  */
 const MODES = ['--repl', '--sidecar', '--cli', '--help', '-h'] as const;
 
-if (require.main === module) {
+/**
+ * The ES-module form of `require.main === module`: this file is the one Node was asked to run. The
+ * path is resolved through symlinks because npm's `bin` links point at `out/main.js` from elsewhere.
+ */
+function isEntryPoint(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) {
   const argv = process.argv.slice(2);
   // Only the first argument can be a mode. Everything after it belongs to the operation.
   const first = argv[0];

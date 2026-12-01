@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   CqrsToolRuntime,
   TOOL_EXIT_CODES,
@@ -9,8 +10,8 @@ import {
   GetDocumentQuery,
   RemoveDocumentCommand,
   SearchDocumentsQuery,
-} from './document-store-messages';
-import { createDocumentStoreToolOperations } from './document-store-tool-operations';
+} from './document-store-messages.js';
+import { createDocumentStoreToolOperations } from './document-store-tool-operations.js';
 
 class RecordingBus implements ToolBus {
   public readonly received: unknown[] = [];

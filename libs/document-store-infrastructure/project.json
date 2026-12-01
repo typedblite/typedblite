@@ -1,49 +1,55 @@
 {
   "name": "document-store-infrastructure",
-  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "libs/platform/document-store/infrastructure/src",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/document-store/infrastructure/src",
   "projectType": "library",
   "tags": [
-    "scope:platform",
+    "scope:document-store",
     "type:infrastructure"
   ],
   "targets": {
     "build": {
-      "executor": "@nx/js:swc",
-      "outputs": [
-        "{options.outputPath}"
-      ],
-      "options": {
-        "outputPath": "dist/libs/platform/document-store/infrastructure",
-        "main": "libs/platform/document-store/infrastructure/src/index.ts",
-        "tsConfig": "libs/platform/document-store/infrastructure/tsconfig.lib.json"
-      }
-    },
-    "test": {
       "executor": "nx:run-commands",
-      "dependsOn": [
-        "typecheck",
-        "^build"
-      ],
-      "outputs": [
-        "{workspaceRoot}/coverage/{projectRoot}"
-      ],
       "options": {
-        "command": "vitest run",
-        "cwd": "libs/platform/document-store/infrastructure"
-      }
+        "command": "tsc -b tsconfig.src.json && node ../../../tools/copy-assets.mjs src/lib out/lib .typeqlite",
+        "cwd": "libs/document-store/infrastructure"
+      },
+      "outputs": [
+        "{projectRoot}/out"
+      ]
     },
     "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,
       "options": {
         "commands": [
-          "tsc -p tsconfig.lib.json --noEmit",
           "tsc -p tsconfig.spec.json --noEmit"
         ],
-        "cwd": "libs/platform/document-store/infrastructure",
+        "cwd": "libs/document-store/infrastructure",
         "parallel": true
       }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "command": "eslint .",
+        "cwd": "libs/document-store/infrastructure"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "outputs": [
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
+      "options": {
+        "command": "vitest run",
+        "cwd": "libs/document-store/infrastructure"
+      },
+      "dependsOn": [
+        "typecheck",
+        "build"
+      ]
     }
   }
 }

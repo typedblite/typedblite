@@ -1,19 +1,20 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import 'reflect-metadata';
 import { Test } from '@nestjs/testing';
 import { CommandBus, EventBus, QueryBus } from '@nestjs/cqrs';
 import type { INestApplicationContext } from '@nestjs/common';
-import { GraphNodeAddedEvent } from '@lean-agile-os/graph-store-domain';
+import { GraphNodeAddedEvent } from '@typedblite/graph-store-domain';
 import type {
   Graph,
   GraphEdge,
   GraphNode,
   GraphRepository,
   WriteOutcome,
-} from '@lean-agile-os/graph-store-domain';
-import type { ExecutionDiagnostic } from '@lean-agile-os/persistence-domain';
+} from '@typedblite/graph-store-domain';
+import type { ExecutionDiagnostic } from '@typedblite/persistence-domain';
 
-import { GraphStoreApplicationModule } from './graph-store-application.module';
-import { GRAPH_REPOSITORY } from './graph-repository.token';
+import { GraphStoreApplicationModule } from './graph-store-application.module.js';
+import { GRAPH_REPOSITORY } from './graph-repository.token.js';
 import {
   AddNodeCommand,
   ConnectNodesCommand,
@@ -22,7 +23,7 @@ import {
   GetGraphQuery,
   ListEdgesQuery,
   ListNodesQuery,
-} from './graph-store-messages';
+} from './graph-store-messages.js';
 
 /**
  * 🔴 This suite exists for the wiring, not the handlers.

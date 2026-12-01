@@ -1,8 +1,8 @@
 import { Module, type DynamicModule, type Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 
-import { GRAPH_STORE_HANDLERS } from './graph-store-handlers';
-import { GRAPH_REPOSITORY } from './graph-repository.token';
+import { GRAPH_STORE_HANDLERS } from './graph-store-handlers.js';
+import { GRAPH_REPOSITORY } from './graph-repository.token.js';
 
 /**
  * 🔴 `withRepository` takes the provider rather than importing an infrastructure module.

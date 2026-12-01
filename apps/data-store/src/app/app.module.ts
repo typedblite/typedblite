@@ -2,9 +2,9 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { CqrsToolRuntime } from '@devx-micro/app-runtime';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 
-import { DataStoreRuntimeModule, type DataStoreRuntimeOptions } from './data-store-runtime.module';
-import { operationsFor } from './data-store-tool';
-import { DataStoreController } from './tool.controller';
+import { DataStoreRuntimeModule, type DataStoreRuntimeOptions } from './data-store-runtime.module.js';
+import { operationsFor } from './data-store-tool.js';
+import { DataStoreController } from './tool.controller.js';
 
 /**
  * The HTTP transport's module.

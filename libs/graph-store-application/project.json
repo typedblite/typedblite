@@ -1,22 +1,40 @@
 {
   "name": "graph-store-application",
-  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "libs/platform/graph-store/application/src",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/graph-store/application/src",
   "projectType": "library",
   "tags": [
-    "scope:platform",
+    "scope:graph-store",
     "type:application"
   ],
   "targets": {
     "build": {
-      "executor": "@nx/js:swc",
-      "outputs": [
-        "{options.outputPath}"
-      ],
+      "executor": "nx:run-commands",
       "options": {
-        "outputPath": "dist/libs/platform/graph-store/application",
-        "main": "libs/platform/graph-store/application/src/index.ts",
-        "tsConfig": "libs/platform/graph-store/application/tsconfig.lib.json"
+        "command": "tsc -b tsconfig.src.json",
+        "cwd": "libs/graph-store/application"
+      },
+      "outputs": [
+        "{projectRoot}/out"
+      ]
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "commands": [
+          "tsc -p tsconfig.spec.json --noEmit"
+        ],
+        "cwd": "libs/graph-store/application",
+        "parallel": true
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "command": "eslint .",
+        "cwd": "libs/graph-store/application"
       }
     },
     "test": {
@@ -26,19 +44,7 @@
       ],
       "options": {
         "command": "vitest run",
-        "cwd": "libs/platform/graph-store/application"
-      }
-    },
-    "typecheck": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "options": {
-        "commands": [
-          "tsc -p tsconfig.lib.json --noEmit",
-          "tsc -p tsconfig.spec.json --noEmit"
-        ],
-        "cwd": "libs/platform/graph-store/application",
-        "parallel": true
+        "cwd": "libs/graph-store/application"
       }
     }
   }

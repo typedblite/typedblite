@@ -1,10 +1,11 @@
+import { describe, expect, it } from 'vitest';
 import {
   assertEdgeIsWellFormed,
   assertGraphIsWellFormed,
   DuplicateGraphError,
   GraphNodeAddedEvent,
   GraphStoreError,
-} from './graph';
+} from './graph.js';
 
 /**
  * The domain's invariants, checked in the layer that owns them.

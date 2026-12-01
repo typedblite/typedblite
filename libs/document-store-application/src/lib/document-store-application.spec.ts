@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from 'vitest';
 // 🔴 **Historical from 2026-09-01: there is no Jest in this repository any more.** The comments
 // below argue for one runner over another — `tsx`/`node:test` against `ts-jest` — and that choice
 // no longer exists: every suite runs under Vitest, with SWC supplying the `emitDecoratorMetadata`
@@ -11,14 +12,14 @@ import {
   namespacedId,
   type DocumentRepository,
   type StoredDocument,
-} from '@lean-agile-os/document-store-domain';
+} from '@typedblite/document-store-domain';
 
-import { DocumentStoreApplicationModule } from './document-store-application.module';
-import { DOCUMENT_REPOSITORY } from './document-repository.token';
+import { DocumentStoreApplicationModule } from './document-store-application.module.js';
+import { DOCUMENT_REPOSITORY } from './document-repository.token.js';
 import {
   AddDocumentCommand,
   GetDocumentQuery,
-} from './document-store-messages';
+} from './document-store-messages.js';
 
 const document: StoredDocument = {
   documentId: namespacedId('planning/x/summary'),
@@ -100,8 +101,8 @@ describe('DocumentStoreApplicationModule', () => {
     const app = await context();
     try {
       for (const handler of [
-        (await import('./document-store-handlers')).AddDocumentHandler,
-        (await import('./document-store-handlers')).GetDocumentHandler,
+        (await import('./document-store-handlers.js')).AddDocumentHandler,
+        (await import('./document-store-handlers.js')).GetDocumentHandler,
       ]) {
         const instance = app.get(handler) as Record<string, unknown>;
         for (const [property, value] of Object.entries(instance)) {

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   CqrsToolRuntime,
   TOOL_EXIT_CODES,
@@ -13,8 +14,8 @@ import {
   GetGraphQuery,
   ListEdgesQuery,
   ListNodesQuery,
-} from './graph-store-messages';
-import { createGraphStoreToolOperations } from './graph-store-tool-operations';
+} from './graph-store-messages.js';
+import { createGraphStoreToolOperations } from './graph-store-tool-operations.js';
 
 /** Records what it was handed, so a test can ask which bus a request actually reached. */
 class RecordingBus implements ToolBus {

@@ -9,10 +9,7 @@ import {
   type StoreOpenResult,
   type TypeDBLiteRow,
 } from '@typedblite/node-host';
-// 🔴 **`import type`, because the runtime module loads this library dynamically.** A dynamic
-// `import()` marks a library lazy-loaded, and `@nx/enforce-module-boundaries` then forbids a
-// *static* import of it elsewhere. `SqliteEngine` is only ever a type here — it is constructed in
-// `document-store-runtime.module.ts` — so a type-only import is both legal and honest.
+// `SqliteEngine` is only a type here; `document-store-runtime.module.ts` constructs it.
 import type { SqliteEngine } from '@typedblite/runtime';
 import {
   assertCriteriaAreUsable,
@@ -33,14 +30,14 @@ import {
   type DocumentSearchHit,
   type DocumentWriteOutcome,
   type StoredDocument,
-} from '@lean-agile-os/document-store-domain';
+} from '@typedblite/document-store-domain';
 
 /**
  * Resolve the schema from either the source tree or `dist` — ADR-015 D3. A schema that resolves in
  * tests and not in the built binary is a failure this repository has already shipped once.
  */
 export function readDocumentStoreSchema(): string {
-  return readSchemaFile(__dirname, 'document-store.schema.typeqlite');
+  return readSchemaFile(import.meta.dirname, 'document-store.schema.typeqlite');
 }
 
 export interface OpenDocumentStoreOptions {

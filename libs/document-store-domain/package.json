@@ -1,11 +1,45 @@
 {
-  "name": "@lean-agile-os/document-store-domain",
-  "version": "0.1.0",
-  "private": true,
-  "type": "commonjs",
-  "main": "./src/index.js",
-  "types": "./src/index.d.ts",
+  "name": "@typedblite/document-store-domain",
+  "description": "The document-store bounded context's domain model: the documents it stores, their rules and the repository port.",
+  "version": "0.0.1",
+  "license": "MPL-2.0",
+  "keywords": [
+    "typedblite",
+    "document-store",
+    "domain"
+  ],
+  "homepage": "https://github.com/typedblite/ecosystem/tree/main/libs/document-store/domain#readme",
+  "bugs": {
+    "url": "https://github.com/typedblite/ecosystem/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/typedblite/ecosystem.git",
+    "directory": "libs/document-store/domain"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "files": [
+    "out",
+    "src",
+    "!src/**/*.spec.ts"
+  ],
+  "main": "./out/index.js",
+  "exports": {
+    ".": {
+      "types": "./out/index.d.ts",
+      "default": "./out/index.js"
+    }
+  },
   "dependencies": {
-    "@lean-agile-os/persistence-domain": "0.1.0"
+    "@typedblite/persistence-domain": "0.0.1"
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.src.json"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

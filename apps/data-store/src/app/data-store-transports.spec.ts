@@ -1,9 +1,10 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PassThrough } from 'node:stream';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { runApi, runRepl, runSidecar } from '../main';
+import { runApi, runRepl, runSidecar } from '../main.js';
 
 /**
  * The transports, in process. `test/binary.test.mts` spawns the built binary; this proves the

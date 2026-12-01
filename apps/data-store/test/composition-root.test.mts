@@ -23,13 +23,7 @@ import {
   createDataStoreTool,
   dataStoreOperations,
 } from '../src/app/data-store-tool.js';
-// 🔴 By relative path, not the package barrel — the house pattern for a tsx fixture, recorded in
-// `fixtures/graph-store-node.mts`: a CJS package's named exports do not bind through a static ESM
-// import, and an `export *` barrel fails with "does not provide an export named …", which reads
-// like a missing export rather than a module-format mismatch. A dynamic import would work but
-// makes the library *lazy-loaded* in Nx's eyes, and then the static import in `data-store-tool.ts`
-// becomes "Static imports of lazy-loaded libraries are forbidden".
-import { createDocumentStoreToolOperations } from '../../../../libs/platform/document-store/application/src/lib/document-store-tool-operations.js';
+import { createDocumentStoreToolOperations } from '@typedblite/document-store-application';
 
 /** A marked project, somewhere else entirely. */
 async function markedDirectory(): Promise<string> {
@@ -90,7 +84,7 @@ describe('the data-store operation surface', () => {
   // the context's own object — the reason an argument shape cannot drift across the proxy.
   it('exposes each context descriptor unchanged, not a wrapper', () => {
     const own = createDocumentStoreToolOperations().find(
-      (operation) => operation.name === 'document.search',
+      (operation: { name: string }) => operation.name === 'document.search',
     );
     const proxied = operations.find(
       (operation) => operation.name === 'document.search',

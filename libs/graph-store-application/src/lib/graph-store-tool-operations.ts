@@ -3,7 +3,7 @@ import {
   ToolRuntimeError,
   type ToolOperationDescriptor,
 } from '@devx-micro/app-runtime';
-import type { Graph, GraphEdge, GraphNode } from '@lean-agile-os/graph-store-domain';
+import type { Graph, GraphEdge, GraphNode } from '@typedblite/graph-store-domain';
 
 import {
   AddNodeCommand,
@@ -13,7 +13,7 @@ import {
   GetGraphQuery,
   ListEdgesQuery,
   ListNodesQuery,
-} from './graph-store-messages';
+} from './graph-store-messages.js';
 
 /**
  * 🔴 **The first context in this repository to use the descriptor's `validate` hook.**

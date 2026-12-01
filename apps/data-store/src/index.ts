@@ -1,2 +1,2 @@
-export * from './app/data-store-runtime.module';
-export * from './app/data-store-tool';
+export * from './app/data-store-runtime.module.js';
+export * from './app/data-store-tool.js';

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   assertDocumentIsWellFormed,
   DocumentStoreError,
@@ -13,7 +14,7 @@ import {
   assertNoLuceneSyntax,
   DuplicateDocumentError,
   DocumentAddedEvent,
-} from './document';
+} from './document.js';
 
 const checklist: StoredDocument = {
   documentId: namespacedId('planning/document-store/phases/01-context/checklist'),

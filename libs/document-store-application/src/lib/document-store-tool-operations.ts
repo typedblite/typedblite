@@ -8,14 +8,14 @@ import type {
   DocumentKind,
   DocumentSearchCriteria,
   StoredDocument,
-} from '@lean-agile-os/document-store-domain';
+} from '@typedblite/document-store-domain';
 
 import {
   AddDocumentCommand,
   GetDocumentQuery,
   RemoveDocumentCommand,
   SearchDocumentsQuery,
-} from './document-store-messages';
+} from './document-store-messages.js';
 
 /**
  * 🔴 `validate` again, and it matters more here than it did for `graph-store`.

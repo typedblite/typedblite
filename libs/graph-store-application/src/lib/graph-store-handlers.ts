@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, EventBus, ICommandHandler, IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { GraphNodeAddedEvent } from '@lean-agile-os/graph-store-domain';
-import type { Graph, GraphEdge, GraphNode, GraphRepository } from '@lean-agile-os/graph-store-domain';
+import { GraphNodeAddedEvent } from '@typedblite/graph-store-domain';
+import type { Graph, GraphEdge, GraphNode, GraphRepository } from '@typedblite/graph-store-domain';
 
 import {
   AddNodeCommand,
@@ -11,8 +11,8 @@ import {
   GetGraphQuery,
   ListEdgesQuery,
   ListNodesQuery,
-} from './graph-store-messages';
-import { GRAPH_REPOSITORY } from './graph-repository.token';
+} from './graph-store-messages.js';
+import { GRAPH_REPOSITORY } from './graph-repository.token.js';
 
 @CommandHandler(CreateGraphCommand)
 export class CreateGraphHandler implements ICommandHandler<CreateGraphCommand> {

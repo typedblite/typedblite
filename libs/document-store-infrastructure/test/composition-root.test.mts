@@ -21,7 +21,7 @@
  *
  * 🔴 It reaches the barrel by **relative path** (`../src/index.js`) rather than by the package
  * specifier, and that is not a weaker assertion — it is the only one that works here.
- * `graph-store`'s guard uses `await import('@lean-agile-os/graph-store-infrastructure')` and is
+ * `graph-store`'s guard uses `await import('@typedblite/graph-store-infrastructure')` and is
  * fine, because everything that package reaches is CommonJS. This one reaches `typedblite-runtime`,
  * which is `"type": "module"` and imports **ESM-only `langium`**. A bare specifier resolves against
  * *this* package's `"type": "commonjs"`, compiles to CJS, and dies on `require('langium')` with
@@ -46,7 +46,7 @@ import {
   GetDocumentQuery,
   SearchDocumentsQuery,
 } from '../../application/src/lib/document-store-messages.js';
-import { namespacedId } from '../../domain/src/lib/document.js';
+import { namespacedId } from '@typedblite/document-store-domain';
 
 /**
  * The module as the **barrel** exports it — `src/index.ts`, not its own file. If

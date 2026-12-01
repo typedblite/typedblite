@@ -6,12 +6,12 @@ import {
   IQueryHandler,
   QueryHandler,
 } from '@nestjs/cqrs';
-import { DocumentAddedEvent } from '@lean-agile-os/document-store-domain';
+import { DocumentAddedEvent } from '@typedblite/document-store-domain';
 import type {
   DocumentRepository,
   DocumentSearchResult,
   StoredDocument,
-} from '@lean-agile-os/document-store-domain';
+} from '@typedblite/document-store-domain';
 
 import {
   AddDocumentCommand,
@@ -19,8 +19,8 @@ import {
   CompactDocumentsCommand,
   RemoveDocumentCommand,
   SearchDocumentsQuery,
-} from './document-store-messages';
-import { DOCUMENT_REPOSITORY } from './document-repository.token';
+} from './document-store-messages.js';
+import { DOCUMENT_REPOSITORY } from './document-repository.token.js';
 
 @CommandHandler(AddDocumentCommand)
 export class AddDocumentHandler implements ICommandHandler<AddDocumentCommand> {

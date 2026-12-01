@@ -3,8 +3,8 @@ import { mkdir } from 'node:fs/promises';
 import {
   GRAPH_REPOSITORY,
   GraphStoreApplicationModule,
-} from '@lean-agile-os/graph-store-application';
-import { appStatePathOf } from '@lean-agile-os/workspace';
+} from '@typedblite/graph-store-application';
+import { appStatePathOf } from '@typedblite/workspace';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 
@@ -12,7 +12,7 @@ import {
   openGraphStore,
   TypeDBLiteGraphRepository,
   type OpenGraphStoreOptions,
-} from './typedblite-graph.repository';
+} from './typedblite-graph.repository.js';
 
 export interface GraphStoreRuntimeOptions extends OpenGraphStoreOptions {
   /** Repository root. The store is placed at `<cwd>/.mvp/graph-store` (ADR-017 D3). */

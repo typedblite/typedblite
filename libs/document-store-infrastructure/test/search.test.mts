@@ -18,9 +18,11 @@ import {
   namespacedId,
   type DocumentKind,
   type StoredDocument,
-} from '../../domain/src/lib/document.js';
+} from '@typedblite/document-store-domain';
 
-const REPO_ROOT = join(process.cwd(), '..', '..', '..', '..');
+// A snapshot of real documents from lean-agile-os (dev, Dec 1 2026), kept at their original paths so
+// each fixture's `path` below still names where it came from.
+const REPO_ROOT = join(import.meta.dirname, 'fixtures', 'corpus');
 const read = (relative: string) => readFileSync(join(REPO_ROOT, relative), 'utf8');
 const titleOf = (markdown: string) =>
   markdown.split('\n').find((line) => line.startsWith('# '))?.slice(2).trim() ?? '';

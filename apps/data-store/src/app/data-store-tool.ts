@@ -2,20 +2,20 @@ import {
   CqrsToolRuntime,
   type ToolOperationDescriptor,
 } from '@devx-micro/app-runtime';
-import { createDocumentStoreToolOperations } from '@lean-agile-os/document-store-application';
-import { createGraphStoreToolOperations } from '@lean-agile-os/graph-store-application';
+import { createDocumentStoreToolOperations } from '@typedblite/document-store-application';
+import { createGraphStoreToolOperations } from '@typedblite/graph-store-application';
 import {
   WorkspaceError,
   findWorkspace,
   type Workspace,
-} from '@lean-agile-os/workspace';
+} from '@typedblite/workspace';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { NestFactory } from '@nestjs/core';
 
 import {
   DataStoreRuntimeModule,
   type DataStoreRuntimeOptions,
-} from './data-store-runtime.module';
+} from './data-store-runtime.module.js';
 
 export interface DataStoreTool {
   readonly runtime: CqrsToolRuntime;

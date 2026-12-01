@@ -28,8 +28,8 @@ const runNode = (args: string[]) =>
   new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) => {
     const child = spawn(
       process.execPath,
-      ['--import', 'tsx', join(HERE, 'fixtures', 'graph-store-node.mts'), ...args],
-      { env: { ...process.env, TSX_TSCONFIG_PATH: join(HERE, '../../../../../tsconfig.base.json') } },
+      ['--experimental-strip-types', '--no-warnings', join(HERE, 'fixtures', 'graph-store-node.mts'), ...args],
+      { env: process.env },
     );
     let stdout = '';
     let stderr = '';

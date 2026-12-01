@@ -1,22 +1,40 @@
 {
   "name": "document-store-domain",
-  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "libs/platform/document-store/domain/src",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/document-store/domain/src",
   "projectType": "library",
   "tags": [
-    "scope:platform",
+    "scope:document-store",
     "type:domain"
   ],
   "targets": {
     "build": {
-      "executor": "@nx/js:swc",
-      "outputs": [
-        "{options.outputPath}"
-      ],
+      "executor": "nx:run-commands",
       "options": {
-        "outputPath": "dist/libs/platform/document-store/domain",
-        "main": "libs/platform/document-store/domain/src/index.ts",
-        "tsConfig": "libs/platform/document-store/domain/tsconfig.lib.json"
+        "command": "tsc -b tsconfig.src.json",
+        "cwd": "libs/document-store/domain"
+      },
+      "outputs": [
+        "{projectRoot}/out"
+      ]
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "commands": [
+          "tsc -p tsconfig.spec.json --noEmit"
+        ],
+        "cwd": "libs/document-store/domain",
+        "parallel": true
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "command": "eslint .",
+        "cwd": "libs/document-store/domain"
       }
     },
     "test": {
@@ -26,19 +44,7 @@
       ],
       "options": {
         "command": "vitest run",
-        "cwd": "libs/platform/document-store/domain"
-      }
-    },
-    "typecheck": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "options": {
-        "commands": [
-          "tsc -p tsconfig.lib.json --noEmit",
-          "tsc -p tsconfig.spec.json --noEmit"
-        ],
-        "cwd": "libs/platform/document-store/domain",
-        "parallel": true
+        "cwd": "libs/document-store/domain"
       }
     }
   }

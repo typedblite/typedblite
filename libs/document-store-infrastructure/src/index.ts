@@ -1,2 +1,2 @@
-export * from './lib/typedblite-document.repository';
-export * from './lib/document-store-runtime.module';
+export * from './lib/typedblite-document.repository.js';
+export * from './lib/document-store-runtime.module.js';

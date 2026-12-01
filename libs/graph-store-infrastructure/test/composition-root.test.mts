@@ -96,7 +96,7 @@ describe('the graph-store composition root wires every handler', () => {
 describe('GraphStoreRuntimeModule composes from outside the context', () => {
   it('resolves every handler through the package entry point, with no undefined dependency', async () => {
     const { GraphStoreRuntimeModule } = await import(
-      '@lean-agile-os/graph-store-infrastructure'
+      '@typedblite/graph-store-infrastructure'
     );
 
     const moduleRef = await Test.createTestingModule({
@@ -126,7 +126,7 @@ describe('GraphStoreRuntimeModule composes from outside the context', () => {
   // command and a query through the real buses and read back what the command wrote.
   it('dispatches a command and a query through to the real repository', async () => {
     const { GraphStoreRuntimeModule } = await import(
-      '@lean-agile-os/graph-store-infrastructure'
+      '@typedblite/graph-store-infrastructure'
     );
 
     const moduleRef = await Test.createTestingModule({
@@ -158,7 +158,7 @@ describe('GraphStoreRuntimeModule composes from outside the context', () => {
    */
   it('creates its own store directory, at .mvp/graph-store', async () => {
     const { GraphStoreRuntimeModule } = await import(
-      '@lean-agile-os/graph-store-infrastructure'
+      '@typedblite/graph-store-infrastructure'
     );
 
     const root = await mkdtemp(join(tmpdir(), 'graph-store-runtime-'));
@@ -186,7 +186,7 @@ describe('GraphStoreRuntimeModule composes from outside the context', () => {
    */
   it('refuses to guess a location, and names every way to give it one', async () => {
     const { GraphStoreRuntimeModule } = await import(
-      '@lean-agile-os/graph-store-infrastructure'
+      '@typedblite/graph-store-infrastructure'
     );
 
     await assert.rejects(

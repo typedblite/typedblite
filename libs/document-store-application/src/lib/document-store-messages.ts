@@ -2,7 +2,7 @@ import type {
   CompactionOptions,
   DocumentSearchCriteria,
   StoredDocument,
-} from '@lean-agile-os/document-store-domain';
+} from '@typedblite/document-store-domain';
 
 export class AddDocumentCommand {
   public constructor(public readonly document: StoredDocument) {}

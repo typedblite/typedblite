@@ -1,11 +1,11 @@
 import {
   DocumentStoreRuntimeModule,
   type DocumentStoreRuntimeOptions,
-} from '@lean-agile-os/document-store-infrastructure';
+} from '@typedblite/document-store-infrastructure';
 import {
   GraphStoreRuntimeModule,
   type GraphStoreRuntimeOptions,
-} from '@lean-agile-os/graph-store-infrastructure';
+} from '@typedblite/graph-store-infrastructure';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 

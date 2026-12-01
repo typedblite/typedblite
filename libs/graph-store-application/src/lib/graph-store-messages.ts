@@ -1,4 +1,4 @@
-import type { Graph, GraphEdge, GraphNode } from '@lean-agile-os/graph-store-domain';
+import type { Graph, GraphEdge, GraphNode } from '@typedblite/graph-store-domain';
 
 export class CreateGraphCommand {
   public constructor(public readonly graph: Graph) {}

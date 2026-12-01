@@ -1,8 +1,8 @@
 import { Module, type DynamicModule, type Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 
-import { DOCUMENT_STORE_HANDLERS } from './document-store-handlers';
-import { DOCUMENT_REPOSITORY } from './document-repository.token';
+import { DOCUMENT_STORE_HANDLERS } from './document-store-handlers.js';
+import { DOCUMENT_REPOSITORY } from './document-repository.token.js';
 
 /**
  * 🔴 `withRepository` takes the provider rather than importing an infrastructure module.

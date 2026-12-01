@@ -14,8 +14,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const execFileAsync = promisify(execFile);
-const REPO = join(import.meta.dirname, '..', '..', '..', '..');
-const BIN = join(REPO, 'dist', 'apps', 'platform', 'data-store', 'main.js');
+const APP = join(import.meta.dirname, '..');
+const BIN = join(APP, 'out', 'main.js');
 
 /**
  * `data-store`, driven as a real process from a project that is **not this repository**.
@@ -30,21 +30,28 @@ const BIN = join(REPO, 'dist', 'apps', 'platform', 'data-store', 'main.js');
  * `logger: false` so the process exited 1 with **zero bytes on both streams**. A test that calls
  * `runCli()` sees neither.
  */
-const run = async (args, cwd) => {
+interface RunResult {
+  readonly code: number | string;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+const run = async (args: readonly string[], cwd: string): Promise<RunResult> => {
   try {
     const { stdout, stderr } = await execFileAsync(process.execPath, [BIN, ...args], {
       cwd,
       env: { ...process.env, MVP_REPO_ROOT: cwd },
     });
     return { code: 0, stdout, stderr };
-  } catch (error) {
+  } catch (caught) {
+    const error = caught as { code?: number | string; stdout?: string; stderr?: string };
     return { code: error.code ?? 1, stdout: error.stdout ?? '', stderr: error.stderr ?? '' };
   }
 };
-const envelope = (stdout) => JSON.parse(stdout.trim().split('\n').pop());
+const envelope = (stdout: string) => JSON.parse(stdout.trim().split('\n').pop() ?? '');
 
 /** A marked project somewhere else entirely — the same marker `mvp init` writes. */
-const markProject = (root) => {
+const markProject = (root: string): string => {
   mkdirSync(join(root, '.mvp'), { recursive: true });
   writeFileSync(
     join(root, '.mvp', 'project.json'),
@@ -53,8 +60,8 @@ const markProject = (root) => {
   return root;
 };
 
-let project;
-let bare;
+let project: string;
+let bare: string;
 beforeAll(() => {
   project = markProject(mkdtempSync(join(tmpdir(), 'data-store-project-')));
   bare = mkdtempSync(join(tmpdir(), 'data-store-bare-'));
@@ -153,7 +160,7 @@ describe('the data-store binary, run from outside this repository', () => {
     assert.ok(beneathMarker.includes('graph-store'));
     assert.equal(existsSync(join(project, '.data')), false);
     assert.equal(
-      existsSync(join(REPO, 'apps', 'platform', 'data-store', '.mvp')),
+      existsSync(join(APP, '.mvp')),
       false,
       'the binary must not create state beside its own source',
     );

@@ -18,7 +18,7 @@ import {
   type Graph,
   type GraphEdge,
   type GraphNode,
-} from '@lean-agile-os/graph-store-domain';
+} from '@typedblite/graph-store-domain';
 
 /**
  * Resolve the schema from either the source tree or `dist`.
@@ -28,7 +28,7 @@ import {
  * shipped once. This is the third consumer of that decision.
  */
 export function readGraphStoreSchema(): string {
-  return readSchemaFile(__dirname, 'graph-store.schema.typeqlite');
+  return readSchemaFile(import.meta.dirname, 'graph-store.schema.typeqlite');
 }
 
 export interface OpenGraphStoreOptions {
