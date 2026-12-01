@@ -10,9 +10,10 @@ sidebar:
 inside your own process, is now publicly available. The source code is on GitHub under the MPL-2.0 license, the
 engine and its tools are published to npm, and the TypeDBLite Workbench extension for VS Code is on Open VSX.
 
-TypeDBLite is a TypeScript engine over SQLite. It keeps what makes TypeDB worth using, the polymorphic type model,
-schema-first design and TypeQL, and removes the server. It runs on Node.js with the built-in `node:sqlite`, and in
-a browser on WASM SQLite, with no native binary to install.
+TypeDBLite is a TypeScript engine over SQLite. It brings TypeDB's strengths, the polymorphic type model,
+schema-first design and TypeQL, to places where an embedded engine fits, with no server to run. It runs on Node.js
+with the built-in `node:sqlite`, and in browsers and hybrid mobile apps on WASM SQLite, with no native binary to
+install.
 
 ## What is available today
 
@@ -83,8 +84,9 @@ not support, with the source of each gap. Bug reports and real use cases are wel
 
 ## About TypeDBLite
 
-TypeDBLite runs TypeDB's data model and TypeQL inside your own process: a TypeScript engine over SQLite, on Node.js
-and in the browser, with offline-first replication between stores. It is open source under MPL-2.0.
+TypeDBLite runs TypeDB's data model and TypeQL inside your own process: a TypeScript engine over SQLite, on Node.js,
+in the browser and in hybrid mobile apps, with offline-first replication between stores. It is open source under
+MPL-2.0.
 
 TypeDBLite is an independent project, built on the work of [TypeDB](https://typedb.com) with thanks. It is not
 affiliated with, sponsored by, or endorsed by TypeDB Ltd.
