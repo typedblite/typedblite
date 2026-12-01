@@ -4,11 +4,6 @@ import {
 } from '@devx-micro/app-runtime';
 import { createDocumentStoreToolOperations } from '@typedblite/document-store-application';
 import { createGraphStoreToolOperations } from '@typedblite/graph-store-application';
-import {
-  WorkspaceError,
-  findWorkspace,
-  type Workspace,
-} from '@typedblite/workspace';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { NestFactory } from '@nestjs/core';
 
@@ -16,6 +11,7 @@ import {
   DataStoreRuntimeModule,
   type DataStoreRuntimeOptions,
 } from './data-store-runtime.module.js';
+import { marker, WorkspaceError, type Workspace } from './project-marker.js';
 
 export interface DataStoreTool {
   readonly runtime: CqrsToolRuntime;
@@ -30,7 +26,7 @@ export interface DataStoreTool {
 async function tryResolveWorkspace(): Promise<Workspace | undefined> {
   const override = process.env['MVP_REPO_ROOT'];
   try {
-    return await findWorkspace(override);
+    return await marker.findWorkspace(override);
   } catch (error) {
     if (error instanceof WorkspaceError) return undefined;
     throw error;
@@ -84,7 +80,12 @@ export async function resolveRoot(
 }
 
 export const runtimeOptionsFor = (root: string | undefined): DataStoreRuntimeOptions =>
-  root ? { documents: { cwd: root }, graphs: { cwd: root } } : {};
+  root
+    ? {
+        documents: { storagePath: marker.appStatePathOf(root, 'document-store') },
+        graphs: { storagePath: marker.appStatePathOf(root, 'graph-store') },
+      }
+    : {};
 
 /**
  * The operation list a transport should expose.

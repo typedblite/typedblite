@@ -4,7 +4,6 @@ import {
   GRAPH_REPOSITORY,
   GraphStoreApplicationModule,
 } from '@typedblite/graph-store-application';
-import { appStatePathOf } from '@typedblite/workspace';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 
@@ -15,8 +14,6 @@ import {
 } from './typedblite-graph.repository.js';
 
 export interface GraphStoreRuntimeOptions extends OpenGraphStoreOptions {
-  /** Repository root. The store is placed at `<cwd>/.mvp/graph-store` (ADR-017 D3). */
-  readonly cwd?: string;
   /**
    * 🔴 **In-memory is a choice, never a default.**
    *
@@ -69,11 +66,6 @@ export class GraphStoreRuntimeModule {
   }
 }
 
-/** Where a `{ cwd }` store goes: `<root>/.mvp/graph-store`, never `<root>/.data/` (ADR-017 D3). */
-export function defaultStorageLocation(cwd: string): string {
-  return appStatePathOf(cwd, 'graph-store');
-}
-
 /**
  * 🔴 **Creates the directory, because neither engine will.**
  *
@@ -88,14 +80,12 @@ async function resolveStorageLocation(
 ): Promise<string | undefined> {
   if (options.engine || options.inMemory) return undefined;
 
-  const location =
-    options.storagePath ??
-    (options.cwd ? defaultStorageLocation(options.cwd) : undefined);
+  const location = options.storagePath;
 
   if (!location) {
     throw new Error(
       'GraphStoreRuntimeModule needs somewhere to put the store. Pass one of: ' +
-        "`cwd` (the store goes to <cwd>/.mvp/graph-store), `storagePath`, your own `engine`, or `inMemory: true` for an ephemeral store. " +
+        "`storagePath`, your own `engine`, or `inMemory: true` for an ephemeral store. " +
         'Defaulting silently to an in-memory store would accept every write and lose all of them at exit.',
     );
   }

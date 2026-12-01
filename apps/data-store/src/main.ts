@@ -8,7 +8,6 @@ import { NestFactory } from '@nestjs/core';
 import { runOneShot } from '@devx-micro/app-cli';
 import { runInteractiveRepl } from '@devx-micro/app-repl';
 import { runJsonLinesDriver } from '@devx-micro/app-sidecar';
-import { WorkspaceError } from '@typedblite/workspace';
 
 import { AppModule } from './app/app.module.js';
 import {
@@ -17,6 +16,7 @@ import {
   runtimeOptionsFor,
   type CreateDataStoreToolOptions,
 } from './app/data-store-tool.js';
+import { WorkspaceError } from './app/project-marker.js';
 
 /**
  * `data-store` — the DataStore product root

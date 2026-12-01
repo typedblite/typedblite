@@ -37,8 +37,7 @@
     "@typedblite/document-store-application": "0.0.1",
     "@typedblite/document-store-domain": "0.0.1",
     "@typedblite/node-host": "^0.3.4",
-    "@typedblite/runtime": "^0.3.4",
-    "@typedblite/workspace": "0.0.1"
+    "@typedblite/runtime": "^0.3.4"
   },
   "peerDependencies": {
     "@nestjs/common": "^12.6.3",

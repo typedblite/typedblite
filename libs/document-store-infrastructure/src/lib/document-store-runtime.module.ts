@@ -6,7 +6,6 @@ import {
   DocumentStoreApplicationModule,
 } from '@typedblite/document-store-application';
 import { SqliteEngine } from '@typedblite/runtime';
-import { appStatePathOf } from '@typedblite/workspace';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 
@@ -17,8 +16,6 @@ import {
 
 export interface DocumentStoreRuntimeOptions {
   readonly name?: string;
-  /** Repository root. The store goes to `<cwd>/.mvp/document-store` (ADR-017 D3). */
-  readonly cwd?: string;
   readonly storagePath?: string;
   /**
    * 🔴 **In-memory is a choice, never a default.** `TypeDBLiteDatabase.open` falls back to `':memory:'`
@@ -72,11 +69,6 @@ export class DocumentStoreRuntimeModule {
   }
 }
 
-/** `<root>/.mvp/document-store`, never `<root>/.data/` (ADR-017 D3). */
-export function defaultStorageLocation(cwd: string): string {
-  return appStatePathOf(cwd, 'document-store');
-}
-
 /**
  * 🔴 **Creates the directory, because neither engine will.**
  *
@@ -91,14 +83,12 @@ async function resolveStorageLocation(
 ): Promise<string | undefined> {
   if (options.inMemory) return undefined;
 
-  const location =
-    options.storagePath ??
-    (options.cwd ? defaultStorageLocation(options.cwd) : undefined);
+  const location = options.storagePath;
 
   if (!location) {
     throw new Error(
       'DocumentStoreRuntimeModule needs somewhere to put the store. Pass one of: ' +
-        '`cwd` (the store goes to <cwd>/.mvp/document-store), `storagePath`, or `inMemory: true` ' +
+        '`storagePath` or `inMemory: true` ' +
         'for an ephemeral store. Defaulting silently to an in-memory store would accept every ' +
         'write and lose all of them at exit.',
     );

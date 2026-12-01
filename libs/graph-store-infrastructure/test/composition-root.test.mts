@@ -156,23 +156,22 @@ describe('GraphStoreRuntimeModule composes from outside the context', () => {
    * `node:sqlite` will not create a parent directory, and says only "unable to open database file"
    * when it is missing — no path, no hint. The directory below deliberately does not exist.
    */
-  it('creates its own store directory, at .mvp/graph-store', async () => {
+  it('creates its own store directory, at storagePath', async () => {
     const { GraphStoreRuntimeModule } = await import(
       '@typedblite/graph-store-infrastructure'
     );
 
     const root = await mkdtemp(join(tmpdir(), 'graph-store-runtime-'));
+    const storagePath = join(root, 'not', 'yet', 'there');
     try {
       const moduleRef = await Test.createTestingModule({
-        imports: [await GraphStoreRuntimeModule.forRepository({ cwd: root })],
+        imports: [await GraphStoreRuntimeModule.forRepository({ storagePath })],
       }).compile();
       const context = moduleRef.createNestApplication();
       await context.init();
       await context.close();
 
-      // .mvp/graph-store, never .data/ — ADR-017 D3.
-      assert.ok(existsSync(join(root, '.mvp', 'graph-store')));
-      assert.equal(existsSync(join(root, '.data')), false);
+      assert.ok(existsSync(storagePath));
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -192,7 +191,7 @@ describe('GraphStoreRuntimeModule composes from outside the context', () => {
     await assert.rejects(
       () => GraphStoreRuntimeModule.forRepository(),
       (error: Error) => {
-        for (const alternative of ['cwd', 'storagePath', 'engine', 'inMemory']) {
+        for (const alternative of ['storagePath', 'engine', 'inMemory']) {
           assert.ok(
             error.message.includes(alternative),
             `the message should name '${alternative}' as a way to satisfy it`,

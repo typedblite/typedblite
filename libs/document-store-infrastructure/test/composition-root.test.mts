@@ -171,14 +171,14 @@ describe('DocumentStoreRuntimeModule composes from outside the context', () => {
   });
 
   /** The `mkdir` that lives in `apps/tooling/mvp/src/main.ts` for the other two contexts. */
-  it('creates its own store directory, at .mvp/document-store', async () => {
+  it('creates its own store directory, at storagePath', async () => {
     const root = await mkdtemp(join(tmpdir(), 'document-store-runtime-'));
     try {
-      const context = await contextFor({ cwd: root });
+      const storagePath = join(root, 'not', 'yet', 'there');
+      const context = await contextFor({ storagePath });
       await context.close();
 
-      assert.ok(existsSync(join(root, '.mvp', 'document-store')));
-      assert.equal(existsSync(join(root, '.data')), false);
+      assert.ok(existsSync(storagePath));
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -190,7 +190,7 @@ describe('DocumentStoreRuntimeModule composes from outside the context', () => {
     await assert.rejects(
       () => DocumentStoreRuntimeModule.forRepository(),
       (error: Error) => {
-        for (const alternative of ['cwd', 'storagePath', 'inMemory']) {
+        for (const alternative of ['storagePath', 'inMemory']) {
           assert.ok(
             error.message.includes(alternative),
             `the message should name '${alternative}' as a way to satisfy it`,
