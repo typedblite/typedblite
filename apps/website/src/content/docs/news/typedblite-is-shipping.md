@@ -17,7 +17,7 @@ a browser on WASM SQLite, with no native binary to install.
 > "After extensive testing — including TypeDB conformance, unit, integration and end-to-end test suites — and a
 > significant investment in documentation, I'm excited to announce the open-source launch of TypeDBLite. It plays a
 > pivotal role in my daily workflow, and I've received a lot of interest from other developers looking to enhance
-> their own productivity with its robust feature set."
+> their own productivity with its comprehensive feature set."
 >
 > — Dave Jackson, creator of TypeDBLite
 
@@ -87,6 +87,13 @@ To skip installing anything, open [the notebook](/try/), [the playground](/playg
 TypeDBLite is a young project and says so plainly. [Known limitations](/guide/known-limitations/) lists what it does
 not support, with the source of each gap. Bug reports and real use cases are welcome on
 [GitHub](https://github.com/typedblite/typedblite/issues).
+
+## Next on the roadmap
+
+Next up is a live data Graph Explorer, a compelling addition to the TypeDBLite Workbench extension for VS Code, which
+already includes a complete TypeQLite Language Server Protocol (LSP) implementation, a debugger, and Jupyter-like
+Markdown notebooks with executable cells. The Graph Explorer will mark the final milestone for version 1.0.0 of
+TypeDBLite.
 
 ## About TypeDBLite
 
