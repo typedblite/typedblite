@@ -204,7 +204,7 @@ of your local VS Code, not the one in the remote terminal. See
   over stdio, and tests the Markdown preview's theme rules and painting.
 - `npm exec nx -- run typeqlite-vscode:e2e` packages the extension, installs the `.vsix` into a
   downloaded VS Code, and runs the editor cases there. It needs a display; on a headless machine, use
-  `xvfb-run`.
+  `xvfb-run`. The VS Code is pinned (`VSCODE_VERSION` in `e2e/run.ts`); `TYPEQLITE_E2E_VSCODE` tries another for one run.
 
 The architecture is ADR-008 in this repository, and ADR-010 for the Markdown preview:
 `docs/architecture/`.

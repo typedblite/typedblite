@@ -414,7 +414,8 @@ const cases: Record<string, () => Promise<void>> = {
       throw new Error(`The preview never drew the query in ${expected}:\n${html}`);
     };
     // Each color below was read from the theme's files, its includes followed, by hand.
-    // VS Code 1.149's default theme, Dark 2026 → Dark Modern → Dark+ → Dark (Visual Studio).
+    // The default theme of the VS Code that run.ts pins (1.149), Dark 2026 → Dark Modern → Dark+ → Dark (Visual Studio).
+    // Moving the pin means reading these colors again from that version's theme files.
     // 🔴 It waits on the string's color, not a keyword's: `#a5d6ff` is Dark 2026's alone, so it appears only once the
     // whole chain has applied. (1.149 changed Dark 2026's `keyword` rule to cover `keyword.control` too, so a keyword is
     // `#569cd6`, Dark (Visual Studio)'s own blue, which is also what a half-loaded chain draws.)

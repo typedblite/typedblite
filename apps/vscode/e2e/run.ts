@@ -24,6 +24,22 @@ import {
  * 🔴 An Electron VS Code needs a display. WSLg provides one on the development host; a headless
  * machine needs `xvfb-run`.
  */
+
+/**
+ * The VS Code the cases run in.
+ *
+ * 🔴 **Pinned, not "the latest stable".** `downloadAndUnzipVSCode()` with no version takes whatever is newest, and the
+ * Markdown preview case in `suite.ts` hard-codes the colors of that version's default theme, read from its theme
+ * files by hand. VS Code 1.149 changed Dark 2026's `keyword` rule, the case failed on `main` and on every branch, and
+ * nothing in this repository had changed: the gate was red because an editor shipped. With a pin, the e2e changes only
+ * when this line does.
+ *
+ * To move it, set `TYPEQLITE_E2E_VSCODE` (a version such as `1.150.0`, or `stable`, or `insiders`) for one run, fix
+ * what that version breaks (read the theme colors again), then change the constant. Without the override this is what
+ * runs, on a developer's machine and in CI alike.
+ */
+const VSCODE_VERSION = '1.149.0';
+
 async function main(): Promise<void> {
   // 🔴 Run from a VS Code terminal, this process inherits that editor's environment, and
   // `ELECTRON_RUN_AS_NODE` makes the downloaded VS Code start as plain Node. It then tries to
@@ -72,7 +88,9 @@ async function main(): Promise<void> {
     }
   }
   try {
-    const vscode = await downloadAndUnzipVSCode();
+    const version = process.env['TYPEQLITE_E2E_VSCODE'] || VSCODE_VERSION;
+    console.log(`Running in VS Code ${version}${version === VSCODE_VERSION ? '' : ` (TYPEQLITE_E2E_VSCODE; the pinned version is ${VSCODE_VERSION})`}`);
+    const vscode = await downloadAndUnzipVSCode(version);
     let extension = app;
     // 🔴 `--disable-extensions` (below) disables every installed extension that is not under
     // development, so a companion runs only if it is a development path too.

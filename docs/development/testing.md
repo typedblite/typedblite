@@ -155,6 +155,12 @@ installs both into a fresh profile, and runs the cases in `apps/vscode/e2e/suite
 display: use `xvfb-run` on a headless machine. Run it whenever you change something an editor sees.
 That includes any change to the language library's providers.
 
+**The VS Code it runs in is pinned**, as `VSCODE_VERSION` in `apps/vscode/e2e/run.ts`, on a developer's machine and in
+CI alike. It used to take the latest stable, and the Markdown preview case, which hard-codes the colors of that
+version's default theme, went red on `main` when 1.149 changed the theme and nothing here had changed. To try another
+version, set `TYPEQLITE_E2E_VSCODE` for one run (`1.150.0`, `stable` or `insiders`). To move the pin, do that, fix what
+the new version breaks (read the preview case's theme colors again from its theme files), then change the constant.
+
 ## The engine on WASM SQLite
 
 [ADR-009](../architecture/adr-009-typedblite-runs-in-the-browser-on-wasm-sqlite.md) makes WASM SQLite
