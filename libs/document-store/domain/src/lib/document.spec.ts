@@ -163,8 +163,8 @@ describe('assertDocumentIsWellFormed', () => {
  * 🔴 **The refusal that stops an empty search returning the corpus.**
  *
  * A search with no criteria is almost always a caller that forgot to pass them, and answering it
- * with every document looks like a working query. `mvp.documentation.search` relies on this: its
- * own suite asserts the `INVALID_INPUT` a transport reports when criteria are missing.
+ * with every document looks like a working query. The transports rely on this: their
+ * suites assert the `INVALID_INPUT` reported when criteria are missing.
  */
 describe('assertCriteriaAreUsable', () => {
   it.each([
@@ -201,8 +201,7 @@ describe('assertCriteriaAreUsable', () => {
   });
 
   /**
-   * 🔴 **The rule that used to be a side effect** —
-   * `d-20260907-mvp-documentation-search-errors-on-any-2`.
+   * 🔴 **The rule that used to be a side effect.**
    *
    * Fuzzy syntax failed because the caller's text reached FTS5 unquoted and FTS5 could not parse
    * `~`. Quoting each term — which is what makes `load-bearing` searchable at all — removes that

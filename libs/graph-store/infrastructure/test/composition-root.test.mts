@@ -151,7 +151,7 @@ describe('GraphStoreRuntimeModule composes from outside the context', () => {
   });
 
   /**
-   * 🔴 The `mkdir` that used to live in `apps/tooling/mvp/src/main.ts`.
+   * 🔴 The `mkdir` that used to belong to each composition root.
    *
    * `node:sqlite` will not create a parent directory, and says only "unable to open database file"
    * when it is missing — no path, no hint. The directory below deliberately does not exist.

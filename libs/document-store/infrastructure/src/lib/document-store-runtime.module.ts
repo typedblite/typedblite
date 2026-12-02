@@ -89,8 +89,8 @@ class DocumentStoreShutdown implements OnApplicationShutdown {
  *
  * `node:sqlite` and LevelDB both refuse to create a parent directory and fail differently — LevelDB
  * reports `store-location-missing`, SQLite says only *"unable to open database file"*, with no path
- * and no hint. Those `mkdir` calls live in `apps/tooling/mvp/src/main.ts` for SCM and Skills, so
- * every composition root has to know to repeat them. `graph-store` moved the guarantee into its
+ * and no hint. A composition root that made those directories itself would have to repeat the
+ * calls, and every new root would have to know to. `graph-store` moved the guarantee into its
  * module in F1 Phase 02; this does the same, so F3 inherits it from both contexts it proxies.
  */
 async function resolveStorageLocation(
