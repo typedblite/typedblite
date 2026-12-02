@@ -33,10 +33,10 @@ and the questions that are the founder's.** Each feature gets its own feature do
 
 ```mermaid
 flowchart LR
-  md[".md file<br/>front matter + body"] -->|body| docs["document store<br/>FTS over the content"]
-  md -->|front matter| docs
-  md -->|links + references| graph["graph store<br/>nodes and edges"]
-  md -->|front matter| graph
+  md[".md file<br/>front matter + body"] -->|body| dstore["document store<br/>FTS over the content"]
+  md -->|front matter| dstore
+  md -->|links and references| gstore["graph store<br/>nodes and edges"]
+  md -->|front matter| gstore
 ```
 
 ## What exists today (verified on disk 2026-12-02)
