@@ -1,32 +1,32 @@
 # data-store: MCP, `init` and `status` — where we stopped (2026-12-02)
 
-Three additions to the `data-store` binary, built in one session. Two are merged; the third is open and blocked on an unrelated e2e failure.
+Three additions to the `data-store` binary, built in one session, with the fixes they turned up. **All of it is merged** and `main` was clean at `e5a1425`. What is left is small and listed under "Pick up here".
 
 ## State
 
-| Piece | PR | State |
+| Piece | PR | Merge commit |
 |---|---|---|
-| `--mcp` / `--mcp --mcp-write`, an MCP server on stdio | [#156](https://github.com/typedblite/typedblite/pull/156) | merged (`950f5e1`) |
-| `data-store init` (and a README note on tool names) | [#157](https://github.com/typedblite/typedblite/pull/157) | merged (`d3b7827`) |
-| the VS Code e2e fix for 1.149 | [#159](https://github.com/typedblite/typedblite/pull/159) | merged (`e7e39eb`) |
-| `data-store status` | [#158](https://github.com/typedblite/typedblite/pull/158), branch `feat/data-store-status` | **open**: `main` is merged into it, so it carries the e2e fix. See the gate and CI state below |
+| `--mcp` / `--mcp --mcp-write`, an MCP server on stdio | [#156](https://github.com/typedblite/typedblite/pull/156) | `950f5e1` |
+| `data-store init` (and a README note on tool names) | [#157](https://github.com/typedblite/typedblite/pull/157) | `d3b7827` |
+| `data-store status` | [#158](https://github.com/typedblite/typedblite/pull/158) | `2255847` |
+| VS Code e2e fix for 1.149 | [#159](https://github.com/typedblite/typedblite/pull/159) | `e7e39eb` |
+| README and comment: when the stores are created | [#160](https://github.com/typedblite/typedblite/pull/160) | `e5a1425` |
+| flaky MCP transport test | [#161](https://github.com/typedblite/typedblite/pull/161) | `e4f584d` |
 
-## The VS Code e2e failure (fixed, #159)
-
-The full gate failed at one e2e case, `the Markdown preview colors TypeQLite code blocks in the theme, and again when it changes (ADR-010)`, on `main` as well as on #158.
-
-- **Cause:** VS Code 1.149 changed the Dark 2026 default theme. Its `keyword` rule (`#ff7b72`) now also names `keyword.control`, in `#569cd6`, which beats Dark+'s `#c586c0`. The preview follows the theme files correctly; the case's colors were read by hand from 1.146 and were stale. It passed on 1.148.0 and failed on 1.149.0, proved by running the e2e against each.
-- **Fix:** the case expects `#569cd6` for `match`, `isa` and `has`, and its wait helper waits on the string's `#a5d6ff`, which only the fully resolved chain draws. Test-only.
-- **Still true:** `apps/vscode/e2e/run.ts` calls `downloadAndUnzipVSCode()` with no version, so the e2e runs the latest stable VS Code, and the next theme change will break the case again. Pinning the version is worth doing as its own change, and has not been done. The case now fails on 1.148.
-- The maintainer's own installed `code` has no bearing: the e2e downloads its own copy into `apps/vscode/.vscode-test/`.
+`origin/docs/news-embedded-and-mobile` is a remote branch that is not from this work.
 
 ## Pick up here
 
-1. **Finish #158.** Its branch has `main` merged in. It needs the full gate green, then CI and PR title dispatched **once each**, and its description updated. Merge only when asked, with a merge commit ([merge-strategy](merge-strategy.md)).
-2. **Dispatch each workflow once, then check the run list a few seconds later.** A new dispatch lags in `gh run list`; dispatching again cancels the first CI run (the workflow's concurrency group), and its `report` job posts `error` statuses. That happened on #159.
-3. **Consider pinning the e2e's VS Code version**, as its own PR.
-4. **Not yet done:** `status` has not been tried by hand in a fresh directory (`init` and the MCP server both were). The MCP server's read-only default has been tested through the SDK client and the spawned binary, not through a Claude Code session; the write tier was.
-5. **Open question from the maintainer:** they saw some `.typeqlite` files modified and did not know whether a test did it. The tree was clean when checked, and the e2e edits a temp copy of `e2e/workspace`, not the repository. Ask which files, and compare them with git.
+1. **Pin the e2e's VS Code version**, as its own PR. `apps/vscode/e2e/run.ts` calls `downloadAndUnzipVSCode()` with no version, so the e2e runs the latest stable VS Code, and its Markdown preview case hard-codes the default theme's colors. The next theme change will break it again, as 1.149 did (below). Pinning means bumping by hand, and re-reading the colors when you do. The case now fails on 1.148.
+2. **Not yet done:** the MCP server's read-only default has been tested through the SDK client and the spawned binary, not through a Claude Code session. The write tier was tried through Claude Code and worked.
+3. **Not investigated:** the non-required `android emulator` CI job (`continue-on-error`) failed once, at `sync-demo:android-apk`, on #158's CI run, and passed on #159's. The separate `android build` job passed both times. Probably a flake.
+4. **Open question from the maintainer:** they saw some `.typeqlite` files modified and did not know whether a test did it. The tree was clean when checked, and the e2e edits a temp copy of `e2e/workspace`, not the repository. They have not said which files. Ask, and compare them with git.
+
+## What the fixes were
+
+- **VS Code 1.149 broke an e2e case (#159).** `the Markdown preview colors TypeQLite code blocks in the theme, and again when it changes (ADR-010)` failed on `main` itself. 1.149 changed the Dark 2026 default theme: its `keyword` rule (`#ff7b72`) now also names `keyword.control`, in `#569cd6`, which beats Dark+'s `#c586c0`. The preview follows the theme files correctly; the case's colors, read by hand from 1.146, were stale. Proved by running the e2e against 1.148.0 (passes) and 1.149.0 (fails). The fix expects `#569cd6` for `match`, `isa` and `has`, and waits on the string's `#a5d6ff`, which only the fully resolved chain draws (a keyword's `#569cd6` is also what a half-loaded chain draws). The maintainer's own installed `code` has no bearing: the e2e downloads its own copy into `apps/vscode/.vscode-test/`.
+- **A flaky MCP test failed the Windows gate (#161).** The in-process helper in `test/transports.test.mts` wrote its requests, slept a fixed 300 ms, then closed the server's input. Opening the stores takes as long as the machine takes (1.7 s on that runner), so the input closed before the server had connected and the replies were lost. It had passed on four earlier CI runs. **Reproduced on Linux** by temporarily delaying the store open by 800 ms, which failed every test using the helper with the same `TypeError`; the helper now polls until each request id has a reply. The server was not at fault: piping all requests in at once and closing stdin returns every reply. The delay trick is the way to check any timing-dependent test here.
+- **The stores are created by any command, not by their first use (#160).** The app opens both at start-up, so the first command other than `init` or `status` to run in a project creates both, even `--help` or a query, and they are never apart. The README and the `status` comment said otherwise until `status` was tried by hand in a fresh directory. A binary test pins it.
 
 ## Decisions made
 
@@ -41,6 +41,9 @@ The full gate failed at one e2e case, `the Markdown preview colors TypeQLite cod
 
 - **`gh pr view` and `gh pr edit` fail** on this repository with a GraphQL error about Projects (classic). Use `gh api repos/typedblite/typedblite/pulls/<n>` (read) and `-X PATCH` with `-F body=@file` (edit); merge with `gh api -X PUT .../pulls/<n>/merge -f merge_method=merge`.
 - **CI and PR title are dispatch-only** and gate the merge through commit statuses; a PR is blocked until both pass on its head commit, again after every push. The nine required contexts are DCO, conventional-commit, three Ubuntu gates (Node 22.16, 22, 24), the Windows gate, two Ubuntu clean rooms and the conformance report. The macOS legs are not required; GitHub sometimes cannot supply a macOS arm64 runner, and then they are cancelled and the run reports `failure` although every required check passed.
+- **Dispatch each workflow once, then wait.** A new run lags in `gh run list` (it can be empty for a minute), and the list filtered by branch can stay empty; list recent runs without the filter instead. Dispatching again cancels the first CI run (the workflow's concurrency group), and its `report` job posts `error` statuses for it. That happened on #159.
+- **The DCO app sometimes does not report, and a close and reopen retriggers it.** It is the hosted Probot app, and it stayed silent on several pushes and on newly opened PRs while every commit was signed off. The PR then shows `blocked`. `gh api -X PATCH .../pulls/<n> -f state=closed`, then `-f state=open`, made it report within seconds on #160 and #161. It changes no commits.
+- **Fetch before merging `main` into a branch.** The maintainer may have used GitHub's "Update branch" already: on #160 the remote branch had a merge commit I did not have, and mine would have needed a force-push over it. Compare with `git log HEAD..origin/<branch>`, and take the remote tip if the trees match. Never force-push a branch with an open PR ([merge-strategy](merge-strategy.md)).
 - **Claude Code shows MCP tool names with underscores** (`document_search`), because tool names there may hold only letters, digits, underscores and hyphens. The server registers the dotted names. The README says so.
 - **A spawned `--sidecar` waits on stdin forever** under `execFile`, so a test that spawns it hangs to the 30 s timeout. Drive it in process with the `sidecar()` helper in `test/transports.test.mts`.
 - **A backtick inside a template literal ends it.** An error message in `main.ts` did that once and the build said `',' expected`.
