@@ -104,7 +104,7 @@ does, and what is carried over:
 
 ## doc-graph-explorer
 
-- **Opens a data-store**, not a TypeQLite database. The default is the project's own store (found through the
+- **Opens a data-store**, not a TypeDBLite database. The default is the project's own store (found through the
   marker, as `data-store status` does); a command chooses another project directory.
 - **Default view: the documentation graph**, documents as nodes coloured by kind, edges by relation, with
   filters on the front-matter metadata (kind, status, tag, date) that mean the same in the graph and in a
@@ -196,7 +196,7 @@ Recommendations first; each changes what gets built.
    palette command fail on a fresh install. Cost: the `.vsix` grows by the data-store's bundle, and the
    extension and data-store versions move in lockstep (they already do).
 4. **Does the Doc-Graph Explorer count as the 1.0.0 "graph explorer"?** The release plan says 1.0.0 is the live
-   data graph explorer. *Recommend: no.* The TypeQLite graph explorer (a Studio-style view of a TypeQLite
+   data graph explorer. *Recommend: no.* The TypeDBLite graph explorer (a Studio-style view of a TypeDBLite
    store) keeps that milestone; this ships first as a minor release and shares its webview.
 5. **Is ADR-015 accepted?** It is Proposed. The ingest adds NestJS-side code to the stores' app, which S3
    already allows, so this is a formality, but an ADR that builds on a Proposed ADR should say so.
