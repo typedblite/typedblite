@@ -1,7 +1,7 @@
 # GraphStore's schema.
 #
 # 🔴 Every entity carries a `@key`, and that is a replication requirement rather than a modelling
-# preference. Identity in the change log is the `@key` value (ADR-020 D10): a keyless thing has no
+# preference. Identity in the change log is the `@key` value (ADR-003 D10): a keyless thing has no
 # cross-node identity, because `thing.iid` is `last_insert_rowid()` and two nodes both call their
 # first entity 1. A keyless entity here would be recorded as `local:` and refused by replication.
 

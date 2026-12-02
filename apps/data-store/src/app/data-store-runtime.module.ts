@@ -10,14 +10,13 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 
 export interface DataStoreRuntimeOptions {
-  /** Absent in an unmarked directory — the case a missing project marker causes (ADR-017 D5). */
+  /** Absent in an unmarked directory, where there is no root to place a store beneath. */
   readonly documents?: DocumentStoreRuntimeOptions;
   readonly graphs?: GraphStoreRuntimeOptions;
 }
 
 /**
- * `data-store` — the composition root over the store contexts
- * (lean-agile-os ADR-025).
+ * `data-store` — the composition root over the store contexts.
  *
  * 🔴 **It composes the runtime modules and never reaches past them.** Each module already opens its
  * own store, creates its own directory and refuses to guess a location — and
@@ -31,7 +30,7 @@ export interface DataStoreRuntimeOptions {
  *
  * **Composition is conditional**: both contexts need a workspace root to place their
  * stores, and an unmarked directory has none. What an unmarked directory gets is not a shorter help
- * listing — every operation is still listed — but a loud ADR-017 D5 error when one is invoked.
+ * listing — every operation is still listed — but a loud error when one is invoked.
  */
 @Module({})
 export class DataStoreRuntimeModule {

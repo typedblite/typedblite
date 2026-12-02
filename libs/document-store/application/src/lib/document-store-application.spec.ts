@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 // no longer exists: every suite runs under Vitest, with SWC supplying the `emitDecoratorMetadata`
 // esbuild cannot and Node's real resolution supplying `node:sqlite`. The *reasoning* is kept
 // because it is why the replacement had to satisfy both constraints at once, not because the
-// split it describes is still real. See ADR-028.
+// split it describes is still real.
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import {
@@ -48,7 +48,7 @@ describe('DocumentStoreApplicationModule', () => {
       bytesReclaimed: 0,
       reclaimed: false,
     }),
-    // The application layer does not dispatch a search yet — Phase 03 adds the operation. The stub
+    // The application layer does not dispatch a search yet. The stub
     // implements the port in full anyway, because a partial double is how a port grows a method
     // that nothing notices is unimplemented.
     search: async () => ({ hits: [], total: 0, limit: DEFAULT_SEARCH_LIMIT }),

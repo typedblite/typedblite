@@ -23,7 +23,7 @@ export const hintFor = (directory: string): string =>
  * 🔴 **The app owns the marker, the stores do not.** Both stores take an explicit `storagePath`, so
  * neither library knows which tool's project it is in. This app finds the project, then hands each
  * store its own directory beneath the marker: `<root>/<directory>/document-store` and
- * `<root>/<directory>/graph-store` (ADR-017 D3).
+ * `<root>/<directory>/graph-store`.
  *
  * 🔴 **The directory is chosen once per run, not per call, and never defaults silently past a bad
  * value.** The order is the `directory` argument, then `DATA_STORE_MARKER_DIR`, then `.data`. An empty

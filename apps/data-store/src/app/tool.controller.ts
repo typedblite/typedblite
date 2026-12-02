@@ -21,18 +21,18 @@ import { CqrsToolRuntime } from '@devx-micro/app-runtime';
 /**
  * HTTP transport — **generic dispatch, not a route per operation.**
  *
- * 🔴 `scm` and `skills` hand-write one route per operation, and that is right for them: each
- * fronts a single context with a handful of operations whose inputs are worth naming in a
- * signature. This app is a **composition root** over two contexts, and hand-writing its eleven
+ * 🔴 A route per operation is right for an app that fronts a single context with a handful of
+ * operations whose inputs are worth naming in a signature. This app is a **composition root** over
+ * two contexts, and hand-writing its eleven
  * routes would declare every input shape a **third** time — after the descriptor's `validate` and
  * the message's constructor — with nothing keeping the three in step.
  *
  * So there is one route, and it dispatches through the **same `CqrsToolRuntime`** the CLI, REPL and
  * sidecar use. That is a stronger form of "one dispatch path" than a hand-written route achieves:
  * a new operation is reachable over HTTP the moment its descriptor exists, and cannot be reachable
- * on the CLI but missing here. See lean-agile-os ADR-027.
+ * on the CLI but missing here.
  *
- * 🔴 **The envelope is unwrapped**, matching `scm` and `skills`: HTTP returns `data` alone and
+ * 🔴 **The envelope is unwrapped**: HTTP returns `data` alone and
  * reports failure as a status code. A caller reading `.data` from the CLI reads the body directly
  * here.
  */

@@ -9,7 +9,7 @@ amends: [adr-011]
 # ADR-015: The document and graph stores live in this repository
 
 - **Status:** Proposed on 2026-12-02. The founder asked on 2026-12-02 for the stores to move here from
-  `typedblite/ecosystem`; accepting the amendment to ADR-011 D2 below is the founder's decision.
+  a private repository; accepting the amendment to ADR-011 D2 below is the founder's decision.
 - **Date:** 2026-12-02
 - **Decision owners:** Founder; TypeDBLite maintainers
 - **Amends:** [ADR-011](adr-011-the-workbench-runs-typeqlite-in-a-separate-engine-host-process.md) D2 (where NestJS
@@ -19,8 +19,8 @@ amends: [adr-011]
 
 ## Context
 
-The document store, the graph store and the `data-store` binary over them were built in `lean-agile-os`, then moved
-to `typedblite/ecosystem` with their history. They are NestJS CQRS contexts in three layers (domain, application,
+The document store, the graph store and the `data-store` binary over them were built in a private application's
+repository, then moved to another private repository with their history, and now come here with it. They are NestJS CQRS contexts in three layers (domain, application,
 infrastructure), written against `@typedblite/node-host`, and their composition root takes its transports from
 `@devx-micro/app-*`, as the engine host does.
 
@@ -46,4 +46,6 @@ The stores use the NestJS major version the engine host uses, so the workspace h
 
 - A user who installs `typedblite` or `@typedblite/runtime` still gets no NestJS.
 - A release versions and publishes fourteen packages, not six.
-- The stores' comments cite `lean-agile-os`'s ADR-020 to ADR-027 by name. Those are not this repository's ADRs.
+- The stores' comments cite this repository's ADRs (ADR-002, ADR-003, ADR-004) where those carry the same
+  decision. Citations of the original repository's other records were reworded or removed, because nobody
+  here can read them.

@@ -20,7 +20,7 @@ export class RemoveDocumentCommand {
   public constructor(public readonly documentId: string) {}
 }
 
-/** Reclaim revision history, keeping every leaf (ADR-020 D4). */
+/** Reclaim revision history, keeping every leaf (ADR-003 D4). */
 export class CompactDocumentsCommand {
   public constructor(public readonly options: CompactionOptions = {}) {}
 }

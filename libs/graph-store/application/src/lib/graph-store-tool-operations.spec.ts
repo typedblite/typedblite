@@ -82,8 +82,8 @@ describe('createGraphStoreToolOperations', () => {
 
   // 🔴 The test the feature exists for. `dispatch` selects the bus from `descriptor.kind`, so a
   // descriptor disagreeing with its handler's decorator is listed correctly by `--help` and fails
-  // at dispatch — how SCM shipped four promotion-record commands on the query bus, found only by
-  // running every documented operation. Listing is not dispatching, and a test that inspects the
+  // at dispatch — a command declared on the query bus is found only by running every documented
+  // operation. Listing is not dispatching, and a test that inspects the
   // list cannot tell the two apart.
   describe('every operation reaches a handler through the right bus', () => {
     it.each([
@@ -170,7 +170,7 @@ describe('createGraphStoreToolOperations', () => {
       expect(envelope.error?.code).toBe('INVALID_INPUT');
     });
 
-    // 🔴 Says what arrived without echoing it. These payloads replicate, and ADR-021 D4 keeps
+    // 🔴 Says what arrived without echoing it. These payloads replicate, and ADR-004 D4 keeps
     // attribute values out of anything that travels — the same reason diagnostics carry ranges.
     it('describes a rejected value without quoting it', async () => {
       const envelope = await errorFor('graph.get', {
@@ -205,7 +205,7 @@ describe('createGraphStoreToolOperations', () => {
      * 🔴 **This used to assert the opposite, and the old behaviour was the defect.** An undeclared
      * key was dropped in silence, so a caller who mistyped an *optional* argument had every
      * required one satisfied, got `status: "success"`, and ran an operation missing the argument
-     * they thought they had passed. `skill.push --parentStepId …` ran as a root push that way.
+     * they thought they had passed. A push that named its parent step ran as a root push that way.
      */
     it('refuses input the operation does not declare, rather than dropping it', async () => {
       const { queryBus, tool } = runtime();

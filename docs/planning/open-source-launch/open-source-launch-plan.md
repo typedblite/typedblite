@@ -82,7 +82,7 @@ the Node minimum (22.16); ADR-003's amendment (accepted).
 (`npm exec nx -- run typedblite-conformance:oracle-bench`); profile them before changing anything. No comparison
 results are kept in the repository, because TypeDB Ltd should read a comparison before it is published. PL-2 to PL-5.
 
-**History notes:** the older component names (`document-store`, `graph-store`, `iam`, `workflow-engine`, `mvp`) are
+**History notes:** the older component names are
 still in history on purpose. `55b783a`, cited in `docs/development/performance.md`, is not a commit in this
 repository.
 

@@ -80,10 +80,10 @@ DATA_STORE_MARKER_DIR=.acme data-store graph.create --json '{"graph":{"graphId":
 - The marker file is the same, `{"version":1,"project":"<name>"}`. The project name must be
   non-empty with no whitespace and no colon, so it can namespace document ids.
 
-To skip the search and name the root directly, set `MVP_REPO_ROOT` to the directory:
+To skip the search and name the root directly, set `DATA_STORE_ROOT` to the directory:
 
 ```bash
-MVP_REPO_ROOT=/path/to/project node apps/data-store/out/main.js graph.get --graph-id deps
+DATA_STORE_ROOT=/path/to/project node apps/data-store/out/main.js graph.get --graph-id deps
 ```
 
 In a directory with no project, `--help` still lists every operation, and running one fails:
@@ -391,7 +391,7 @@ them: see [Replication and search](../../docs/guides/replication-and-search.md).
 | Setting | Effect | Default |
 |---|---|---|
 | `DATA_STORE_MARKER_DIR` | the marker directory to look for and keep the stores beneath (one plain name) | `.data` |
-| `MVP_REPO_ROOT` | use this directory as the project root instead of searching upward | search from the working directory |
+| `DATA_STORE_ROOT` | use this directory as the project root instead of searching upward | search from the working directory |
 | `DATA_STORE_PORT` | the HTTP transport's port (`0` picks a free one) | `3400` |
 
 There is no configuration file.
@@ -506,7 +506,7 @@ The package is published to npm in the bundle with the rest of TypeDBLite, at th
 
 | Symptom | Cause and fix |
 |---|---|
-| `needs a project, and this directory is not one` | there is no `<marker directory>/project.json` in this directory or any parent. Create it ([Setting up a project](#setting-up-a-project)), set `MVP_REPO_ROOT`, or check `DATA_STORE_MARKER_DIR` matches the project's marker |
+| `needs a project, and this directory is not one` | there is no `<marker directory>/project.json` in this directory or any parent. Create it ([Setting up a project](#setting-up-a-project)), set `DATA_STORE_ROOT`, or check `DATA_STORE_MARKER_DIR` matches the project's marker |
 | `Invalid marker directory "…"` | `DATA_STORE_MARKER_DIR` is not one plain directory name |
 | an operation finds no data a run before found | the run used a different marker directory, so it opened different stores |
 | `INVALID_ARGUMENTS: An operation is required` | the first argument was a flag. Put the operation first, or use a mode flag (`--repl`, `--sidecar`) alone |

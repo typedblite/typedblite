@@ -44,9 +44,9 @@ export interface OpenDocumentStoreOptions {
   readonly name?: string;
   readonly storagePath?: string;
   /**
-   * Override the default engine (ADR-018 D1). 🔴 A caller that needs the **change log** — which is
-   * where full-text search lives (ADR-020) — supplies its own engine and keeps a reference to it.
-   * Phase 02's search path depends on exactly that, and the port stays two methods wide.
+   * Override the default engine (ADR-002 D1). 🔴 A caller that needs the **change log** — which is
+   * where full-text search lives — supplies its own engine and keeps a reference to it.
+   * The search path depends on exactly that, and the port stays two methods wide.
    */
   readonly engine?: EmbeddedDatabase;
 }
@@ -107,7 +107,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
     // 🔴 The engine's own `[CNT9] Constraint '@unique' has been violated` reached a caller as a
     // generic `HANDLER_FAILURE`, so a duplicate was indistinguishable from a broken store by
     // anything except its message. `isUniqueConstraintViolation` already existed for exactly this —
-    // IAM uses it — and this store should have used it from the start.
+    // other stores use it — and this store should have used it from the start.
     try {
       return await this.insert(clean);
     } catch (error) {
@@ -170,7 +170,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
 
 
   /**
-   * 🔴 **Two paths, deliberately, because the index cannot answer both** (ADR-024 D7/D8).
+   * 🔴 **Two paths, deliberately, because the index cannot answer both**.
    *
    * `FullTextIndex` builds its `tags` column from attributes matching `/(^|-)tags?$/` — `doc-tag`
    * matches and is indexed for free. **`doc-facet` does not**, so a facet is answered by exact
@@ -221,7 +221,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
    *
    * 🔴 An entity id is `<type>/<key value>` (`canonical.ts`) — never `thing.iid`, which is
    * `last_insert_rowid()` and would make two nodes call unrelated things the same. So a hit on this
-   * store reads `document/lean-agile-os:…`, and the prefix is stripped rather than assumed away.
+   * store reads `document/notes:…`, and the prefix is stripped rather than assumed away.
    */
   private textualIds(
     criteria: DocumentSearchCriteria,
@@ -330,8 +330,8 @@ ${patterns.join('\n')}
    * Reclaim revision history — see `DocumentRepository.compact`.
    *
    * 🔴 **The guarantee lives in `ChangeLog.compact`, not here.** Every leaf survives, so the winner
-   * and every conflicting loser remain readable and `conflictsOf` keeps meaning what ADR-020
-   * Decision 4 says it means. This method's own job is the two things the engine deliberately does
+   * and every conflicting loser remain readable and `conflictsOf` keeps meaning what ADR-003
+   * D4 says it means. This method's own job is the two things the engine deliberately does
    * not decide: whether to pay for a whole-file `VACUUM`, and reporting in the domain's words.
    */
   public async compact(
@@ -378,7 +378,7 @@ ${patterns.join('\n')}
  * The engine is created here and handed to **both** halves: `TypeDBLiteDatabase` writes through it, and
  * the repository reads `changeLog.fullText` off it. `TypeDBLiteDatabase.open` would otherwise construct
  * an engine internally that nobody else can reach, which is why a caller that needs the change log
- * has to supply its own (ADR-018's boundary, unchanged).
+ * has to supply its own (ADR-002's boundary, unchanged).
  */
 export async function createDocumentStore(
   options: OpenDocumentStoreOptions & { readonly engine: SqliteEngine },

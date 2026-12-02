@@ -4,7 +4,7 @@ Pull requests into `main` are merged with a **merge commit**. Never squash and n
 
 ## Why
 
-The history of this repository is meant to be kept as it was written: each commit, and the merge commit that brings a branch in. A squash discards the commits; a rebase rewrites them and changes their hashes. Imported history (for example the document, graph and data stores moved in from `typedblite/ecosystem`) must keep its original commits.
+The history of this repository is meant to be kept as it was written: each commit, and the merge commit that brings a branch in. A squash discards the commits; a rebase rewrites them and changes their hashes. Imported history (for example the document, graph and data stores moved in from a private repository) must keep its original commits.
 
 ## How to apply
 

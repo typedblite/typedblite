@@ -1,8 +1,8 @@
 /**
- * Search over DocumentStore — **on a real, mixed slice of this repository**.
+ * Search over DocumentStore — **on a small corpus of real Markdown files**, of mixed shapes.
  *
  * 🔴 Full text, facets and tags are asserted **separately**, because they fail differently: full
- * text goes through FTS5 and facets through exact TypeQLite match (ADR-024 D7/D8). A suite that only
+ * text goes through FTS5 and facets through exact TypeQLite match. A suite that only
  * checked "some rows came back" would pass with either half broken.
  */
 import { describe, it, beforeAll } from 'vitest';
@@ -20,14 +20,14 @@ import {
   type StoredDocument,
 } from '@typedblite/document-store-domain';
 
-// A snapshot of real documents from lean-agile-os (dev, Dec 1 2026), kept at their original paths so
-// each fixture's `path` below still names where it came from.
+// Markdown files under `fixtures/corpus`, kept at the paths a project would give them so each
+// fixture's `path` below names where it lives.
 const REPO_ROOT = join(import.meta.dirname, 'fixtures', 'corpus');
 const read = (relative: string) => readFileSync(join(REPO_ROOT, relative), 'utf8');
 const titleOf = (markdown: string) =>
   markdown.split('\n').find((line) => line.startsWith('# '))?.slice(2).trim() ?? '';
 
-/** A real slice: two ADRs, a standard, a checklist, a summary. Different shapes on purpose. */
+/** A small slice: two ADRs, a standard, a checklist, a summary. Different shapes on purpose. */
 const CORPUS: ReadonlyArray<{
   readonly localId: string;
   readonly path: string;
@@ -36,38 +36,38 @@ const CORPUS: ReadonlyArray<{
   readonly tags: readonly string[];
 }> = [
   {
-    localId: 'adr-024-a-generic-document-model-on-typeqlite',
-    path: 'docs/architecture/adr-024-a-generic-document-model-on-typeqlite.md',
+    localId: 'adr-001-a-generic-document-model',
+    path: 'docs/architecture/adr-001-a-generic-document-model.md',
     kind: 'adr',
-    // 🔴 Stored capitalised on purpose. docs-store's Nouveau index makes capitalised values
+    // 🔴 Stored capitalised on purpose. A case-sensitive index makes capitalised values
     // unqueryable and the filter returns nothing rather than erroring.
     facets: [{ name: 'Status', value: 'Proposed' }],
     tags: ['document-store'],
   },
   {
-    localId: 'adr-023-a-scope-for-the-composition-root',
-    path: 'docs/architecture/adr-023-a-scope-for-the-composition-root.md',
+    localId: 'adr-002-a-scope-for-the-composition-root',
+    path: 'docs/architecture/adr-002-a-scope-for-the-composition-root.md',
     kind: 'adr',
     facets: [{ name: 'status', value: 'accepted' }],
     tags: ['composition-root'],
   },
   {
-    localId: 'standards/governance/multi-phase-lifecycle-standard',
-    path: 'docs/standards/governance/multi-phase-lifecycle-standard.md',
+    localId: 'standards/governance/release-lifecycle-standard',
+    path: 'docs/standards/governance/release-lifecycle-standard.md',
     kind: 'standard',
     facets: [{ name: 'status', value: 'active' }],
     tags: ['governance'],
   },
   {
-    localId: 'planning/document-store/phases/02-search/checklist',
-    path: 'docs/planning/document-store/phases/02-search/checklist.md',
+    localId: 'planning/search-feature/phases/02-search/checklist',
+    path: 'docs/planning/search-feature/phases/02-search/checklist.md',
     kind: 'checklist',
     facets: [],
     tags: [],
   },
   {
-    localId: 'planning/document-store/phases/01-context/summary',
-    path: 'docs/planning/document-store/phases/01-context/summary.md',
+    localId: 'planning/search-feature/phases/01-context/summary',
+    path: 'docs/planning/search-feature/phases/01-context/summary.md',
     kind: 'summary',
     facets: [],
     tags: [],
@@ -105,15 +105,15 @@ describe('DocumentStore search', () => {
   describe('full text', () => {
     /**
      * 🔴 **A named document that must be findable, by a word that is not in its title.** A count is
-     * not evidence — `singularity`'s store had four under-extraction regressions and its first real
-     * use of the read path found it 175 documents short.
+     * not evidence — a store that under-extracts looks fine until its first real use of the read path
+     * finds it documents short.
      */
     it('finds a document by a word in its body, not its title', async () => {
       const hits = await repository.search({ text: 'nouveau' });
 
       assert.ok(
-        idsOf(hits).has(namespacedId('adr-024-a-generic-document-model-on-typeqlite')),
-        'ADR-024 discusses Nouveau in its body and says nothing of it in its title',
+        idsOf(hits).has(namespacedId('adr-001-a-generic-document-model')),
+        'ADR-001 discusses Nouveau in its body and says nothing of it in its title',
       );
     });
 
@@ -164,8 +164,8 @@ describe('DocumentStore search', () => {
     it('finds a document by tag and excludes one without it', async () => {
       const hits = idsOf(await repository.search({ tags: ['governance'] }));
 
-      assert.ok(hits.has(namespacedId('standards/governance/multi-phase-lifecycle-standard')));
-      assert.equal(hits.has(namespacedId('adr-023-a-scope-for-the-composition-root')), false);
+      assert.ok(hits.has(namespacedId('standards/governance/release-lifecycle-standard')));
+      assert.equal(hits.has(namespacedId('adr-002-a-scope-for-the-composition-root')), false);
     });
 
     it('returns nothing for a tag no document carries', async () => {
@@ -177,7 +177,7 @@ describe('DocumentStore search', () => {
     it('finds a document by an exact name and value', async () => {
       const hits = idsOf(await repository.search({ facets: [{ name: 'status', value: 'active' }] }));
 
-      assert.ok(hits.has(namespacedId('standards/governance/multi-phase-lifecycle-standard')));
+      assert.ok(hits.has(namespacedId('standards/governance/release-lifecycle-standard')));
     });
 
     /**
@@ -189,19 +189,19 @@ describe('DocumentStore search', () => {
         await repository.search({ facets: [{ name: 'status', value: 'accepted' }] }),
       );
 
-      assert.ok(hits.has(namespacedId('adr-023-a-scope-for-the-composition-root')));
-      assert.equal(hits.has(namespacedId('standards/governance/multi-phase-lifecycle-standard')), false);
+      assert.ok(hits.has(namespacedId('adr-002-a-scope-for-the-composition-root')));
+      assert.equal(hits.has(namespacedId('standards/governance/release-lifecycle-standard')), false);
       assert.equal(
-        hits.has(namespacedId('adr-024-a-generic-document-model-on-typeqlite')),
+        hits.has(namespacedId('adr-001-a-generic-document-model')),
         false,
-        'ADR-024 is proposed, not accepted',
+        'ADR-001 is proposed, not accepted',
       );
     });
 
     /**
-     * 🔴 The `docs-store` defect, asserted rather than assumed away. Its status values are stored
-     * capitalised and Nouveau cannot query them — the filter returns **nothing at all** rather than
-     * erroring, which is indistinguishable from a corpus with no matches.
+     * 🔴 The capitalised-status defect, asserted rather than assumed away. A store that keeps status
+     * values capitalised and indexes them case-sensitively cannot query them — the filter returns
+     * **nothing at all** rather than erroring, which is indistinguishable from a corpus with no matches.
      */
     it('matches a facet stored capitalised, queried lower-case', async () => {
       const hits = idsOf(
@@ -209,7 +209,7 @@ describe('DocumentStore search', () => {
       );
 
       assert.ok(
-        hits.has(namespacedId('adr-024-a-generic-document-model-on-typeqlite')),
+        hits.has(namespacedId('adr-001-a-generic-document-model')),
         'stored as Status/Proposed; normalisation at ingest is what makes this findable',
       );
     });
@@ -219,7 +219,7 @@ describe('DocumentStore search', () => {
         await repository.search({ facets: [{ name: 'Status', value: 'Proposed' }] }),
       );
 
-      assert.ok(hits.has(namespacedId('adr-024-a-generic-document-model-on-typeqlite')));
+      assert.ok(hits.has(namespacedId('adr-001-a-generic-document-model')));
     });
   });
 
@@ -239,7 +239,7 @@ describe('DocumentStore search', () => {
     it('finds documents with no facets and no tags at all', async () => {
       const hits = idsOf(await repository.search({ kind: 'checklist' }));
 
-      assert.ok(hits.has(namespacedId('planning/document-store/phases/02-search/checklist')));
+      assert.ok(hits.has(namespacedId('planning/search-feature/phases/02-search/checklist')));
     });
   });
 
@@ -255,7 +255,7 @@ describe('DocumentStore search', () => {
       assert.ok(both.total > 0);
       assert.ok(both.total < byText.total);
       assert.ok(both.total <= byFacet.total);
-      assert.ok(idsOf(both).has(namespacedId('adr-023-a-scope-for-the-composition-root')));
+      assert.ok(idsOf(both).has(namespacedId('adr-002-a-scope-for-the-composition-root')));
     });
 
     it('keeps the BM25 rank when a structural filter narrows a text search', async () => {
@@ -289,7 +289,7 @@ describe('DocumentStore search', () => {
   });
 
   /**
-   * Limits carried forward from ADR-020 rather than rediscovered later. These tests exist to record
+   * Limits carried forward from the change-log design (ADR-003) rather than rediscovered later. These tests exist to record
    * what actually happens, not to assert that it is desirable.
    */
   describe('known limits', () => {

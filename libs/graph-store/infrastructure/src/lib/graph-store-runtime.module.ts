@@ -28,8 +28,7 @@ export interface GraphStoreRuntimeOptions extends OpenGraphStoreOptions {
 /**
  * The composable form of `graph-store`, for a composition root such as `data-store`.
  *
- * 🔴 **It lives in a library, not in an app.** `ScmRuntimeModule` sat in `apps/tooling/scm/src/app/`
- * until a second root needed it and could not reach it. A module only its own app can import is not
+ * 🔴 **It lives in a library, not in an app.** A module only its own app can import is not
  * composable, and the failure is invisible from inside — which is why
  * `test/composition-root.test.mts` imports this through the package entry point rather than by
  * relative path.
@@ -88,8 +87,8 @@ class GraphStoreShutdown implements OnApplicationShutdown {
  * `node:sqlite` and LevelDB both refuse to create a parent directory, and they fail differently —
  * LevelDB reports `store-location-missing`, SQLite says only *"unable to open database file"*, with
  * no path and no hint. The `mkdir` that prevents it used to belong to each composition root, so
- * every root had to know to repeat it and F3 would have been the first to find out it
- * had not. The guarantee travels with the module instead.
+ * every root had to know to repeat it, and a new root would be the first to find out it had
+ * not. The guarantee travels with the module instead.
  */
 async function resolveStorageLocation(
   options: GraphStoreRuntimeOptions,

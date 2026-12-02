@@ -136,7 +136,7 @@ describe('GraphStoreApplicationModule.withRepository', () => {
     await expect(queries.execute(new ListEdgesQuery('g-1'))).resolves.toEqual([]);
   });
   /**
-   * 🔴 ADR-021, proved end to end rather than by inspecting a report in place.
+   * 🔴 ADR-004, proved end to end rather than by inspecting a report in place.
    *
    * The engine returns diagnostics and publishes nothing — it has no dependency on the events
    * domain and must not acquire one. Deciding they belong in a payload is the application layer's
@@ -168,7 +168,7 @@ describe('GraphStoreApplicationModule.withRepository', () => {
     expect(seen).toHaveLength(1);
     expect(seen[0].nodeId).toBe('n-9');
     expect(seen[0].diagnostics).toEqual(repository.diagnostics);
-    // The payload carries a range and a message, and no echoed source text (ADR-021 D4).
+    // The payload carries a range and a message, and no echoed source text (ADR-004 D4).
     expect(seen[0].diagnostics[0].range.start.line).toBe(0);
     expect(seen[0].diagnostics[0].message).not.toContain('insert');
   });

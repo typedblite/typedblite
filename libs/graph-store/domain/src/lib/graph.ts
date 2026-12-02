@@ -71,7 +71,7 @@ export class DuplicateGraphError extends GraphStoreError {
 }
 
 /**
- * A write, and what the engine reported about executing it — ADR-021.
+ * A write, and what the engine reported about executing it — ADR-004.
  *
  * 🔴 **Returned, not emitted.** The engine has no dependency on the events domain; the handler
  * that already publishes a `DomainEvent` decides whether these belong in a payload. A caller that

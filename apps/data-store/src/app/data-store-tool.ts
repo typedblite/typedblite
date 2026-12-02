@@ -33,7 +33,7 @@ export interface DataStoreTool {
 async function tryResolveWorkspace(
   marker: ProjectMarker,
 ): Promise<Workspace | undefined> {
-  const override = process.env['MVP_REPO_ROOT'];
+  const override = process.env['DATA_STORE_ROOT'];
   try {
     return await marker.findWorkspace(override);
   } catch (error) {
@@ -64,7 +64,7 @@ const unavailableWithoutWorkspace = (
 });
 
 /**
- * 🔴 **Both descriptor lists, concatenated and otherwise untouched** — ADR-025 D2.
+ * 🔴 **Both descriptor lists, concatenated and otherwise untouched**.
  *
  * Each descriptor keeps its own `validate` and `createRequest`, so there is no code between the
  * transport and the context's own descriptor, and therefore no place for an argument shape to
@@ -111,7 +111,7 @@ export const runtimeOptionsFor = (
  * The operation list a transport should expose.
  *
  * 🔴 **Every transport uses this, and that is the point.** Without it the HTTP transport would list
- * the raw descriptors and fail an unmarked directory with a DI error instead of the ADR-017 D5
+ * the raw descriptors and fail an unmarked directory with a DI error instead of the explanatory
  * message — so the *same* app would explain itself on the CLI and not over HTTP. Conditional
  * composition is a property of the app, not of one entry point.
  */

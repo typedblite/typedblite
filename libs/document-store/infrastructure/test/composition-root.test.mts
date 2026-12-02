@@ -3,7 +3,7 @@
 // no longer exists: every suite runs under Vitest, with SWC supplying the `emitDecoratorMetadata`
 // esbuild cannot and Node's real resolution supplying `node:sqlite`. The *reasoning* is kept
 // because it is why the replacement had to satisfy both constraints at once, not because the
-// split it describes is still real. See ADR-028.
+// split it describes is still real.
 /**
  * The `document-store` composition root, resolved under **tsx**.
  *
@@ -15,8 +15,8 @@
  * while the hub's change stream kept the event loop alive.
  *
  * 🔴 **And it composes what the package's entry point exports**, which is the assertion.
- * `ScmRuntimeModule` was perfectly importable from inside its own app right up until a second root
- * needed it and could not reach it; importing the module's own file directly would pass while the
+ * A runtime module kept inside an app is perfectly importable from inside that app right up until a
+ * second root needs it and cannot reach it; importing the module's own file directly would pass while the
  * export was missing.
  *
  * 🔴 It reaches the barrel by **relative path** (`../src/index.js`) rather than by the package
@@ -137,7 +137,7 @@ describe('DocumentStoreRuntimeModule composes from outside the context', () => {
    * The engine is constructed inside the module, so this is the only place that proves the module
    * hands the **same** engine to the database and to the repository. Two engines would write to one
    * store and search an empty index — and would return zero rows with no error, which is the exact
-   * failure Phase 02 fixed in the change log.
+   * failure the change log once had.
    */
   it('searches what it just wrote, proving one engine reached both halves', async () => {
     const context = await contextFor({ inMemory: true });

@@ -17,26 +17,26 @@ import {
 } from './document.js';
 
 const checklist: StoredDocument = {
-  documentId: namespacedId('planning/document-store/phases/01-context/checklist'),
+  documentId: namespacedId('planning/search-feature/phases/01-context/checklist'),
   title: 'Phase 01 — The context — Checklist',
   kind: 'checklist',
-  path: 'docs/planning/document-store/phases/01-context/checklist.md',
+  path: 'docs/planning/search-feature/phases/01-context/checklist.md',
   body: '# Phase 01\n',
   facets: [],
   tags: [],
 };
 
 describe('namespacedId', () => {
-  it('prefixes a local id with the repository namespace', () => {
-    expect(namespacedId('adr-024-a-generic-document-model-on-typeqlite')).toBe(
-      `${ID_NAMESPACE}:adr-024-a-generic-document-model-on-typeqlite`,
+  it('prefixes a local id with the default namespace', () => {
+    expect(namespacedId('adr-001-a-generic-document-model')).toBe(
+      `${ID_NAMESPACE}:adr-001-a-generic-document-model`,
     );
   });
 
-  // 🔴 Re-namespacing must not produce `lean-agile-os:lean-agile-os:…`. That would be a second
+  // 🔴 Re-namespacing must not produce `default:default:…`. That would be a second
   // identity for the same document, and it would replicate as one.
   it('is idempotent', () => {
-    const once = namespacedId('adr-024');
+    const once = namespacedId('adr-001');
     expect(namespacedId(once)).toBe(once);
   });
 
@@ -44,24 +44,24 @@ describe('namespacedId', () => {
     expect(() => namespacedId('   ')).toThrow(DocumentStoreError);
   });
 
-  // d-20260912-document-ids-carry-the-constant-namespace: the namespace is the PROJECT the marker
-  // names, not a constant — `portfolio`'s corpus ingested as `lean-agile-os:planning/…`, which is
-  // a second repository's identity on a document that could later replicate into a shared store.
+  // The namespace is the PROJECT the marker names, not a constant: a constant would put one
+  // project's documents under another's identity, on a document that could later replicate into a
+  // shared store.
   it('takes the project as the namespace, idempotently for that project and never the constant', () => {
-    expect(namespacedId('planning/career-coach', 'portfolio')).toBe('portfolio:planning/career-coach');
-    expect(namespacedId('portfolio:planning/career-coach', 'portfolio')).toBe('portfolio:planning/career-coach');
-    expect(namespacedId('adr-024', 'lean-agile-os')).toBe(`${ID_NAMESPACE}:adr-024`);
-    expect(() => namespacedId('adr-024', '  ')).toThrow(DocumentStoreError);
-    expect(() => namespacedId('adr-024', 'a:b')).toThrow(DocumentStoreError);
+    expect(namespacedId('planning/roadmap', 'notes')).toBe('notes:planning/roadmap');
+    expect(namespacedId('notes:planning/roadmap', 'notes')).toBe('notes:planning/roadmap');
+    expect(namespacedId('adr-001', ID_NAMESPACE)).toBe(`${ID_NAMESPACE}:adr-001`);
+    expect(() => namespacedId('adr-001', '  ')).toThrow(DocumentStoreError);
+    expect(() => namespacedId('adr-001', 'a:b')).toThrow(DocumentStoreError);
     // And the well-formedness check admits any project's namespace, refusing only the un-namespaced.
-    expect(() => assertDocumentIsWellFormed({ ...checklist, documentId: 'portfolio:planning/x' })).not.toThrow();
+    expect(() => assertDocumentIsWellFormed({ ...checklist, documentId: 'notes:planning/x' })).not.toThrow();
     expect(() => assertDocumentIsWellFormed({ ...checklist, documentId: 'planning/x' })).toThrow(/not namespaced/);
   });
 });
 
 describe('facet normalisation', () => {
-  // 🔴 docs-store stores ADR status as `Accepted`, and Nouveau makes capitalised values
-  // unqueryable — the filter returns nothing rather than erroring. doc-facet is read here by exact
+  // 🔴 A store that keeps ADR status as `Accepted` and indexes it case-sensitively makes capitalised
+  // values unqueryable — the filter returns nothing rather than erroring. doc-facet is read here by exact
   // TypeQLite match, and that path is case-sensitive.
   it('lower-cases and trims both name and value', () => {
     expect(normaliseFacet({ name: '  Status ', value: ' Accepted ' })).toEqual({
@@ -243,21 +243,21 @@ describe('DuplicateDocumentError', () => {
    * silently overwriting would make it a suggestion. Re-ingest is `remove` then `add`.
    */
   it('is refused, not broken — the exit code is what a transport branches on', () => {
-    const error = new DuplicateDocumentError('lean-agile-os:adr-001');
+    const error = new DuplicateDocumentError('default:adr-001');
 
     expect(error.code).toBe('duplicate-document');
     expect(error.exitCode).toBe(3);
     expect(error.name).toBe('DuplicateDocumentError');
-    expect(error.message).toContain('lean-agile-os:adr-001');
+    expect(error.message).toContain('default:adr-001');
     expect(error).toBeInstanceOf(DocumentStoreError);
   });
 });
 
 describe('DocumentAddedEvent', () => {
   it('carries the id, the kind and the diagnostics the engine returned', () => {
-    const event = new DocumentAddedEvent('lean-agile-os:adr-001', 'adr', []);
+    const event = new DocumentAddedEvent('default:adr-001', 'adr', []);
 
-    expect(event.documentId).toBe('lean-agile-os:adr-001');
+    expect(event.documentId).toBe('default:adr-001');
     expect(event.kind).toBe('adr');
     expect(event.diagnostics).toEqual([]);
   });

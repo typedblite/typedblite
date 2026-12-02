@@ -1,15 +1,15 @@
-# DocumentStore's schema — ADR-024.
+# DocumentStore's schema.
 #
 # 🔴 **No relations, and that is a replication decision rather than a modelling preference.**
 # A TypeQLite relation with no `@key` falls back to a rowid identity and cannot replicate: identity in
-# the change log is the `@key` value (ADR-020 D10), and `thing.iid` is `last_insert_rowid()`, so two
-# nodes both call their first row 1. All four relations in the skills schema are affected by this.
+# the change log is the `@key` value (ADR-003 D10), and `thing.iid` is `last_insert_rowid()`, so two
+# nodes both call their first row 1. Any schema with keyless relations is affected by this.
 # A facet has no natural key — `(document, name, value)` would have to be synthesised into a string
 # to key on, at which point it is an attribute wearing a relation's costume. So it stays an
 # attribute.
 #
 # 🔴 `doc-tag` is named to match `FullTextIndex`'s `/(^|-)tags?$/`, which is what makes tags
-# searchable without a second index (ADR-024 D8). Renaming it is a re-index, not a rename.
+# searchable without a second index. Renaming it is a re-index, not a rename.
 
 define
 

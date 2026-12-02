@@ -22,7 +22,7 @@ class RecordingBus implements ToolBus {
 }
 
 const DOCUMENT = {
-  documentId: 'lean-agile-os:planning/x/summary',
+  documentId: 'notes:planning/x/summary',
   title: 'A summary',
   kind: 'summary',
   path: 'docs/planning/x/summary.md',
@@ -220,7 +220,7 @@ describe('createDocumentStoreToolOperations', () => {
     });
 
     // 🔴 Described, never echoed. A document body is the largest payload here, and these payloads
-    // replicate — the same reason ADR-021 D4 keeps attribute values out of diagnostics.
+    // replicate — the same reason ADR-004 D4 keeps attribute values out of execution diagnostics.
     it('describes a rejected value without quoting it', async () => {
       const envelope = await errorFor('document.get', {
         'document-id': ['super-secret-id'],
