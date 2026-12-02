@@ -23,7 +23,7 @@ import {
 export interface DataStoreTool {
   readonly runtime: CqrsToolRuntime;
   /**
-   * 🔴 **Closes both stores.** `.mvp/document-store/` and `.mvp/graph-store/` are separate SQLite
+   * 🔴 **Closes both stores.** `<marker>/document-store/` and `<marker>/graph-store/` are separate SQLite
    * files with separate locks, so a root that opened both holds both. A partial close leaves one
    * behind, and the next invocation fails on a store it never opened.
    */
@@ -83,7 +83,7 @@ export interface CreateDataStoreToolOptions {
   readonly cwd?: string;
   /**
    * The marker directory to look for and to keep the stores beneath, such as `.acme`. Falls back to
-   * `DATA_STORE_MARKER_DIR`, then to `.mvp`.
+   * `DATA_STORE_MARKER_DIR`, then to `.data`.
    */
   readonly markerDirectory?: string;
 }

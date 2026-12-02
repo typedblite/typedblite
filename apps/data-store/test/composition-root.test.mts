@@ -28,9 +28,9 @@ import { createDocumentStoreToolOperations } from '@typedblite/document-store-ap
 /** A marked project, somewhere else entirely. */
 async function markedDirectory(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'data-store-root-'));
-  await mkdir(join(root, '.mvp'), { recursive: true });
+  await mkdir(join(root, '.data'), { recursive: true });
   await writeFile(
-    join(root, '.mvp', 'workspace.json'),
+    join(root, '.data', 'workspace.json'),
     JSON.stringify({ version: 1, project: 'data-store-test' }),
   );
   return root;
@@ -135,14 +135,14 @@ describe('the data-store composition root', () => {
     }
   });
 
-  it('places both stores beneath .mvp/ and creates no .data/ anywhere', async () => {
+  it('places both stores beneath .data/ and creates no other state directory', async () => {
     const root = await markedDirectory();
     const tool = await createDataStoreTool({ cwd: root });
 
     try {
-      assert.ok(existsSync(join(root, '.mvp', 'document-store')));
-      assert.ok(existsSync(join(root, '.mvp', 'graph-store')));
-      assert.equal(existsSync(join(root, '.data')), false);
+      assert.ok(existsSync(join(root, '.data', 'document-store')));
+      assert.ok(existsSync(join(root, '.data', 'graph-store')));
+      assert.equal(existsSync(join(root, '.mvp')), false);
     } finally {
       await tool.close();
       await rm(root, { recursive: true, force: true });
@@ -194,7 +194,7 @@ describe('the data-store composition root', () => {
       });
 
       assert.equal(envelope.status, 'error');
-      assert.match(envelope.error?.message ?? '', /mvp init/);
+      assert.match(envelope.error?.message ?? '', /\.data\/project\.json/);
     } finally {
       await tool.close();
       if (previous === undefined) delete process.env['MVP_REPO_ROOT'];

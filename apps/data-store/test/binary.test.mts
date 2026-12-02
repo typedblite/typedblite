@@ -56,8 +56,8 @@ const run = async (
 };
 const envelope = (stdout: string) => JSON.parse(stdout.trim().split('\n').pop() ?? '');
 
-/** A marked project somewhere else entirely — the same marker `mvp init` writes. */
-const markProject = (root: string, directory = '.mvp'): string => {
+/** A marked project somewhere else entirely — the marker file the app looks for. */
+const markProject = (root: string, directory = '.data'): string => {
   mkdirSync(join(root, directory), { recursive: true });
   writeFileSync(
     join(root, directory, 'project.json'),
@@ -160,13 +160,13 @@ describe('the data-store binary, run from outside this repository', () => {
   });
 
   it('puts both stores beneath the project marker, and writes nothing into this repository', () => {
-    const beneathMarker = readdirSync(join(project, '.mvp'));
+    const beneathMarker = readdirSync(join(project, '.data'));
 
     assert.ok(beneathMarker.includes('document-store'));
     assert.ok(beneathMarker.includes('graph-store'));
-    assert.equal(existsSync(join(project, '.data')), false);
+    assert.equal(existsSync(join(project, '.mvp')), false);
     assert.equal(
-      existsSync(join(APP, '.mvp')),
+      existsSync(join(APP, '.data')),
       false,
       'the binary must not create state beside its own source',
     );
@@ -176,7 +176,7 @@ describe('the data-store binary, run from outside this repository', () => {
    * 🔴 A workspace problem must read as one. Omitting domain operations in an unmarked directory
    * would make `--help` lie and turn this into "unknown operation", sending the reader after a typo.
    */
-  it('fails a domain operation in an unmarked directory with the mvp init message', async () => {
+  it('fails a domain operation in an unmarked directory with the message naming the file to create', async () => {
     const { code, stdout, stderr } = await run(
       ['document.get', '--document-id', 'lean-agile-os:nothing'],
       bare,
@@ -184,7 +184,7 @@ describe('the data-store binary, run from outside this repository', () => {
 
     assert.notEqual(code, 0);
     const output = `${stdout}${stderr}`;
-    assert.match(output, /mvp init/);
+    assert.match(output, /\.data\/project\.json/);
     assert.doesNotMatch(output, /at Object\./, 'a stack trace is not a usable message');
   });
 
@@ -204,7 +204,7 @@ describe('the data-store binary, run from outside this repository', () => {
   });
 
   /**
-   * 🔴 `.mvp` is only the default. A project marked with another directory is found by walking up
+   * 🔴 `.data` is only the default. A project marked with another directory is found by walking up
    * to it, its stores go beneath it, and a directory with only the *other* marker is not a project.
    */
   describe('with another marker directory', () => {
@@ -230,16 +230,16 @@ describe('the data-store binary, run from outside this repository', () => {
 
       const beneath = readdirSync(join(acme, '.acme'));
       assert.ok(beneath.includes('graph-store'));
-      assert.equal(existsSync(join(acme, '.mvp')), false);
+      assert.equal(existsSync(join(acme, '.data')), false);
     });
 
-    it('does not take a directory marked only with .mvp for a project', async () => {
+    it('does not take a directory marked only with the default for a project', async () => {
       const { code, stdout } = await run(['graph.get', '--graph-id', 'g'], project, env);
 
       assert.notEqual(code, 0);
       const message = envelope(stdout).error.message as string;
       assert.match(message, /\.acme\/project\.json/);
-      assert.doesNotMatch(message, /mvp init/, 'that hint names the tool that made .mvp projects');
+      assert.doesNotMatch(message, /\.data/, 'the hint names the directory in use, not the default');
     });
 
     it('refuses an unusable marker directory by name, not with a stack trace', async () => {

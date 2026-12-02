@@ -10,7 +10,7 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 
 export interface DataStoreRuntimeOptions {
-  /** Absent in an unmarked directory — the case `mvp init` exists to end (ADR-017 D5). */
+  /** Absent in an unmarked directory — the case a missing project marker causes (ADR-017 D5). */
   readonly documents?: DocumentStoreRuntimeOptions;
   readonly graphs?: GraphStoreRuntimeOptions;
 }

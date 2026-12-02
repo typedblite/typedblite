@@ -10,7 +10,7 @@ import { runApi, runRepl, runSidecar } from '../main.js';
  * The transports, in process. `test/binary.test.mts` spawns the built binary; this proves the
  * composition the binary boots.
  *
- * 🔴 **Both stores, every time.** `.mvp/document-store/` and `.mvp/graph-store/` are separate
+ * 🔴 **Both stores, every time.** `.data/document-store/` and `.data/graph-store/` are separate
  * SQLite files with separate locks, so a partial close leaves one behind and the next invocation
  * fails on a store it never opened. Each test therefore gets its own marked directory.
  */
@@ -19,9 +19,9 @@ describe('data-store transports', () => {
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'data-store-app-'));
-    await mkdir(join(dir, '.mvp'), { recursive: true });
+    await mkdir(join(dir, '.data'), { recursive: true });
     await writeFile(
-      join(dir, '.mvp', 'project.json'),
+      join(dir, '.data', 'project.json'),
       `${JSON.stringify({ version: 1, project: 'data-store-spec' }, null, 2)}\n`,
       'utf8',
     );
