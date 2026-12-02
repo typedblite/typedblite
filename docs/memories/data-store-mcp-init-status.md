@@ -1,6 +1,6 @@
 # data-store: MCP, `init` and `status` — where we stopped (2026-12-02)
 
-Three additions to the `data-store` binary, built in one session, with the fixes they turned up. **All of it is merged** and `main` was clean at `e5a1425`. What is left is small and listed under "Pick up here".
+Three additions to the `data-store` binary, built in one session, with the fixes they turned up. **All of it is merged** and `main` was clean at `e7ee9e4`. What is left is small and listed under "Pick up here".
 
 ## State
 
@@ -12,19 +12,20 @@ Three additions to the `data-store` binary, built in one session, with the fixes
 | VS Code e2e fix for 1.149 | [#159](https://github.com/typedblite/typedblite/pull/159) | `e7e39eb` |
 | README and comment: when the stores are created | [#160](https://github.com/typedblite/typedblite/pull/160) | `e5a1425` |
 | flaky MCP transport test | [#161](https://github.com/typedblite/typedblite/pull/161) | `e4f584d` |
+| refreshed these notes | [#162](https://github.com/typedblite/typedblite/pull/162) | `f476a60` |
+| pin the e2e's VS Code to 1.149.0 | [#163](https://github.com/typedblite/typedblite/pull/163) | `e7ee9e4` |
 
 `origin/docs/news-embedded-and-mobile` is a remote branch that is not from this work.
 
 ## Pick up here
 
-1. **Pin the e2e's VS Code version**, as its own PR. `apps/vscode/e2e/run.ts` calls `downloadAndUnzipVSCode()` with no version, so the e2e runs the latest stable VS Code, and its Markdown preview case hard-codes the default theme's colors. The next theme change will break it again, as 1.149 did (below). Pinning means bumping by hand, and re-reading the colors when you do. The case now fails on 1.148.
-2. **Not yet done:** the MCP server's read-only default has been tested through the SDK client and the spawned binary, not through a Claude Code session. The write tier was tried through Claude Code and worked.
-3. **Not investigated:** the non-required `android emulator` CI job (`continue-on-error`) failed once, at `sync-demo:android-apk`, on #158's CI run, and passed on #159's. The separate `android build` job passed both times. Probably a flake.
-4. **Open question from the maintainer:** they saw some `.typeqlite` files modified and did not know whether a test did it. The tree was clean when checked, and the e2e edits a temp copy of `e2e/workspace`, not the repository. They have not said which files. Ask, and compare them with git.
+1. **Not yet done:** the MCP server's read-only default has been tested through the SDK client and the spawned binary, not through a Claude Code session. The write tier was tried through Claude Code and worked.
+2. **Not investigated:** the non-required `android emulator` CI job (`continue-on-error`) failed once, at `sync-demo:android-apk`, on #158's CI run, and passed on #159's and #163's. The separate `android build` job passed both times. Probably a flake.
+3. **Open question from the maintainer:** they saw some `.typeqlite` files modified and did not know whether a test did it. The tree was clean when checked, and the e2e edits a temp copy of `e2e/workspace`, not the repository. They have not said which files. Ask, and compare them with git.
 
 ## What the fixes were
 
-- **VS Code 1.149 broke an e2e case (#159).** `the Markdown preview colors TypeQLite code blocks in the theme, and again when it changes (ADR-010)` failed on `main` itself. 1.149 changed the Dark 2026 default theme: its `keyword` rule (`#ff7b72`) now also names `keyword.control`, in `#569cd6`, which beats Dark+'s `#c586c0`. The preview follows the theme files correctly; the case's colors, read by hand from 1.146, were stale. Proved by running the e2e against 1.148.0 (passes) and 1.149.0 (fails). The fix expects `#569cd6` for `match`, `isa` and `has`, and waits on the string's `#a5d6ff`, which only the fully resolved chain draws (a keyword's `#569cd6` is also what a half-loaded chain draws). The maintainer's own installed `code` has no bearing: the e2e downloads its own copy into `apps/vscode/.vscode-test/`.
+- **VS Code 1.149 broke an e2e case (#159).** `the Markdown preview colors TypeQLite code blocks in the theme, and again when it changes (ADR-010)` failed on `main` itself. 1.149 changed the Dark 2026 default theme: its `keyword` rule (`#ff7b72`) now also names `keyword.control`, in `#569cd6`, which beats Dark+'s `#c586c0`. The preview follows the theme files correctly; the case's colors, read by hand from 1.146, were stale. Proved by running the e2e against 1.148.0 (passes) and 1.149.0 (fails). The fix expects `#569cd6` for `match`, `isa` and `has`, and waits on the string's `#a5d6ff`, which only the fully resolved chain draws (a keyword's `#569cd6` is also what a half-loaded chain draws). The maintainer's own installed `code` has no bearing: the e2e downloads its own copy into `apps/vscode/.vscode-test/`. **Since #163 the e2e is pinned:** `VSCODE_VERSION` in `apps/vscode/e2e/run.ts` is `1.149.0`, and `TYPEQLITE_E2E_VSCODE` (a version, `stable` or `insiders`) tries another for one run. To move the pin, try the new version, re-read the preview case's colors from its theme files, then change the constant (`docs/development/testing.md`).
 - **A flaky MCP test failed the Windows gate (#161).** The in-process helper in `test/transports.test.mts` wrote its requests, slept a fixed 300 ms, then closed the server's input. Opening the stores takes as long as the machine takes (1.7 s on that runner), so the input closed before the server had connected and the replies were lost. It had passed on four earlier CI runs. **Reproduced on Linux** by temporarily delaying the store open by 800 ms, which failed every test using the helper with the same `TypeError`; the helper now polls until each request id has a reply. The server was not at fault: piping all requests in at once and closing stdin returns every reply. The delay trick is the way to check any timing-dependent test here.
 - **The stores are created by any command, not by their first use (#160).** The app opens both at start-up, so the first command other than `init` or `status` to run in a project creates both, even `--help` or a query, and they are never apart. The README and the `status` comment said otherwise until `status` was tried by hand in a fresh directory. A binary test pins it.
 
