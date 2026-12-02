@@ -452,3 +452,54 @@ describe('data-store init', () => {
     assert.doesNotMatch(help.stdout, /^\s*init\b/m);
   });
 });
+
+describe('data-store status', () => {
+  const fresh = () => mkdtempSync(join(tmpdir(), 'data-store-status-'));
+  const status = (args: readonly string[], cwd: string, env: Record<string, string> = {}) =>
+    run(['status', ...args], cwd, { DATA_STORE_ROOT: '', ...env });
+
+  it('says a directory is not a project, exits 1, and a script can then run init', async () => {
+    const dir = fresh();
+    try {
+      const before = await status([], dir);
+      assert.equal(before.code, 1);
+      assert.equal(JSON.parse(before.stdout).initialised, false);
+
+      assert.equal((await run(['init'], dir, { DATA_STORE_ROOT: '' })).code, 0);
+
+      const after = await status([], dir);
+      assert.equal(after.code, 0);
+      assert.equal(JSON.parse(after.stdout).initialised, true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('names the same project root an operation runs against, from a directory below it', async () => {
+    const dir = fresh();
+    try {
+      await run(['init', '--project', 'above'], dir, { DATA_STORE_ROOT: '' });
+      const below = join(dir, 'a', 'b');
+      mkdirSync(below, { recursive: true });
+
+      const reported = JSON.parse((await status([], below)).stdout);
+      assert.equal(reported.project, 'above');
+      assert.equal(reported.stores.graph, false);
+
+      // The operation writes its store beneath the root `status` named, not beneath `below`.
+      await run(['graph.create', '--json', JSON.stringify({ graph: { graphId: 'g', graphName: 'G' } })], below, { DATA_STORE_ROOT: '' });
+      assert.equal(existsSync(join(reported.root, '.data', 'graph-store')), true);
+      assert.equal(existsSync(join(below, '.data')), false);
+      assert.equal(JSON.parse((await status([], below)).stdout).stores.graph, true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a directory that does not exist, with exit 2', async () => {
+    const { code, stderr } = await status([join(bare, 'nope')], bare);
+
+    assert.equal(code, 2);
+    assert.match(stderr, /not an existing directory/);
+  });
+});

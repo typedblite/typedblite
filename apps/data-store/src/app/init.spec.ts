@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { InitUsageError, initProject, parseInitArguments, runInit } from './init.js';
+import { CommandUsageError, initProject, parseInitArguments, runInit } from './init.js';
 
 let root: string;
 beforeEach(async () => {
@@ -72,14 +72,14 @@ describe('initProject', () => {
   it('refuses a directory that does not exist, and creates nothing', async () => {
     const missing = join(root, 'projcts', 'app');
 
-    await expect(initProject({ directory: missing })).rejects.toBeInstanceOf(InitUsageError);
+    await expect(initProject({ directory: missing })).rejects.toBeInstanceOf(CommandUsageError);
     await expect(read(join(root, 'projcts'))).rejects.toThrow();
   });
 
   it('refuses a file where a directory is wanted', async () => {
     await writeFile(join(root, 'file'), '');
 
-    await expect(initProject({ directory: join(root, 'file') })).rejects.toBeInstanceOf(InitUsageError);
+    await expect(initProject({ directory: join(root, 'file') })).rejects.toBeInstanceOf(CommandUsageError);
   });
 
   it('tells the person to name the project when the directory name cannot be one', async () => {
