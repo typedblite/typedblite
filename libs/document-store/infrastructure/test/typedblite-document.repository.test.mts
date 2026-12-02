@@ -1,10 +1,9 @@
 /**
- * DocumentStore against TypeDBLite — proven on **this repository's real files**.
+ * DocumentStore against TypeDBLite — proven on **real Markdown files**, not hand-written samples.
  *
- * 🔴 The corpus is 225 documents of wildly different shapes sitting on disk. A store proven on
- * hand-written samples is proven against the author's idea of a document, which is precisely the
- * mistake `singularity`'s store made four times: its first real use of the read path found it 175
- * documents short.
+ * 🔴 A real corpus has wildly different shapes sitting on disk. A store proven on hand-written
+ * samples is proven against the author's idea of a document, which is how a store ends up short
+ * of documents the first time it reads a real one.
  */
 import { describe, it, beforeAll } from 'vitest';
 import assert from 'node:assert/strict';
@@ -18,8 +17,8 @@ import {
   type StoredDocument,
 } from '@typedblite/document-store-domain';
 
-// A snapshot of real documents from lean-agile-os (dev, Dec 1 2026), kept at their original paths so
-// each fixture's `path` below still names where it came from.
+// Markdown files under `fixtures/corpus`, kept at the paths a project would give them so each
+// fixture's `path` below names where it lives.
 const REPO_ROOT = join(import.meta.dirname, 'fixtures', 'corpus');
 const read = (relative: string) =>
   readFileSync(join(REPO_ROOT, relative), 'utf8');
@@ -40,13 +39,13 @@ describe('TypeDBLiteDocumentRepository', () => {
 
   /**
    * 🔴 The Definition of Done, as one test: **an ADR and a planning document, no special-casing.**
-   * A model that fits 26 ADRs and not 136 planning documents fails in F4, three features later.
+   * A model that fits the ADRs and not the planning documents fails features later, not now.
    */
   it('round-trips a real ADR, with its facets', async () => {
-    const path = 'docs/architecture/adr-024-a-generic-document-model-on-typeqlite.md';
+    const path = 'docs/architecture/adr-001-a-generic-document-model.md';
     const body = read(path);
     const document: StoredDocument = {
-      documentId: namespacedId('adr-024-a-generic-document-model-on-typeqlite'),
+      documentId: namespacedId('adr-001-a-generic-document-model'),
       title: titleOf(body),
       kind: 'adr',
       path,
@@ -54,7 +53,7 @@ describe('TypeDBLiteDocumentRepository', () => {
       facets: [
         { name: 'status', value: 'Proposed' },
         { name: 'date', value: '2026-09-01' },
-        { name: 'extends', value: 'adr-018' },
+        { name: 'extends', value: 'adr-000' },
       ],
       tags: ['document-store', 'typedblite'],
     };
@@ -63,10 +62,10 @@ describe('TypeDBLiteDocumentRepository', () => {
     const found = await repository.get(document.documentId);
 
     assert.ok(found);
-    assert.equal(found.title, 'ADR-024: A Generic Document Model on TypeQLite');
+    assert.equal(found.title, 'ADR-001: A Generic Document Model');
     assert.equal(found.kind, 'adr');
     assert.equal(found.path, path);
-    // 🔴 Byte-for-byte. This body is 6 KB of Markdown full of quotes, backslashes and `$`.
+    // 🔴 Byte-for-byte. This body is 4 KB of Markdown full of quotes, backslashes and `$`.
     assert.equal(found.body, body);
     assert.equal(found.facets.length, 3);
     // Normalised on the way in: `Proposed` was stored, `proposed` comes back.
@@ -78,14 +77,14 @@ describe('TypeDBLiteDocumentRepository', () => {
   });
 
   /**
-   * 🔴 The other half, and the one the model exists for. A phase checklist is the shape **122 of
-   * the 225** documents take: no metadata at all, identified by its path.
+   * 🔴 The other half, and the one the model exists for. A phase checklist is the shape most
+   * documents take: no metadata at all, identified by its path.
    */
   it('round-trips a real phase checklist that has no facets and no tags', async () => {
-    const path = 'docs/planning/document-store/phases/01-context/checklist.md';
+    const path = 'docs/planning/search-feature/phases/01-context/checklist.md';
     const body = read(path);
     const document: StoredDocument = {
-      documentId: namespacedId('planning/document-store/phases/01-context/checklist'),
+      documentId: namespacedId('planning/search-feature/phases/01-context/checklist'),
       title: titleOf(body),
       kind: 'checklist',
       path,
@@ -105,8 +104,8 @@ describe('TypeDBLiteDocumentRepository', () => {
 
   /**
    * 🔴 The bug the three-query read path exists to prevent. Folding `has doc-facet $f` into the
-   * base match returns **zero rows** for a document with no facets — so the normal case, 158 of
-   * 225, would read back as missing rather than as empty.
+   * base match returns **zero rows** for a document with no facets — so the normal case
+   * would read back as missing rather than as empty.
    */
   it('does not report a facet-less document as absent', async () => {
     const id = namespacedId('planning/no-facets-at-all');
@@ -207,10 +206,10 @@ describe('TypeDBLiteDocumentRepository', () => {
     await assert.rejects(
       () =>
         repository.add({
-          documentId: 'adr-024',
+          documentId: 'adr-001',
           title: 'Unnamespaced',
           kind: 'adr',
-          path: 'docs/architecture/adr-024.md',
+          path: 'docs/architecture/adr-001.md',
           body: '',
           facets: [],
           tags: [],
