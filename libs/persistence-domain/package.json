@@ -1,0 +1,43 @@
+{
+  "name": "@typedblite/persistence-domain",
+  "description": "Persistence vocabulary shared by the store contexts: the execution-diagnostic shape a TypeDBLite-backed repository reports. Depends on nothing.",
+  "version": "0.0.1",
+  "license": "MPL-2.0",
+  "keywords": [
+    "typedblite",
+    "persistence",
+    "diagnostics",
+    "domain"
+  ],
+  "homepage": "https://github.com/typedblite/ecosystem/tree/main/libs/shared/persistence-domain#readme",
+  "bugs": {
+    "url": "https://github.com/typedblite/ecosystem/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/typedblite/ecosystem.git",
+    "directory": "libs/shared/persistence-domain"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "files": [
+    "out",
+    "src",
+    "!src/**/*.spec.ts"
+  ],
+  "main": "./out/index.js",
+  "exports": {
+    ".": {
+      "types": "./out/index.d.ts",
+      "default": "./out/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.src.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
