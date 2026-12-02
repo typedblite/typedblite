@@ -10,7 +10,7 @@ import {
 } from './project-marker.js';
 
 describe('markerFor', () => {
-  it('defaults to .mvp', () => {
+  it('defaults to .data', () => {
     expect(markerFor(undefined, {}).directory).toBe(DEFAULT_MARKER_DIRECTORY);
   });
 
@@ -23,7 +23,7 @@ describe('markerFor', () => {
   });
 
   it('treats an empty environment value as absent', () => {
-    expect(markerFor(undefined, { [MARKER_DIRECTORY_ENV]: '' }).directory).toBe('.mvp');
+    expect(markerFor(undefined, { [MARKER_DIRECTORY_ENV]: '' }).directory).toBe('.data');
   });
 
   it('keeps the stores beneath the chosen directory', () => {
@@ -42,9 +42,9 @@ describe('markerFor', () => {
     },
   );
 
-  it('sends the default to mvp init and any other directory to the file to create', () => {
-    expect(hintFor('.mvp')).toContain('mvp init');
+  it('names the file to create, for the default and for any other directory', () => {
+    expect(hintFor('.data')).toContain('.data/project.json');
     expect(hintFor('.acme')).toContain('.acme/project.json');
-    expect(hintFor('.acme')).not.toContain('mvp');
+    expect(hintFor('.acme')).not.toContain('.data');
   });
 });

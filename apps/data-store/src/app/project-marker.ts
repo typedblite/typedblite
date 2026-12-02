@@ -4,22 +4,18 @@ import {
   type ProjectMarker,
 } from '@devx-micro/project-marker';
 
-/** The marker directory used when nothing else is chosen: the one `mvp init` writes. */
-export const DEFAULT_MARKER_DIRECTORY = '.mvp';
+/** The marker directory used when nothing else is chosen. */
+export const DEFAULT_MARKER_DIRECTORY = '.data';
 
-/** Names the marker directory, for a project made by a tool other than `mvp init`. */
+/** Names the marker directory when a project is marked by something other than the default. */
 export const MARKER_DIRECTORY_ENV = 'DATA_STORE_MARKER_DIR';
 
 /**
- * What to tell someone standing outside a project, for the marker directory in use.
- *
- * 🔴 The default keeps `mvp init`, which is what a project here is made by. A project marked with
- * another directory was not made by `mvp`, so naming it would send the reader to the wrong tool.
+ * What to tell someone standing outside a project, for the marker directory in use: the file to
+ * create. There is no `init` command to point at, so the hint names the file itself.
  */
 export const hintFor = (directory: string): string =>
-  directory === DEFAULT_MARKER_DIRECTORY
-    ? 'Run `mvp init` in the project root to create one.'
-    : `Create ${directory}/project.json in the project root, containing {"version":1,"project":"<name>"}.`;
+  `Create ${directory}/project.json in the project root, containing {"version":1,"project":"<name>"}.`;
 
 /**
  * The project `data-store` serves: the generic `@devx-micro/project-marker` bound to one directory.
@@ -30,7 +26,7 @@ export const hintFor = (directory: string): string =>
  * `<root>/<directory>/graph-store` (ADR-017 D3).
  *
  * 🔴 **The directory is chosen once per run, not per call, and never defaults silently past a bad
- * value.** The order is the `directory` argument, then `DATA_STORE_MARKER_DIR`, then `.mvp`. An empty
+ * value.** The order is the `directory` argument, then `DATA_STORE_MARKER_DIR`, then `.data`. An empty
  * value counts as absent. A value the marker package refuses (a path, `..`, whitespace) is reported
  * as a `WorkspaceError` naming the source, because the package's own `TypeError` would reach the user
  * as a stack trace that never mentions which setting was wrong.

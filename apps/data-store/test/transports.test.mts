@@ -28,9 +28,9 @@ import { runApi, runSidecar } from '../src/main.js';
 
 async function markedDirectory(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'data-store-transports-'));
-  await mkdir(join(root, '.mvp'), { recursive: true });
+  await mkdir(join(root, '.data'), { recursive: true });
   await writeFile(
-    join(root, '.mvp', 'project.json'),
+    join(root, '.data', 'project.json'),
     JSON.stringify({ version: 1, project: 'transports-test' }),
   );
   return root;

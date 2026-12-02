@@ -49,7 +49,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
   try {
     return await runOneShot(tool.runtime, withoutModeFlags(argv));
   } finally {
-    // 🔴 Both stores. `.mvp/document-store/` and `.mvp/graph-store/` are separate SQLite files with
+    // 🔴 Both stores. `<marker>/document-store/` and `<marker>/graph-store/` are separate SQLite files with
     // separate locks; a partial close leaves one behind and the next invocation fails on a store it
     // never opened.
     await tool.close();
