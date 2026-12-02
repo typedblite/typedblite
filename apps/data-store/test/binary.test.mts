@@ -496,6 +496,22 @@ describe('data-store status', () => {
     }
   });
 
+  it('shows no stores until some other command runs, and then both, as the README says', async () => {
+    const dir = fresh();
+    try {
+      await run(['init'], dir, { DATA_STORE_ROOT: '' });
+      const stores = async () => JSON.parse((await status([], dir)).stdout).stores;
+
+      // Neither `init` nor `status` creates a store.
+      assert.deepEqual(await stores(), { document: false, graph: false });
+      // 🔴 The app opens both stores at start-up, so even `--help` creates both, and a store is never made alone.
+      await run(['--help'], dir, { DATA_STORE_ROOT: '' });
+      assert.deepEqual(await stores(), { document: true, graph: true });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('refuses a directory that does not exist, with exit 2', async () => {
     const { code, stderr } = await status([join(bare, 'nope')], bare);
 
