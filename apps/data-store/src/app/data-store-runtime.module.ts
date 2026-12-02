@@ -25,11 +25,11 @@ export interface DataStoreRuntimeOptions {
  * ESM-only `SqliteEngine`. A root that built its own engine would be the second place to get that
  * wrong.
  *
- * 🔴 **No `mkdir` here, and its absence is the point.** `mvp`'s `main.ts` still creates four
- * directories by hand for SCM and Skills, because their runtime modules do not. F1 Phase 02 and F2
- * Phase 03 moved that guarantee into the modules, and this root is the first thing to benefit.
+ * 🔴 **No `mkdir` here, and its absence is the point.** A composition root that creates its stores'
+ * directories by hand has to know to, and each new root would have to repeat it. The guarantee
+ * moved into the runtime modules, so this root gets it from both contexts.
  *
- * **Composition is conditional**, as `mvp`'s is: both contexts need a workspace root to place their
+ * **Composition is conditional**: both contexts need a workspace root to place their
  * stores, and an unmarked directory has none. What an unmarked directory gets is not a shorter help
  * listing — every operation is still listed — but a loud ADR-017 D5 error when one is invoked.
  */

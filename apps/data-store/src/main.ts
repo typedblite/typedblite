@@ -104,7 +104,7 @@ export async function runApi(
 /**
  * 🔴 An explicit async entry, not `void promise.then().catch()`.
  *
- * `mvp`'s first version used the chain the other apps use, and a rejection inside it vanished: the
+ * The first version used that chain, and a rejection inside it vanished: the
  * process exited 1 with **zero bytes on stdout and stderr**, which is the least debuggable failure
  * a CLI can have. Rethrowing inside a `.catch` produces a second rejected promise, and whether
  * anything reports it depends on Node's unhandled-rejection handling and on the process not exiting

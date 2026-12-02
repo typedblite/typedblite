@@ -46,8 +46,8 @@ async function tryResolveWorkspace(
  * A descriptor that reports **why** it cannot run, instead of one that pretends not to exist.
  *
  * 🔴 Omitting domain operations in an unmarked directory makes `--help` lie and turns a workspace
- * problem into "unknown operation", which sends the reader looking for a typo. `mvp` established
- * this; the two roots agreeing matters more than either being clever.
+ * problem into "unknown operation", which sends the reader looking for a typo. Every transport
+ * explains an unmarked directory the same way, which matters more than any one being clever.
  */
 const unavailableWithoutWorkspace = (
   operation: ToolOperationDescriptor,
@@ -137,7 +137,7 @@ export async function createDataStoreTool(
     await DataStoreRuntimeModule.forWorkspace(runtimeOptionsFor(root, marker)),
     // 🔴 `abortOnError: false` is not optional. With Nest's default a bootstrap failure calls
     // `process.exit(1)` itself, and combined with `logger: false` it prints NOTHING — the first run
-    // of `mvp`'s composition root exited 1 with zero bytes on both streams.
+    // of a composition root like this one exited 1 with zero bytes on both streams.
     { logger: false, abortOnError: false },
   );
 

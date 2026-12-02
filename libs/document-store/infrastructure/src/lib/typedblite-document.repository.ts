@@ -231,7 +231,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
     // interpolated the caller's string raw, so `load-bearing` reached FTS5 as a column reference and
     // came back `no such column: bearing` — an error naming neither the query nor the term. The fix
     // was known and written down one loop further on, and applied to one of two adjacent branches;
-    // `d-20260907-mvp-documentation-search-errors-on-any-2` is that asymmetry.
+    // that asymmetry is what made a hyphenated search error.
     //
     // ⚠️ **Split on whitespace and quote each term, rather than quoting the whole string.** Quoting
     // it whole would turn every multi-word search into a phrase query — a silent narrowing that no

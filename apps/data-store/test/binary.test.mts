@@ -25,7 +25,7 @@ const BIN = join(APP, 'out', 'main.js');
  * MVP Workspace Init's packaged-asset defect was reachable **only** from outside, because a schema
  * resolves from the source tree here and from `dist` everywhere else.
  *
- * 🔴 **Spawned, never imported.** Two of `mvp`'s three worst failures were invisible in-process — a
+ * 🔴 **Spawned, never imported.** Two of a sibling app's three worst failures were invisible in-process — a
  * `main` field pointing at a file that did not exist, and Nest aborting bootstrap with
  * `logger: false` so the process exited 1 with **zero bytes on both streams**. A test that calls
  * `runCli()` sees neither.

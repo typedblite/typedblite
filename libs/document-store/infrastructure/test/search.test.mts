@@ -140,8 +140,7 @@ describe('DocumentStore search', () => {
       assert.equal(result.limit, 2);
       // 🔴 The assertion this file did not have, and the reason ADR-051 vanished from
       // `status:accepted` the day it was accepted: a caller handed exactly `limit` hits could not
-      // tell a complete answer from the first page of a longer one
-      // (`d-20260908-mvp-documentation-search-silently-truncates-at`). Asserted as strictly
+      // tell a complete answer from the first page of a longer one. Asserted as strictly
       // greater, not merely present — a `total` that equalled `hits.length` would satisfy a
       // typeof check while saying nothing.
       assert.ok(
@@ -308,7 +307,7 @@ describe('DocumentStore search', () => {
       //
       // ⚠️ **The mechanism changed on 2026-09-07 and the behaviour did not.** This used to hold by
       // accident: the text reached FTS5 unquoted, and FTS5 could not parse `~`. Quoting each term
-      // for `d-20260907-mvp-documentation-search-errors-on-any-2` removed that parse, so the refusal
+      // so that a hyphenated search stops erroring removed that parse, so the refusal
       // moved to `assertNoLuceneSyntax` in the domain and is now deliberate. The assertion below is
       // unchanged and was green before and after — which is the point of leaving it exactly as it
       // was rather than rewriting it to match the new internals.
@@ -325,8 +324,7 @@ describe('DocumentStore search', () => {
   });
 
   /**
-   * 🔴 **A hyphen is a character in a search term, not FTS5 syntax** —
-   * `d-20260907-mvp-documentation-search-errors-on-any-2`.
+   * 🔴 **A hyphen is a character in a search term, not FTS5 syntax.**
    *
    * The text clause interpolated the caller's string raw while the tags clause one line below it
    * called `quoted()`, and that clause's own comment already described this failure: *"FTS5 reads a

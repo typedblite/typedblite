@@ -13,7 +13,7 @@ import type { ExecutionDiagnostic } from '@typedblite/persistence-domain';
 /**
  * The kinds seen in the corpus survey. `note` is the escape hatch, not a default.
  *
- * `review` (2026-09-11): a code-review artifact with findings, ingested from `.mvp/scm/reviews/`
+ * `review` (2026-09-11): a code-review artifact with findings, ingested from a tool's review directory
  * so the findings are searchable when troubleshooting — the file is not a document under `docs/`
  * and is never one (it names the SHA it reviewed; committing it would change that SHA).
  */
@@ -95,8 +95,7 @@ export const DEFAULT_SEARCH_LIMIT = 50;
  * 🔴 **A bare array cannot say "there are more", and that silence cost a day.** The corpus crossed
  * 50 accepted ADRs the moment ADR-051 was accepted, and `status:accepted` began returning 50 of 51
  * with nothing in the response to distinguish that from a complete answer. It went unnoticed
- * because a full page of correct hits is the most convincing possible wrong answer —
- * `d-20260908-mvp-documentation-search-silently-truncates-at`.
+ * because a full page of correct hits is the most convincing possible wrong answer.
  *
  * ⚠️ **This is the same rule the rest of the repository already applies in the other direction.**
  * `scm.docs.foreign` reports `scanned` so a bare `0 findings` cannot read as clean; the defect
@@ -149,7 +148,7 @@ export function assertCriteriaAreUsable(criteria: DocumentSearchCriteria): void 
  * resulting error was recorded as a *known limit* — the better of two failures, because a silent
  * zero-row answer would have looked like a real "no matches".
  *
- * 🔴 **Quoting the text for `d-20260907-mvp-documentation-search-errors-on-any-2` removes that
+ * 🔴 **Quoting the text, so a hyphenated search stops erroring, removes that
  * parse.** A hyphen is an ordinary character in ordinary prose — this corpus is full of
  * `load-bearing` and `read-only` — and leaving the text unquoted so that `~` keeps erroring means
  * every hyphenated search errors too. Either the caller's text is data or it is syntax, and it
@@ -314,7 +313,7 @@ export function assertNamespace(namespace: string): string {
   if (!NAMESPACE_PATTERN.test(project)) {
     throw new DocumentStoreError(
       `A namespace is one segment with no whitespace and no colon; received ${JSON.stringify(namespace)}. ` +
-        'Name the project in .mvp/project.json accordingly.',
+        "Name the project in the marker's project.json accordingly.",
     );
   }
   return project;

@@ -170,7 +170,7 @@ describe('DocumentStoreRuntimeModule composes from outside the context', () => {
     }
   });
 
-  /** The `mkdir` that lives in `apps/tooling/mvp/src/main.ts` for the other two contexts. */
+  /** The `mkdir` a composition root would otherwise have to do for itself. */
   it('creates its own store directory, at storagePath', async () => {
     const root = await mkdtemp(join(tmpdir(), 'document-store-runtime-'));
     try {
