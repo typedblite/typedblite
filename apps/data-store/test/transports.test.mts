@@ -257,8 +257,23 @@ async function mcp(
   for (const message of [initialize, { jsonrpc: '2.0', method: 'notifications/initialized' }, ...calls]) {
     input.write(`${JSON.stringify(message)}\n`);
   }
+  // 🔴 Wait for the replies, not for a fixed time. Opening the stores takes as long as the machine takes (1.7 s on a
+  // Windows runner, against well under 300 ms here), and closing the input before the server has connected loses the
+  // replies it had not yet written. A fixed wait passed on fast machines and failed intermittently on slow ones.
+  const expected = [0, ...calls.flatMap((call) => (typeof call['id'] === 'number' ? [call['id']] : []))];
+  const answered = () => {
+    const seen = new Set(
+      collected
+        .join('')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => (JSON.parse(line) as { id?: number }).id),
+    );
+    return expected.every((id) => seen.has(id));
+  };
+  const started = Date.now();
+  while (!answered() && Date.now() - started < 20_000) await new Promise((resolve) => setTimeout(resolve, 25));
   // Closing the input is what ends the server, so the replies are all in once `finished` settles.
-  await new Promise((resolve) => setTimeout(resolve, 300));
   input.end();
   await finished;
 
