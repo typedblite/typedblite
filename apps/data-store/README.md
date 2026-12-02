@@ -28,7 +28,8 @@ node apps/data-store/out/main.js graph.get --graph-id deps
 ## Requirements
 
 - Node.js 22.16 or later (the stores use `node:sqlite`).
-- A project directory containing `.mvp/project.json`. Without one every operation is still listed, but
+- A project directory containing `.mvp/project.json`, or `<directory>/project.json` for the marker
+  directory you choose ([Setting up a project](#setting-up-a-project)). Without one every operation is still listed, but
   running one fails with an explanation ([Setting up a project](#setting-up-a-project)).
 
 ## Concepts
@@ -41,8 +42,8 @@ operation has the same arguments, validation, result and exit code on every tran
 kind chooses the bus the request goes to, and over HTTP it chooses the method: queries are `GET` or
 `POST`, commands are `POST` only.
 
-**The project root.** The app walks up from the working directory looking for a `.mvp` directory with
-a `project.json`. That directory is the project root, and both stores live beneath it.
+**The project root.** The app walks up from the working directory looking for a marker directory
+(`.mvp` unless you choose another) with a `project.json`. That directory is the project root, and both stores live beneath it.
 
 ## Setting up a project
 
@@ -54,8 +55,33 @@ mkdir -p .mvp
 echo '{"version":1,"project":"my-project"}' > .mvp/project.json
 ```
 
-The root is the nearest ancestor of the working directory that holds `.mvp`. To use a different one,
-set `MVP_REPO_ROOT` to the directory:
+The root is the nearest ancestor of the working directory that holds `.mvp`.
+
+### Using another marker directory
+
+`.mvp` is the default, not the only choice. Name another directory with `DATA_STORE_MARKER_DIR` (or the
+`markerDirectory` option, [from code](#using-it-from-code)) and the app looks for, and keeps its stores
+beneath, that directory instead:
+
+```bash
+mkdir -p .acme
+echo '{"version":1,"project":"my-project"}' > .acme/project.json
+DATA_STORE_MARKER_DIR=.acme data-store graph.create --json '{"graph":{"graphId":"deps","graphName":"Deps"}}'
+# the stores are now .acme/document-store and .acme/graph-store
+```
+
+- The value is **one plain directory name**: not a path, not `.` or `..`, no whitespace at either end.
+  Anything else is refused by name (`Invalid marker directory "a/b" (from DATA_STORE_MARKER_DIR): …`)
+  and the app exits 1.
+- The choice is **exclusive**. With `DATA_STORE_MARKER_DIR=.acme`, a directory marked only with `.mvp`
+  is not a project, and the reverse. Two tools that share a marker directory accept each other's
+  projects, so pick one name per kind of project and keep to it. An empty value counts as unset.
+- Set it for every run against that project, including the HTTP server, since it decides where the
+  stores are. A store opened under one marker directory is not visible under another.
+- The marker file is the same, `{"version":1,"project":"<name>"}`. The project name must be
+  non-empty with no whitespace and no colon, so it can namespace document ids.
+
+To skip the search and name the root directly, set `MVP_REPO_ROOT` to the directory:
 
 ```bash
 MVP_REPO_ROOT=/path/to/project node apps/data-store/out/main.js graph.get --graph-id deps
@@ -64,9 +90,12 @@ MVP_REPO_ROOT=/path/to/project node apps/data-store/out/main.js graph.get --grap
 In a directory with no project, `--help` still lists every operation, and running one fails:
 
 ```text
-`graph.get` needs a Lean-Agile MVP project, and this directory is not one.
+`graph.get` needs a project, and this directory is not one: there is no .mvp/project.json here or in any parent.
 Run `mvp init` in the project root to create one.
 ```
+
+With another marker directory the message names that directory and its last line says what file to
+create instead of naming `mvp init`.
 
 That is deliberate: dropping the operations would turn a setup problem into "unknown operation" and
 send you looking for a typo.
@@ -345,7 +374,7 @@ input, 404 for an unknown operation, 405 for a command sent with `GET`).
 
 ```text
 <project root>/
-└── .mvp/
+└── .mvp/                      (or the directory named by DATA_STORE_MARKER_DIR)
     ├── project.json
     ├── document-store/document-store.db
     └── graph-store/graph-store.db
@@ -353,7 +382,7 @@ input, 404 for an unknown operation, 405 for a command sent with `GET`).
 
 Two separate SQLite files, one per store, each created on first use. Nothing is written beside the
 binary's own source, and a run in a project never touches another project's files. To back up or move
-the data, copy the `.mvp` directory while no `data-store` process is running.
+the data, copy the marker directory while no `data-store` process is running.
 
 The stores are ordinary TypeDBLite databases, so the engine's change log and replication apply to
 them: see [Replication and search](../../docs/guides/replication-and-search.md).
@@ -362,6 +391,7 @@ them: see [Replication and search](../../docs/guides/replication-and-search.md).
 
 | Setting | Effect | Default |
 |---|---|---|
+| `DATA_STORE_MARKER_DIR` | the marker directory to look for and keep the stores beneath (one plain name) | `.mvp` |
 | `MVP_REPO_ROOT` | use this directory as the project root instead of searching upward | search from the working directory |
 | `DATA_STORE_PORT` | the HTTP transport's port (`0` picks a free one) | `3400` |
 
@@ -402,7 +432,7 @@ infrastructure layer (the TypeDBLite-backed repository and its runtime module). 
 | [src/main.ts](src/main.ts) | the entry point: picks the transport from the first argument, runs it, closes the stores |
 | [src/app/data-store-tool.ts](src/app/data-store-tool.ts) | finds the project root, builds the operation list, creates the runtime and its `close` |
 | [src/app/data-store-runtime.module.ts](src/app/data-store-runtime.module.ts) | composes the two stores' runtime modules, each with its own `storagePath` |
-| [src/app/project-marker.ts](src/app/project-marker.ts) | the `.mvp` project marker |
+| [src/app/project-marker.ts](src/app/project-marker.ts) | the project marker, bound to `.mvp` or the directory you choose |
 | [src/app/app.module.ts](src/app/app.module.ts) and [src/app/tool.controller.ts](src/app/tool.controller.ts) | the HTTP transport: one generic route, not one per operation |
 
 Design points worth knowing before you change anything:
@@ -428,7 +458,7 @@ The package's entry point exports the pieces a host needs to embed the stores wi
 ```ts
 import { createDataStoreTool } from '@typedblite/data-store';
 
-const tool = await createDataStoreTool({ cwd: '/path/to/project' });
+const tool = await createDataStoreTool({ cwd: '/path/to/project' }); // add markerDirectory: '.acme' if not .mvp
 try {
   const envelope = await tool.runtime.dispatch('graph.get', { 'graph-id': 'deps' });
   console.log(envelope);
@@ -437,8 +467,9 @@ try {
 }
 ```
 
-`createDataStoreTool` takes `{ cwd }` to skip discovery and returns `{ runtime, close }`.
-`dataStoreOperations()` returns the raw descriptors and `operationsFor(root)` the list a transport
+`createDataStoreTool` takes `{ cwd }` to skip discovery and `{ markerDirectory }` to choose the marker
+directory (default `DATA_STORE_MARKER_DIR`, then `.mvp`), and returns `{ runtime, close }`.
+`dataStoreOperations()` returns the raw descriptors and `operationsFor(root, marker)` the list a transport
 should expose (guarded when there is no project). `DataStoreRuntimeModule.forWorkspace(options)` is the
 Nest module for hosts that compose their own application.
 
@@ -476,7 +507,9 @@ The package is published to npm in the bundle with the rest of TypeDBLite, at th
 
 | Symptom | Cause and fix |
 |---|---|
-| `needs a Lean-Agile MVP project, and this directory is not one` | there is no `.mvp/project.json` in this directory or any parent. Create it ([Setting up a project](#setting-up-a-project)) or set `MVP_REPO_ROOT` |
+| `needs a project, and this directory is not one` | there is no `<marker directory>/project.json` in this directory or any parent. Create it ([Setting up a project](#setting-up-a-project)), set `MVP_REPO_ROOT`, or check `DATA_STORE_MARKER_DIR` matches the project's marker |
+| `Invalid marker directory "…"` | `DATA_STORE_MARKER_DIR` is not one plain directory name |
+| an operation finds no data a run before found | the run used a different marker directory, so it opened different stores |
 | `INVALID_ARGUMENTS: An operation is required` | the first argument was a flag. Put the operation first, or use a mode flag (`--repl`, `--sidecar`) alone |
 | `unknown mode '--…'`, exit 2 | a misspelt mode flag. Only `--repl`, `--sidecar`, `--cli` and `--help` are modes |
 | `Document id "…" is not namespaced`, exit 1 | a `documentId` needs a `<namespace>:` prefix, as in `demo:notes/hello` |

@@ -11,7 +11,14 @@ import {
   DataStoreRuntimeModule,
   type DataStoreRuntimeOptions,
 } from './data-store-runtime.module.js';
-import { marker, WorkspaceError, type Workspace } from './project-marker.js';
+import type { ProjectMarker } from '@devx-micro/project-marker';
+
+import {
+  hintFor,
+  markerFor,
+  WorkspaceError,
+  type Workspace,
+} from './project-marker.js';
 
 export interface DataStoreTool {
   readonly runtime: CqrsToolRuntime;
@@ -23,7 +30,9 @@ export interface DataStoreTool {
   readonly close: () => Promise<void>;
 }
 
-async function tryResolveWorkspace(): Promise<Workspace | undefined> {
+async function tryResolveWorkspace(
+  marker: ProjectMarker,
+): Promise<Workspace | undefined> {
   const override = process.env['MVP_REPO_ROOT'];
   try {
     return await marker.findWorkspace(override);
@@ -42,12 +51,14 @@ async function tryResolveWorkspace(): Promise<Workspace | undefined> {
  */
 const unavailableWithoutWorkspace = (
   operation: ToolOperationDescriptor,
+  marker: ProjectMarker,
 ): ToolOperationDescriptor => ({
   ...operation,
   createRequest: () => {
     throw new WorkspaceError(
-      `\`${operation.name}\` needs a Lean-Agile MVP project, and this directory is not one.\n` +
-        'Run `mvp init` in the project root to create one.',
+      `\`${operation.name}\` needs a project, and this directory is not one: ` +
+        `there is no ${marker.directory}/project.json here or in any parent.\n` +
+        hintFor(marker.directory),
     );
   },
 });
@@ -70,16 +81,25 @@ export function dataStoreOperations(): readonly ToolOperationDescriptor[] {
 export interface CreateDataStoreToolOptions {
   /** Overrides workspace discovery. Tests pass a temporary marked directory. */
   readonly cwd?: string;
+  /**
+   * The marker directory to look for and to keep the stores beneath, such as `.acme`. Falls back to
+   * `DATA_STORE_MARKER_DIR`, then to `.mvp`.
+   */
+  readonly markerDirectory?: string;
 }
 
 /** The project root, or nothing. `cwd` overrides discovery; tests pass a marked directory. */
 export async function resolveRoot(
   options: CreateDataStoreToolOptions = {},
+  marker: ProjectMarker = markerFor(options.markerDirectory),
 ): Promise<string | undefined> {
-  return options.cwd ?? (await tryResolveWorkspace())?.root;
+  return options.cwd ?? (await tryResolveWorkspace(marker))?.root;
 }
 
-export const runtimeOptionsFor = (root: string | undefined): DataStoreRuntimeOptions =>
+export const runtimeOptionsFor = (
+  root: string | undefined,
+  marker: ProjectMarker = markerFor(),
+): DataStoreRuntimeOptions =>
   root
     ? {
         documents: { storagePath: marker.appStatePathOf(root, 'document-store') },
@@ -97,18 +117,24 @@ export const runtimeOptionsFor = (root: string | undefined): DataStoreRuntimeOpt
  */
 export const operationsFor = (
   root: string | undefined,
+  marker: ProjectMarker = markerFor(),
 ): readonly ToolOperationDescriptor[] =>
   root
     ? dataStoreOperations()
-    : dataStoreOperations().map(unavailableWithoutWorkspace);
+    : dataStoreOperations().map((operation) =>
+        unavailableWithoutWorkspace(operation, marker),
+      );
 
 export async function createDataStoreTool(
   options: CreateDataStoreToolOptions = {},
 ): Promise<DataStoreTool> {
-  const root = await resolveRoot(options);
+  // 🔴 Built first and outside any `try`: a refused directory is a `WorkspaceError`, which
+  // `tryResolveWorkspace` would otherwise read as "no project here" and hide the real mistake.
+  const marker = markerFor(options.markerDirectory);
+  const root = await resolveRoot(options, marker);
 
   const application = await NestFactory.createApplicationContext(
-    await DataStoreRuntimeModule.forWorkspace(runtimeOptionsFor(root)),
+    await DataStoreRuntimeModule.forWorkspace(runtimeOptionsFor(root, marker)),
     // 🔴 `abortOnError: false` is not optional. With Nest's default a bootstrap failure calls
     // `process.exit(1)` itself, and combined with `logger: false` it prints NOTHING — the first run
     // of `mvp`'s composition root exited 1 with zero bytes on both streams.
@@ -119,7 +145,7 @@ export async function createDataStoreTool(
     runtime: new CqrsToolRuntime({
       commandBus: application.get(CommandBus),
       queryBus: application.get(QueryBus),
-      operations: operationsFor(root),
+      operations: operationsFor(root, marker),
     }),
     close: () => application.close(),
   };

@@ -1,3 +1,4 @@
+import type { ProjectMarker } from '@devx-micro/project-marker';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { CqrsToolRuntime } from '@devx-micro/app-runtime';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
@@ -19,6 +20,7 @@ export class AppModule {
   public static async forWorkspace(
     options: DataStoreRuntimeOptions,
     root: string | undefined,
+    marker?: ProjectMarker,
   ): Promise<DynamicModule> {
     return {
       module: AppModule,
@@ -33,7 +35,7 @@ export class AppModule {
               commandBus,
               queryBus,
               // 🔴 The guarded list, so HTTP explains an unmarked directory exactly as the CLI does.
-              operations: operationsFor(root),
+              operations: operationsFor(root, marker),
             }),
         },
       ],
