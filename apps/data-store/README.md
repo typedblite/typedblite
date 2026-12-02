@@ -1,23 +1,488 @@
 # @typedblite/data-store
 
-One binary over the `document-store` and `graph-store` contexts. `data-store document.*` is
-document-store's own surface and `data-store graph.*` is graph-store's: the app concatenates the two
-operation lists and translates nothing, so an operation behaves the same on every transport.
+One binary over the **document store** and the **graph store**. It stores documents (with full-text
+search) and graphs (nodes and directed edges) in embedded SQLite files beneath your project, and
+exposes the same eleven operations over four transports: a one-shot CLI, a REPL, a newline-delimited
+JSON sidecar and an HTTP API.
 
 ```bash
 npx nx build data-store
-node apps/data-store/out/main.js --help                      # every operation
-node apps/data-store/out/main.js graph.get --graph-id deps   # CLI: one shot, an exit code
-node apps/data-store/out/main.js --repl                      # REPL
-node apps/data-store/out/main.js --sidecar                   # newline-delimited JSON on stdio
-node apps/data-store/out/main.js                             # HTTP: /api/data-store/help
+cd my-project                                   # a directory with a .mvp/project.json (see below)
+node apps/data-store/out/main.js graph.create --json '{"graph":{"graphId":"deps","graphName":"Deps"}}'
+node apps/data-store/out/main.js graph.get --graph-id deps
 ```
 
-Stores live beneath the project marker, at `<root>/.mvp/document-store` and `<root>/.mvp/graph-store`.
-The root is found by walking up from the working directory, or set with `MVP_REPO_ROOT`. Outside a
-project every operation is still listed, and running one explains that a project is needed.
+- [Requirements](#requirements)
+- [Concepts](#concepts)
+- [Setting up a project](#setting-up-a-project)
+- [Transports](#transports)
+- [Operations](#operations)
+- [Results, errors and exit codes](#results-errors-and-exit-codes)
+- [Where the data lives](#where-the-data-lives)
+- [Configuration](#configuration)
+- [Architecture](#architecture)
+- [Using it from code](#using-it-from-code)
+- [Development](#development)
+- [Troubleshooting](#troubleshooting)
 
-Over HTTP, queries are `GET /api/data-store/operations/<name>` and commands are `POST` to the same
-path; a command over `GET` is refused with 405.
+## Requirements
 
-Moved here from `lean-agile-os`, by way of `typedblite/ecosystem`, with its history. See the repository's [AGENTS.md](../../AGENTS.md).
+- Node.js 22.16 or later (the stores use `node:sqlite`).
+- A project directory containing `.mvp/project.json`. Without one every operation is still listed, but
+  running one fails with an explanation ([Setting up a project](#setting-up-a-project)).
+
+## Concepts
+
+**One surface, two contexts.** `document.*` operations belong to the document store and `graph.*`
+operations to the graph store. The app concatenates the two lists and translates nothing, so an
+operation has the same arguments, validation, result and exit code on every transport.
+
+**Commands and queries.** Each operation is a *command* (changes state) or a *query* (reads). The
+kind chooses the bus the request goes to, and over HTTP it chooses the method: queries are `GET` or
+`POST`, commands are `POST` only.
+
+**The project root.** The app walks up from the working directory looking for a `.mvp` directory with
+a `project.json`. That directory is the project root, and both stores live beneath it.
+
+## Setting up a project
+
+A project is a directory with a marker file. If you have the `mvp` tool, `mvp init` creates it.
+Without it, create the file yourself:
+
+```bash
+mkdir -p .mvp
+echo '{"version":1,"project":"my-project"}' > .mvp/project.json
+```
+
+The root is the nearest ancestor of the working directory that holds `.mvp`. To use a different one,
+set `MVP_REPO_ROOT` to the directory:
+
+```bash
+MVP_REPO_ROOT=/path/to/project node apps/data-store/out/main.js graph.get --graph-id deps
+```
+
+In a directory with no project, `--help` still lists every operation, and running one fails:
+
+```text
+`graph.get` needs a Lean-Agile MVP project, and this directory is not one.
+Run `mvp init` in the project root to create one.
+```
+
+That is deliberate: dropping the operations would turn a setup problem into "unknown operation" and
+send you looking for a typo.
+
+## Transports
+
+Which transport runs is decided by the first argument.
+
+| You run | Transport | Lifetime |
+|---|---|---|
+| `main.js <operation> [arguments]` | CLI (one operation) | exits with the result's exit code |
+| `main.js --repl` | interactive REPL | until `exit` or `quit` |
+| `main.js --sidecar` | newline-delimited JSON on stdin and stdout | until stdin closes |
+| `main.js` (no arguments) | HTTP API | until stopped |
+| `main.js --help` | operation list | exits |
+
+An unrecognised `--flag` in first position is refused (`data-store: unknown mode '--bogus'`, exit 2)
+rather than falling through to the HTTP server, so a misspelling cannot start a server that never
+exits. `--cli` is accepted and ignored, because `npm run data-store -- <operation>` passes it.
+
+When installed from npm, the same binary is `data-store`.
+
+### CLI
+
+```bash
+data-store <operation> [--key value ...] [--json '{...}'] [--json-file <path>]
+```
+
+Scalar inputs are flags named after the operation's keys: `--graph-id deps`, `--document-id demo:a`.
+Operations that take an object (`document.add`, `graph.create` and others) take it as JSON, inline
+with `--json` or from a file with `--json-file`. Output is one JSON envelope on stdout.
+
+```bash
+data-store document.add --json-file ./hello.json
+data-store document.search --json '{"criteria":{"text":"quiescence"}}'
+data-store graph.node.list --graph-id deps
+```
+
+### REPL
+
+`--repl` opens a prompt that accepts the same lines as the CLI (`graph.get --graph-id deps`), plus
+`help` (prints the operation list), `exit` and `quit`.
+
+### Sidecar
+
+`--sidecar` reads one JSON request per line from stdin and writes one JSON envelope per line to
+stdout, in order. A failing request produces an error envelope and the stream carries on, so a driver
+can keep one process open for a whole session.
+
+```bash
+printf '%s\n' \
+  '{"operation":"graph.get","input":{"graph-id":"deps"}}' \
+  '{"operation":"nope"}' | data-store --sidecar
+```
+
+```json
+{"schemaVersion":"1.0.0","correlationId":"…","operation":"graph.get","kind":"query","status":"success","exitCode":0,"data":{"graphId":"deps","graphName":"Deps"}}
+{"schemaVersion":"1.0.0","correlationId":"…","operation":"nope","kind":"system","status":"error","exitCode":2,"error":{"code":"UNKNOWN_OPERATION","message":"Unknown operation 'nope'"}}
+```
+
+`input` takes the same keys as the CLI: `"graph-id"` for the scalar operations, `"graph"`,
+`"document"` and so on for the object ones.
+
+### HTTP
+
+With no arguments the app serves on port 3400 (`DATA_STORE_PORT` changes it, `0` picks a free one) and
+logs the address:
+
+```text
+data-store is serving on: http://localhost:3400/api/data-store/help
+```
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/data-store/help` | every operation: `name`, `kind`, `summary` |
+| `GET /api/data-store/help/<operation>` | one operation |
+| `GET /api/data-store/operations/<operation>?key=value` | run a **query** |
+| `POST /api/data-store/operations/<operation>` | run a query or a **command**; the JSON body is the input |
+
+```bash
+curl 'localhost:3400/api/data-store/operations/graph.get?graph-id=deps'
+# {"graphId":"deps","graphName":"Deps"}
+
+curl -X POST localhost:3400/api/data-store/operations/graph.create \
+  -H 'content-type: application/json' \
+  -d '{"graph":{"graphId":"deps","graphName":"Deps"}}'
+```
+
+Differences from the other transports:
+
+- **The envelope is unwrapped.** HTTP returns the operation's `data` alone and reports failure as a
+  status code. A command that returns nothing answers `{}`.
+- **`GET` on a command is refused with 405** (`METHOD_NOT_ALLOWED`), so following a link can never
+  change state. An unknown operation is a 404.
+- **Query-string values are strings.** A value is parsed as JSON only when it starts with `{` or `[`.
+  `?graph-id=123` is the string `"123"`, which is what the operations expect. Send anything
+  structured in a `POST` body.
+
+> **Security.** The HTTP transport has no authentication, and it listens without a host argument, so
+> on all interfaces. Run it on a trusted machine or behind a firewall or proxy, never on an open
+> network.
+
+## Operations
+
+Eleven operations. Every input is validated before anything runs, and a bad one is refused with
+`INVALID_INPUT` naming the field (`facets[1].value`, not "invalid input"). The message says what
+arrived (`a number`, `an array`, `nothing`) but never echoes it, because document bodies can be large
+and are replicated.
+
+| Operation | Kind | Input | Result (`data`) |
+|---|---|---|---|
+| `document.add` | command | `document` | none |
+| `document.get` | query | `document-id` | the document, or nothing |
+| `document.remove` | command | `document-id` | none |
+| `document.search` | query | `criteria` | `{ hits, total, limit }` |
+| `graph.create` | command | `graph` | none |
+| `graph.get` | query | `graph-id` | the graph, or nothing |
+| `graph.node.add` | command | `node` | none |
+| `graph.node.delete` | command | `node-id` | none |
+| `graph.node.list` | query | `graph-id` | array of nodes |
+| `graph.edge.connect` | command | `edge` | none |
+| `graph.edge.list` | query | `graph-id` | array of edges |
+
+`data-store --help` and the REPL's `help` print the whole list. Over HTTP, `/help/<operation>` returns
+the entry for one.
+
+### Documents
+
+#### `document.add`
+
+Stores one document. Input is `{ "document": { … } }`:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `documentId` | string | yes | `<namespace>:<local-id>`: one segment before the first colon, no whitespace in the namespace. By convention the namespace is the project name. It is the key replication agrees on. |
+| `title` | string | yes | non-empty |
+| `kind` | string | yes | one of `adr`, `standard`, `feature`, `checklist`, `summary`, `initiative`, `content`, `vision`, `review`, `memory`, `note` (`note` is the catch-all) |
+| `path` | string | yes | project-relative path. It is data the store keeps, not a file it reads |
+| `body` | string | yes | the text that is searched. `""` is valid, absent is not |
+| `facets` | `{name, value}[]` | no | exact-match metadata. `name` is non-empty and has no `:`. `value` may be empty |
+| `tags` | string[] | no | each non-empty |
+
+Facets and tags are trimmed and lower-cased when stored, so `{"name":"Status","value":"Draft"}` is
+kept as `status:draft` and found by `status` / `draft`.
+
+```bash
+data-store document.add --json '{
+  "document": {
+    "documentId": "demo:notes/hello",
+    "title": "Hello",
+    "kind": "note",
+    "path": "notes/hello.md",
+    "body": "quiescence is a state",
+    "facets": [{"name": "status", "value": "draft"}],
+    "tags": ["intro"]
+  }
+}'
+```
+
+`add` **refuses a duplicate id** (exit 3, code `duplicate-document`) instead of overwriting, because
+the id is a real key. To replace a document, `document.remove` it and `document.add` the new version.
+
+#### `document.get`
+
+`--document-id demo:notes/hello` returns the stored document with its facets and tags normalised. An
+unknown id is **not an error**: the envelope is a success with no `data`.
+
+#### `document.remove`
+
+Removes a document so its id can be added again. Removing an id that is absent is a no-op and
+succeeds, so a re-ingest does not need to know what it has seen before.
+
+#### `document.search`
+
+Input is `{ "criteria": { … } }`. Every field is optional, but at least one of `text`, `kind`, `tags`
+and `facets` must be present, because empty criteria would return the whole corpus (`INVALID_INPUT`,
+exit 2). Fields combine by intersection.
+
+| Field | Type | Matches |
+|---|---|---|
+| `text` | string | full text over the document, through SQLite FTS5. Prefix search is `term*`. |
+| `kind` | string | documents of that kind |
+| `tags` | string[] | documents carrying **every** tag |
+| `facets` | `{name, value}[]` | documents matching **every** facet exactly, name and value |
+| `limit` | number | page size. Default 50. Must be positive |
+
+```bash
+data-store document.search --json '{
+  "criteria": { "text": "quiescence", "facets": [{"name": "status", "value": "draft"}] }
+}'
+```
+
+```json
+{ "hits": [ { "documentId": "demo:notes/hello", "title": "Hello", "kind": "note",
+              "path": "notes/hello.md", "rank": -0.000001 } ],
+  "total": 1, "limit": 50 }
+```
+
+- **Check `total` against `hits.length`.** `total` is everything the criteria matched before `limit`
+  applied. If it is larger than the number of hits, the answer is a page, not the whole result. A full
+  page of correct hits looks exactly like a complete answer, and this field is the only thing that
+  tells them apart.
+- `rank` is the BM25 score and is present only when full text took part. Lower is better, so sort
+  ascending. A search on kind, tags or facets alone has no `rank`.
+- Text is searched literally: hyphens and other punctuation are part of the term, not syntax. The two
+  Lucene operators people type out of habit, fuzzy or proximity `~` and boost `^`, are refused by name
+  instead of being silently misread.
+- Hits carry no body. Fetch the document with `document.get`.
+
+### Graphs
+
+A graph has an id and a name. Nodes belong to a graph by `graphId`. Edges are directed and join two
+node ids.
+
+#### `graph.create`
+
+`{ "graph": { "graphId": "deps", "graphName": "Deps" } }`. Both fields are required and non-empty. A
+second graph with the same id is refused (exit 3, code `duplicate-graph`).
+
+#### `graph.get`
+
+`--graph-id deps` returns `{ "graphId", "graphName" }`, or a success with no `data` when there is no
+such graph.
+
+#### `graph.node.add` and `graph.node.delete`
+
+```bash
+data-store graph.node.add --json '{"node":{"nodeId":"a","graphId":"deps","label":"A"}}'
+data-store graph.node.delete --node-id a
+```
+
+All three node fields are required. `graph.node.delete` takes only the node id.
+
+#### `graph.node.list`
+
+`--graph-id deps` returns `[{ "nodeId", "graphId", "label" }, …]`.
+
+#### `graph.edge.connect` and `graph.edge.list`
+
+```bash
+data-store graph.edge.connect --json '{"edge":{"edgeId":"e1","sourceNodeId":"a","targetNodeId":"b"}}'
+data-store graph.edge.list --graph-id deps
+```
+
+An edge from a node to itself is refused (exit 1, code `graph-store-error`). `graph.edge.list`
+returns `[{ "edgeId", "sourceNodeId", "targetNodeId" }, …]` for the graph.
+
+## Results, errors and exit codes
+
+The CLI, REPL and sidecar print one envelope per operation:
+
+```json
+{ "schemaVersion": "1.0.0", "correlationId": "<uuid>", "operation": "document.get",
+  "kind": "query", "status": "success", "exitCode": 0, "data": { … } }
+```
+
+On failure, `status` is `"error"` and `error` carries `{ code, message }` in place of `data`. Branch
+on `error.code`, not on the message.
+
+| Exit code | Meaning | Example `error.code` |
+|---|---|---|
+| 0 | success (including "not found" on a get) | |
+| 1 | failure: there is no project, or a store's own rule refused the request | `no-workspace`, `document-store-error`, `graph-store-error` |
+| 2 | usage: unknown operation, input of the wrong shape, unknown mode | `UNKNOWN_OPERATION`, `INVALID_INPUT` |
+| 3 | refused: a duplicate id | `duplicate-document`, `duplicate-graph` |
+
+Two layers check input. The operation's own validation catches the **shape** (a missing or mistyped
+field) and answers `INVALID_INPUT`, exit 2. The store's rules then check the **content**, and answer
+with the store's own code at exit 1: a `documentId` with no namespace, a `kind` outside the list, a
+self-edge, or `~` or `^` in search text.
+
+The CLI process exits with the same code. Over HTTP the equivalent is the status code (400 for invalid
+input, 404 for an unknown operation, 405 for a command sent with `GET`).
+
+## Where the data lives
+
+```text
+<project root>/
+└── .mvp/
+    ├── project.json
+    ├── document-store/document-store.db
+    └── graph-store/graph-store.db
+```
+
+Two separate SQLite files, one per store, each created on first use. Nothing is written beside the
+binary's own source, and a run in a project never touches another project's files. To back up or move
+the data, copy the `.mvp` directory while no `data-store` process is running.
+
+The stores are ordinary TypeDBLite databases, so the engine's change log and replication apply to
+them: see [Replication and search](../../docs/guides/replication-and-search.md).
+
+## Configuration
+
+| Setting | Effect | Default |
+|---|---|---|
+| `MVP_REPO_ROOT` | use this directory as the project root instead of searching upward | search from the working directory |
+| `DATA_STORE_PORT` | the HTTP transport's port (`0` picks a free one) | `3400` |
+
+There is no configuration file.
+
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph transports["Transports: @devx-micro/app-*"]
+    cli["CLI"]
+    repl["REPL"]
+    sidecar["JSON-NL sidecar"]
+    http["HTTP controller"]
+  end
+  runtime["CqrsToolRuntime<br/>one dispatch path"]
+  ops["operationsFor(root)<br/>document.* + graph.* descriptors"]
+  cqrs["NestJS CQRS command and query buses"]
+  docs["document-store<br/>application, then infrastructure"]
+  graphs["graph-store<br/>application, then infrastructure"]
+  nodehost["@typedblite/node-host"]
+  dbs[(".mvp/document-store<br/>.mvp/graph-store")]
+
+  cli & repl & sidecar & http --> runtime
+  runtime --> ops
+  runtime --> cqrs
+  cqrs --> docs & graphs
+  docs & graphs --> nodehost --> dbs
+```
+
+This app is the **only composition root** over the store contexts. Each context has a domain layer
+(no framework), an application layer (commands, queries and handlers on the CQRS buses) and an
+infrastructure layer (the TypeDBLite-backed repository and its runtime module). See
+[ADR-015](../../docs/architecture/adr-015-the-document-and-graph-stores-live-in-this-repository.md).
+
+| File | Role |
+|---|---|
+| [src/main.ts](src/main.ts) | the entry point: picks the transport from the first argument, runs it, closes the stores |
+| [src/app/data-store-tool.ts](src/app/data-store-tool.ts) | finds the project root, builds the operation list, creates the runtime and its `close` |
+| [src/app/data-store-runtime.module.ts](src/app/data-store-runtime.module.ts) | composes the two stores' runtime modules, each with its own `storagePath` |
+| [src/app/project-marker.ts](src/app/project-marker.ts) | the `.mvp` project marker |
+| [src/app/app.module.ts](src/app/app.module.ts) and [src/app/tool.controller.ts](src/app/tool.controller.ts) | the HTTP transport: one generic route, not one per operation |
+
+Design points worth knowing before you change anything:
+
+- **One dispatch path.** HTTP does not know how to dispatch. Its controller hands every request to the
+  same `CqrsToolRuntime` as the other transports, so an operation cannot be reachable on one transport
+  and missing on another, and a new operation is on HTTP the moment its descriptor exists.
+- **Descriptors are concatenated, not wrapped.** `data-store document.search` and the document store's
+  `document.search` are the same object, so their argument shapes cannot drift.
+- **The stores do not know where the project is.** Each takes an explicit `storagePath`. The app finds
+  the project and gives each store its directory beneath the marker.
+- **A descriptor's `kind` selects the bus**, so it must match its handler's decorator. The stores' specs
+  dispatch every operation to prove it.
+- **`close` closes both stores.** They are separate SQLite files with separate locks, and a partial
+  close leaves one held for the next run to trip over.
+- **No NestJS outside the places that need it.** NestJS is allowed in this app and the stores'
+  application and infrastructure layers, never in the runtime, session, node-host or a domain package.
+
+## Using it from code
+
+The package's entry point exports the pieces a host needs to embed the stores without a transport:
+
+```ts
+import { createDataStoreTool } from '@typedblite/data-store';
+
+const tool = await createDataStoreTool({ cwd: '/path/to/project' });
+try {
+  const envelope = await tool.runtime.dispatch('graph.get', { 'graph-id': 'deps' });
+  console.log(envelope);
+} finally {
+  await tool.close(); // closes both stores
+}
+```
+
+`createDataStoreTool` takes `{ cwd }` to skip discovery and returns `{ runtime, close }`.
+`dataStoreOperations()` returns the raw descriptors and `operationsFor(root)` the list a transport
+should expose (guarded when there is no project). `DataStoreRuntimeModule.forWorkspace(options)` is the
+Nest module for hosts that compose their own application.
+
+`dispatch` returns the same envelope the CLI prints. Always call `close`, in a `finally`.
+
+## Development
+
+Run from the workspace root.
+
+```bash
+npm exec nx -- run data-store:build       # tsc -b, then marks out/main.js executable
+npm exec nx -- run data-store:typecheck   # specs included
+npm exec nx -- run data-store:test        # builds first, then runs vitest
+```
+
+| Tests | What they prove |
+|---|---|
+| `src/app/data-store-transports.spec.ts` | unit specs beside the source |
+| `test/composition-root.test.mts` | the two stores compose, from inside the workspace |
+| `test/transports.test.mts` | each transport answers the same operations through the real buses |
+| `test/binary.test.mts` | the **built** binary, spawned from a project outside this repository: packaged assets, exit codes, the unmarked-directory message, state placed beneath the marker |
+
+`binary.test.mts` spawns `out/main.js` and never imports it, on purpose: some failures (a wrong `main`
+field, Nest aborting bootstrap with logging off and exiting with no output) are invisible in-process.
+Tests that need a project build a temporary directory with a `.mvp/project.json`; none write into the
+repository.
+
+The 80% coverage floor applies. The block in `main.ts` that only runs when the file is the process
+entry point is excluded from it and covered by `binary.test.mts` instead.
+
+The package is published to npm in the bundle with the rest of TypeDBLite, at the same version. See
+[Releasing](../../docs/development/releasing.md) and the repository's [AGENTS.md](../../AGENTS.md).
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `needs a Lean-Agile MVP project, and this directory is not one` | there is no `.mvp/project.json` in this directory or any parent. Create it ([Setting up a project](#setting-up-a-project)) or set `MVP_REPO_ROOT` |
+| `INVALID_ARGUMENTS: An operation is required` | the first argument was a flag. Put the operation first, or use a mode flag (`--repl`, `--sidecar`) alone |
+| `unknown mode '--…'`, exit 2 | a misspelt mode flag. Only `--repl`, `--sidecar`, `--cli` and `--help` are modes |
+| `Document id "…" is not namespaced`, exit 1 | a `documentId` needs a `<namespace>:` prefix, as in `demo:notes/hello` |
+| `INVALID_INPUT … needs an object 'document'` | an object argument was passed as a flag. Pass it as `--json '{"document":{…}}'` |
+| `INVALID_INPUT … needs at least one of: criteria.text, …` | `document.search` was given empty criteria. Give it something to match |
+| `duplicate-document`, exit 3 | the id exists. `document.remove` it first to replace it |
+| a search returns exactly 50 hits | compare `total` with `hits.length`. If `total` is larger, raise `limit` or narrow the criteria |
+| a facet filter finds nothing | facets are stored lower-cased and matched exactly: check name and value, not just case |
+| HTTP 405 | a command was sent with `GET`. `POST` it |
