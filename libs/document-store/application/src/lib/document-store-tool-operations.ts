@@ -1,6 +1,7 @@
 import {
   TOOL_EXIT_CODES,
   ToolRuntimeError,
+  type OperationInputSchema,
   type ToolOperationDescriptor,
 } from '@devx-micro/app-runtime';
 import type {
@@ -121,6 +122,24 @@ function tags(
 }
 
 /**
+ * 🔴 `inputSchema` restates what `validate` reads, so an agent can be offered the operation as an MCP tool
+ * (nothing without one can be). The runtime never reads it, and `document-store-tool-operations.spec.ts` proves
+ * each one agrees with its `validate`. `kind` is a plain string here because `validate` accepts any, and the
+ * schema may not promise less than it does.
+ */
+const text: OperationInputSchema = { type: 'string' };
+const documentIdInput: OperationInputSchema = {
+  type: 'object',
+  properties: { 'document-id': text },
+  required: ['document-id'],
+};
+const facetList: OperationInputSchema = {
+  type: 'array',
+  items: { type: 'object', properties: { name: text, value: text }, required: ['name', 'value'] },
+};
+const tagList: OperationInputSchema = { type: 'array', items: text };
+
+/**
  * The `document-store` tool surface, in the shape `graph-store` established.
  *
  * 🔴 Named `document.*` for the **aggregate**, not the context, so `data-store document.add` reads
@@ -140,6 +159,25 @@ export function createDocumentStoreToolOperations(): readonly ToolOperationDescr
       summary:
         'Store a document with its metadata. Facets and tags are optional, and empty is normal',
       kind: 'command',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          document: {
+            type: 'object',
+            properties: {
+              documentId: text,
+              title: text,
+              kind: text,
+              path: text,
+              body: text,
+              facets: facetList,
+              tags: tagList,
+            },
+            required: ['documentId', 'title', 'kind', 'path', 'body'],
+          },
+        },
+        required: ['document'],
+      },
       validate: (input) => {
         const document = object(input, 'document', 'document.add');
         const body = document['body'];
@@ -178,6 +216,7 @@ export function createDocumentStoreToolOperations(): readonly ToolOperationDescr
       name: 'document.get',
       summary: 'One document by id, or nothing',
       kind: 'query',
+      inputSchema: documentIdInput,
       validate: (input) => ({
         'document-id': requiredString(input, 'document-id', 'document-id', 'document.get'),
       }),
@@ -188,6 +227,7 @@ export function createDocumentStoreToolOperations(): readonly ToolOperationDescr
       summary:
         'Remove a document, so it can be added again. Removing something absent is a no-op',
       kind: 'command',
+      inputSchema: documentIdInput,
       validate: (input) => ({
         'document-id': requiredString(
           input,
@@ -204,6 +244,22 @@ export function createDocumentStoreToolOperations(): readonly ToolOperationDescr
       summary:
         'Search by full text, kind, tags and facets. Full text and tags go through FTS5; facets are an exact match',
       kind: 'query',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          criteria: {
+            type: 'object',
+            properties: {
+              text,
+              kind: text,
+              limit: { type: 'number' },
+              tags: tagList,
+              facets: facetList,
+            },
+          },
+        },
+        required: ['criteria'],
+      },
       validate: (input) => {
         const criteria = object(input, 'criteria', 'document.search');
         const limit = criteria['limit'];

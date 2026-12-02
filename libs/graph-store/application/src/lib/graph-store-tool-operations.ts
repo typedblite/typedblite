@@ -1,6 +1,7 @@
 import {
   TOOL_EXIT_CODES,
   ToolRuntimeError,
+  type OperationInputSchema,
   type ToolOperationDescriptor,
 } from '@devx-micro/app-runtime';
 import type { Graph, GraphEdge, GraphNode } from '@typedblite/graph-store-domain';
@@ -92,6 +93,18 @@ function describe(value: unknown): string {
 }
 
 /**
+ * 🔴 `inputSchema` restates what `validate` reads, so an agent can be offered the operation as an MCP tool
+ * (nothing without one can be). The runtime never reads it: it is documentation, and
+ * `graph-store-tool-operations.spec.ts` proves each one agrees with its `validate`, both ways.
+ */
+const text: OperationInputSchema = { type: 'string' };
+const graphIdInput: OperationInputSchema = {
+  type: 'object',
+  properties: { 'graph-id': text },
+  required: ['graph-id'],
+};
+
+/**
  * The `graph-store` tool surface, shared by every transport so `--help` text and REPL completion
  * come from one list.
  *
@@ -112,6 +125,17 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
       name: 'graph.create',
       summary: 'Create a named graph. The graph-id is the key replication agrees on',
       kind: 'command',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          graph: {
+            type: 'object',
+            properties: { graphId: text, graphName: text },
+            required: ['graphId', 'graphName'],
+          },
+        },
+        required: ['graph'],
+      },
       validate: (input) => {
         const graph = object(input, 'graph', 'graph.create');
         return {
@@ -127,6 +151,7 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
       name: 'graph.get',
       summary: 'One graph by id, or nothing',
       kind: 'query',
+      inputSchema: graphIdInput,
       validate: (input) => ({
         'graph-id': required(input, 'graph-id', 'graph.get'),
       }),
@@ -137,6 +162,17 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
       summary:
         'Add a node to a graph, publishing what the engine reported while writing it',
       kind: 'command',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          node: {
+            type: 'object',
+            properties: { nodeId: text, graphId: text, label: text },
+            required: ['nodeId', 'graphId', 'label'],
+          },
+        },
+        required: ['node'],
+      },
       validate: (input) => {
         const node = object(input, 'node', 'graph.node.add');
         return {
@@ -153,6 +189,11 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
       name: 'graph.node.delete',
       summary: 'Remove a node by id',
       kind: 'command',
+      inputSchema: {
+        type: 'object',
+        properties: { 'node-id': text },
+        required: ['node-id'],
+      },
       validate: (input) => ({
         'node-id': required(input, 'node-id', 'graph.node.delete'),
       }),
@@ -162,6 +203,7 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
       name: 'graph.node.list',
       summary: 'Every node in a graph',
       kind: 'query',
+      inputSchema: graphIdInput,
       validate: (input) => ({
         'graph-id': required(input, 'graph-id', 'graph.node.list'),
       }),
@@ -172,6 +214,21 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
       summary:
         'Connect two nodes with a directed edge — a relation, so role players are exercised',
       kind: 'command',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          edge: {
+            type: 'object',
+            properties: {
+              edgeId: text,
+              sourceNodeId: text,
+              targetNodeId: text,
+            },
+            required: ['edgeId', 'sourceNodeId', 'targetNodeId'],
+          },
+        },
+        required: ['edge'],
+      },
       validate: (input) => {
         const edge = object(input, 'edge', 'graph.edge.connect');
         return {
@@ -198,6 +255,7 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
       name: 'graph.edge.list',
       summary: 'Every edge in a graph',
       kind: 'query',
+      inputSchema: graphIdInput,
       validate: (input) => ({
         'graph-id': required(input, 'graph-id', 'graph.edge.list'),
       }),

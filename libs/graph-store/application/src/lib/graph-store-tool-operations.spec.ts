@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assertInputSchemaAgreesWithValidate,
   CqrsToolRuntime,
   TOOL_EXIT_CODES,
   type ToolBus,
@@ -85,6 +86,25 @@ describe('createGraphStoreToolOperations', () => {
   // at dispatch — a command declared on the query bus is found only by running every documented
   // operation. Listing is not dispatching, and a test that inspects the
   // list cannot tell the two apart.
+  describe('every operation declares an input schema that agrees with its validate', () => {
+    const examples: Record<string, Record<string, unknown>> = {
+      'graph.create': { graph: { graphId: 'g', graphName: 'G' } },
+      'graph.get': { 'graph-id': 'g' },
+      'graph.node.add': { node: { nodeId: 'n', graphId: 'g', label: 'N' } },
+      'graph.node.delete': { 'node-id': 'n' },
+      'graph.node.list': { 'graph-id': 'g' },
+      'graph.edge.connect': { edge: { edgeId: 'e', sourceNodeId: 'a', targetNodeId: 'b' } },
+      'graph.edge.list': { 'graph-id': 'g' },
+    };
+
+    for (const operation of operations) {
+      it(operation.name, () => {
+        expect(operation.inputSchema).toBeDefined();
+        assertInputSchemaAgreesWithValidate(operation, examples[operation.name]!);
+      });
+    }
+  });
+
   describe('every operation reaches a handler through the right bus', () => {
     it.each([
       ['graph.create', 'command', CreateGraphCommand],
