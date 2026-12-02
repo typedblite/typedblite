@@ -11,11 +11,11 @@ export const DEFAULT_MARKER_DIRECTORY = '.data';
 export const MARKER_DIRECTORY_ENV = 'DATA_STORE_MARKER_DIR';
 
 /**
- * What to tell someone standing outside a project, for the marker directory in use: the file to
- * create. There is no `init` command to point at, so the hint names the file itself.
+ * What to tell someone standing outside a project, for the marker directory in use: the command that
+ * creates it, and the file it writes, for a reader who would rather make it by hand.
  */
 export const hintFor = (directory: string): string =>
-  `Create ${directory}/project.json in the project root, containing {"version":1,"project":"<name>"}.`;
+  `Run \`data-store init\` in the project root, or create ${directory}/project.json containing {"version":1,"project":"<name>"}.`;
 
 /**
  * The project `data-store` serves: the generic `@devx-micro/project-marker` bound to one directory.

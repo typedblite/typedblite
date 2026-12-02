@@ -50,6 +50,31 @@ kind chooses the bus the request goes to, and over HTTP it chooses the method: q
 A project is a directory with a marker file. Create it in the project root:
 
 ```bash
+data-store init                      # the working directory
+data-store init ../my-project        # another existing directory
+data-store init --project my-project # a name other than the directory's
+```
+
+It prints one JSON line: the `root`, the `project` name, the `markerFile`, whether it was `created`, and
+whether it wrote the marker directory's `.gitignore`. Then every other command works from that
+directory or any below it.
+
+- **It is safe to run twice.** An existing marker is left exactly as it is, even with a different
+  `--project`, because the name is free text you may have edited. A damaged marker is refused, not
+  repaired.
+- **It does not create the directory** it marks: a typo in the path fails (exit 2) instead of building
+  a tree.
+- **It writes `<marker directory>/.gitignore`** that ignores the stores and tracks `project.json`, so a
+  checkout stays a project and the SQLite files stay out of version control. An existing one is not
+  touched.
+- **A directory name with spaces or a colon** cannot be a project name; pass `--project`.
+- **`DATA_STORE_MARKER_DIR`** chooses the marker directory, as it does for every command.
+- **It is a command-line command only.** It is not an operation, so it is not on the HTTP, sidecar or
+  MCP transports: a caller there cannot create a project in a directory it names.
+
+By hand, it is a file:
+
+```bash
 mkdir -p .data
 echo '{"version":1,"project":"my-project"}' > .data/project.json
 ```
@@ -90,7 +115,7 @@ In a directory with no project, `--help` still lists every operation, and runnin
 
 ```text
 `graph.get` needs a project, and this directory is not one: there is no .data/project.json here or in any parent.
-Create .data/project.json in the project root, containing {"version":1,"project":"<name>"}.
+Run `data-store init` in the project root, or create .data/project.json containing {"version":1,"project":"<name>"}.
 ```
 
 The message names the marker directory it looked for, so with another marker directory it names that
@@ -541,10 +566,11 @@ The package is published to npm in the bundle with the rest of TypeDBLite, at th
 
 | Symptom | Cause and fix |
 |---|---|
-| `needs a project, and this directory is not one` | there is no `<marker directory>/project.json` in this directory or any parent. Create it ([Setting up a project](#setting-up-a-project)), set `DATA_STORE_ROOT`, or check `DATA_STORE_MARKER_DIR` matches the project's marker |
+| `needs a project, and this directory is not one` | there is no `<marker directory>/project.json` in this directory or any parent. Run `data-store init` ([Setting up a project](#setting-up-a-project)), set `DATA_STORE_ROOT`, or check `DATA_STORE_MARKER_DIR` matches the project's marker |
 | `Invalid marker directory "…"` | `DATA_STORE_MARKER_DIR` is not one plain directory name |
 | an operation finds no data a run before found | the run used a different marker directory, so it opened different stores |
 | `INVALID_ARGUMENTS: An operation is required` | the first argument was a flag. Put the operation first, or use a mode flag (`--repl`, `--sidecar`, `--mcp`) alone |
+| `data-store init: '…' is not an existing directory`, exit 2 | the path is wrong. `init` marks a directory that exists and does not create it |
 | `unknown mode '--…'`, exit 2 | a misspelt mode flag. Only `--repl`, `--sidecar`, `--mcp`, `--cli` and `--help` are modes (`--mcp-write` is a tier of `--mcp`) |
 | `Document id "…" is not namespaced`, exit 1 | a `documentId` needs a `<namespace>:` prefix, as in `demo:notes/hello` |
 | `INVALID_INPUT … needs an object 'document'` | an object argument was passed as a flag. Pass it as `--json '{"document":{…}}'` |

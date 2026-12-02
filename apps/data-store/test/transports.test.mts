@@ -205,6 +205,12 @@ describe('data-store transports', () => {
     });
   });
 
+  it('has no init operation on the sidecar, so a transport cannot create a project', async () => {
+    const [reply] = await sidecar(root, [{ operation: 'init', input: { directory: root } }]);
+
+    assert.equal((reply!['error'] as { code: string }).code, 'UNKNOWN_OPERATION');
+  });
+
   describe('every transport gives the same answer', () => {
     it('agrees on a query across the CLI runtime, the sidecar and HTTP', async () => {
       const tool = await createDataStoreTool({ cwd: root });

@@ -16,6 +16,7 @@ import {
   runtimeOptionsFor,
   type CreateDataStoreToolOptions,
 } from './app/data-store-tool.js';
+import { runInit } from './app/init.js';
 import { runMcpStdio, type McpTier } from './app/mcp.js';
 import { markerFor, WorkspaceError } from './app/project-marker.js';
 
@@ -199,9 +200,21 @@ if (isEntryPoint()) {
 
   if (unknownMode) {
     process.stderr.write(
-      `data-store: unknown mode '${unknownMode}'. Modes are --repl, --sidecar, --mcp, or none for the HTTP API.\n`,
+      `data-store: unknown mode '${unknownMode}'. Modes are --repl, --sidecar, --mcp, or none for the HTTP API. To create a project, run: data-store init\n`,
     );
     process.exitCode = 2;
+  } else if (first === 'init') {
+    // 🔴 Not an operation: operations are reachable over HTTP, the sidecar and MCP, and an `init` there would
+    // let a caller create a project in any directory it names. Only the command line may.
+    void runInit(argv.slice(1), process.stdout, process.stderr, process.env['DATA_STORE_MARKER_DIR'] || undefined).then(
+      (code) => {
+        process.exitCode = code;
+      },
+      (error: unknown) => {
+        process.stderr.write(`data-store failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+        process.exitCode = 1;
+      },
+    );
   } else if (argv.includes('--mcp-write') && !argv.includes('--mcp')) {
     // A tier, not a mode: alone it would fall through to the CLI and be read as an operation.
     process.stderr.write('data-store: --mcp-write is a tier, not a mode: use it with --mcp.\n');
