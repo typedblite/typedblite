@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { join } from 'node:path';
 
 import {
   DEFAULT_MARKER_DIRECTORY,
@@ -27,7 +28,8 @@ describe('markerFor', () => {
 
   it('keeps the stores beneath the chosen directory', () => {
     const marker = markerFor('.acme', {});
-    expect(marker.appStatePathOf('/p', 'graph-store')).toBe('/p/.acme/graph-store');
+    // join, not a literal: the package builds the path with the host's separator.
+    expect(marker.appStatePathOf('/p', 'graph-store')).toBe(join('/p', '.acme', 'graph-store'));
   });
 
   it.each(['a/b', '..', '.', ' x', 'x\\y'])(
