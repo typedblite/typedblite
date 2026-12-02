@@ -18,7 +18,11 @@ export type ProjectStatus =
       readonly project: string;
       readonly markerVersion: number;
       readonly markerFile: string;
-      /** Whether each store has been opened yet. Stores are created by their first use, not by `init`. */
+      /**
+       * Whether each store's file exists. 🔴 Both are created together by the first command other than `init` or
+       * `status` to run in the project, even `--help` or a query, because the app opens both stores at start-up. So
+       * the two are always equal in practice, and this says whether any such command has run, not which store was used.
+       */
       readonly stores: { readonly document: boolean; readonly graph: boolean };
     }
   | {

@@ -80,8 +80,9 @@ data-store status ../my-project   # another existing directory
 ```
 
 It prints one JSON line. For a project: `initialised: true`, the `root`, the `project` name, the
-`markerVersion`, the `markerFile`, and which `stores` exist yet (a store is created by its first use,
-not by `init`). For anything else: `initialised: false`, the `directory` and the `problem`, which is
+`markerVersion`, the `markerFile`, and whether each of the two `stores` exists yet. Neither `init` nor
+`status` creates them: the first other command to run in the project does, both together, even
+`--help` or a query. For anything else: `initialised: false`, the `directory` and the `problem`, which is
 the marker package's own explanation, for a missing marker and a damaged one alike.
 
 The exit code is 0 for a project and 1 for none, so a script can write
@@ -456,7 +457,8 @@ input, 404 for an unknown operation, 405 for a command sent with `GET`).
     └── graph-store/graph-store.db
 ```
 
-Two separate SQLite files, one per store, each created on first use. Nothing is written beside the
+Two separate SQLite files, one per store, both created the first time any command other than `init` or
+`status` runs in the project (even `--help` or a query). Nothing is written beside the
 binary's own source, and a run in a project never touches another project's files. To back up or move
 the data, copy the marker directory while no `data-store` process is running.
 
