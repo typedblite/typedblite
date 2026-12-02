@@ -6,7 +6,7 @@ import {
   DocumentStoreApplicationModule,
 } from '@typedblite/document-store-application';
 import { SqliteEngine } from '@typedblite/runtime';
-import { Module, type DynamicModule } from '@nestjs/common';
+import { Module, type DynamicModule, type OnApplicationShutdown } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 
 import {
@@ -57,6 +57,7 @@ export class DocumentStoreRuntimeModule {
 
     return {
       module: DocumentStoreRuntimeModule,
+      providers: [{ provide: DocumentStoreShutdown, useValue: new DocumentStoreShutdown(database) }],
       imports: [
         CqrsModule,
         DocumentStoreApplicationModule.withRepository({
@@ -66,6 +67,20 @@ export class DocumentStoreRuntimeModule {
       ],
       exports: [DocumentStoreApplicationModule],
     };
+  }
+}
+
+/**
+ * 🔴 **Closes the store when the application closes.** This module constructs the engine, so nothing
+ * else will release it. An open SQLite file cannot be deleted on Windows (`EBUSY`), and a second
+ * root over the same directory finds it locked, so a context that closes without closing its store
+ * leaves both problems behind.
+ */
+class DocumentStoreShutdown implements OnApplicationShutdown {
+  public constructor(private readonly database: { close(): Promise<void> }) {}
+
+  public async onApplicationShutdown(): Promise<void> {
+    await this.database.close();
   }
 }
 

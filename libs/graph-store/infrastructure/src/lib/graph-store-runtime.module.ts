@@ -4,7 +4,7 @@ import {
   GRAPH_REPOSITORY,
   GraphStoreApplicationModule,
 } from '@typedblite/graph-store-application';
-import { Module, type DynamicModule } from '@nestjs/common';
+import { Module, type DynamicModule, type OnApplicationShutdown } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 
 import {
@@ -54,6 +54,10 @@ export class GraphStoreRuntimeModule {
 
     return {
       module: GraphStoreRuntimeModule,
+      // An engine the caller supplied is the caller's to close; one opened here is ours.
+      providers: options.engine
+        ? []
+        : [{ provide: GraphStoreShutdown, useValue: new GraphStoreShutdown(database) }],
       imports: [
         CqrsModule,
         GraphStoreApplicationModule.withRepository({
@@ -63,6 +67,19 @@ export class GraphStoreRuntimeModule {
       ],
       exports: [GraphStoreApplicationModule],
     };
+  }
+}
+
+/**
+ * 🔴 **Closes the store when the application closes, if this module opened it.** An open SQLite file
+ * cannot be deleted on Windows (`EBUSY`), and a second root over the same directory finds it locked,
+ * so a context that closes without closing its store leaves both problems behind.
+ */
+class GraphStoreShutdown implements OnApplicationShutdown {
+  public constructor(private readonly database: { close(): Promise<void> }) {}
+
+  public async onApplicationShutdown(): Promise<void> {
+    await this.database.close();
   }
 }
 
