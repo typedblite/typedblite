@@ -28,8 +28,8 @@ export interface InitResult {
   readonly gitignoreWritten: boolean;
 }
 
-/** `init` was used wrongly: reported as usage, exit 2, not as a failure of the tool. */
-export class InitUsageError extends Error {}
+/** A command was used wrongly: reported as usage, exit 2, not as a failure of the tool. */
+export class CommandUsageError extends Error {}
 
 /**
  * Marks a directory as a project, so every other operation can find its stores.
@@ -50,7 +50,7 @@ export async function initProject(options: InitOptions = {}): Promise<InitResult
     (entry) => entry.isDirectory(),
     () => false,
   );
-  if (!isDirectory) throw new InitUsageError(`'${root}' is not an existing directory.`);
+  if (!isDirectory) throw new CommandUsageError(`'${root}' is not an existing directory.`);
 
   const marker = markerFor(options.markerDirectory);
   // The package refuses a name holding whitespace or a colon, and a directory's own name may. Say what to do.
@@ -60,7 +60,7 @@ export async function initProject(options: InitOptions = {}): Promise<InitResult
     written = await marker.writeMarker(root, project);
   } catch (error) {
     if (error instanceof WorkspaceError && !options.project && error.code === 'invalid-project-name') {
-      throw new InitUsageError(`${error.message}\nName the project yourself: data-store init --project <name>`);
+      throw new CommandUsageError(`${error.message}\nName the project yourself: data-store init --project <name>`);
     }
     throw error;
   }
@@ -89,13 +89,13 @@ export function parseInitArguments(argv: readonly string[]): InitOptions {
     const argument = argv[index]!;
     if (argument === '--project') {
       const value = argv[(index += 1)];
-      if (!value || value.startsWith('--')) throw new InitUsageError('--project needs a name.');
-      if (project !== undefined) throw new InitUsageError('--project was given twice.');
+      if (!value || value.startsWith('--')) throw new CommandUsageError('--project needs a name.');
+      if (project !== undefined) throw new CommandUsageError('--project was given twice.');
       project = value;
     } else if (argument.startsWith('-')) {
-      throw new InitUsageError(`Unknown option '${argument}'. Usage: data-store init [directory] [--project <name>]`);
+      throw new CommandUsageError(`Unknown option '${argument}'. Usage: data-store init [directory] [--project <name>]`);
     } else if (directory !== undefined) {
-      throw new InitUsageError(`Only one directory can be initialised, and '${argument}' is a second.`);
+      throw new CommandUsageError(`Only one directory can be initialised, and '${argument}' is a second.`);
     } else {
       directory = argument;
     }
@@ -110,7 +110,7 @@ export async function runInit(argv: readonly string[], out: Writable, err: Writa
     out.write(`${JSON.stringify(result)}\n`);
     return 0;
   } catch (error) {
-    if (error instanceof InitUsageError) {
+    if (error instanceof CommandUsageError) {
       err.write(`data-store init: ${error.message}\n`);
       return 2;
     }

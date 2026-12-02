@@ -211,6 +211,12 @@ describe('data-store transports', () => {
     assert.equal((reply!['error'] as { code: string }).code, 'UNKNOWN_OPERATION');
   });
 
+  it('has no status operation on the sidecar, which would put filesystem paths in a caller\'s hands', async () => {
+    const [reply] = await sidecar(root, [{ operation: 'status', input: {} }]);
+
+    assert.equal((reply!['error'] as { code: string }).code, 'UNKNOWN_OPERATION');
+  });
+
   describe('every transport gives the same answer', () => {
     it('agrees on a query across the CLI runtime, the sidecar and HTTP', async () => {
       const tool = await createDataStoreTool({ cwd: root });

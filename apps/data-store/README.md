@@ -72,7 +72,25 @@ directory or any below it.
 - **It is a command-line command only.** It is not an operation, so it is not on the HTTP, sidecar or
   MCP transports: a caller there cannot create a project in a directory it names.
 
-By hand, it is a file:
+### Checking a project
+
+```bash
+data-store status                 # the working directory
+data-store status ../my-project   # another existing directory
+```
+
+It prints one JSON line. For a project: `initialised: true`, the `root`, the `project` name, the
+`markerVersion`, the `markerFile`, and which `stores` exist yet (a store is created by its first use,
+not by `init`). For anything else: `initialised: false`, the `directory` and the `problem`, which is
+the marker package's own explanation, for a missing marker and a damaged one alike.
+
+The exit code is 0 for a project and 1 for none, so a script can write
+`data-store status || data-store init`. Like `init` it is a command-line command only: it reports
+filesystem paths, which an HTTP or MCP caller has no business reading. It resolves the project the way
+every operation does (`DATA_STORE_ROOT`, then the working directory, walking up), so it names the
+project an operation would use.
+
+By hand, a project is a file:
 
 ```bash
 mkdir -p .data
@@ -571,6 +589,7 @@ The package is published to npm in the bundle with the rest of TypeDBLite, at th
 | an operation finds no data a run before found | the run used a different marker directory, so it opened different stores |
 | `INVALID_ARGUMENTS: An operation is required` | the first argument was a flag. Put the operation first, or use a mode flag (`--repl`, `--sidecar`, `--mcp`) alone |
 | `data-store init: '…' is not an existing directory`, exit 2 | the path is wrong. `init` marks a directory that exists and does not create it |
+| `data-store status` exits 1 | the directory is not a project, or its marker is damaged: read `problem`. `data-store init` creates one |
 | `unknown mode '--…'`, exit 2 | a misspelt mode flag. Only `--repl`, `--sidecar`, `--mcp`, `--cli` and `--help` are modes (`--mcp-write` is a tier of `--mcp`) |
 | `Document id "…" is not namespaced`, exit 1 | a `documentId` needs a `<namespace>:` prefix, as in `demo:notes/hello` |
 | `INVALID_INPUT … needs an object 'document'` | an object argument was passed as a flag. Pass it as `--json '{"document":{…}}'` |

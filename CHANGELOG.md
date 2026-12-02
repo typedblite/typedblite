@@ -11,6 +11,7 @@ they are listed here.
 - **The document and graph stores** ([ADR-015](docs/architecture/adr-015-the-document-and-graph-stores-live-in-this-repository.md)): `@typedblite/document-store-{domain,application,infrastructure}`, `@typedblite/graph-store-{domain,application,infrastructure}`, `@typedblite/persistence-domain` and the `@typedblite/data-store` binary, released with the rest of the bundle from this version. They were developed in a private repository and come here with their history.
 - **`data-store --mcp`**, an MCP server over stdio for the document and graph stores. It offers the five queries as tools, and all eleven operations with `--mcp --mcp-write`. Every document and graph operation now declares an `inputSchema`, which MCP needs and no other transport reads.
 - **`data-store init [directory] [--project <name>]`** marks a directory as a project: it writes the marker (never rewriting an existing one) and a `.gitignore` in the marker directory that keeps the stores out of version control. A command-line command only, not an operation, so no other transport can create a project. The error for an unmarked directory now points at it.
+- **`data-store status [directory]`** says whether a directory is a project: the root, the project name and which stores exist, or why it is not one. It exits 1 when it is not, so a script can run `data-store status || data-store init`. A command-line command only, like `init`.
 
 ## [0.3.4] - 2026-11-29
 
