@@ -2,7 +2,7 @@ import type { ExecutionDiagnostic } from '@typedblite/persistence-domain';
 
 /**
  * The DocumentStore bounded context's model — fixed by
- * [ADR-024](../../../../../../docs/architecture/adr-024-a-generic-document-model-on-typeqlite.md).
+ * lean-agile-os ADR-024.
  *
  * 🔴 **Generic, and the discipline is the point.** Its first consumer is this repository's own
  * documentation, which is exactly why nothing here may learn what an ADR is. The corpus survey found
@@ -205,7 +205,7 @@ export abstract class DocumentRepository {
    * Drop revision history the store cannot read back, and report what went.
    *
    * 🔴 **On the port rather than hidden in the adapter, because it has a domain guarantee to keep.**
-   * [ADR-020](../../../../../../docs/architecture/adr-020-typeqlite-change-log-and-sync-as-a-port.md)
+   * lean-agile-os ADR-020,
    * Decision 4 requires losing revisions to stay *enumerable*, so "reclaim space" is not a private
    * storage detail — it is an operation that must be shown not to lose data. A caller is entitled
    * to ask for it and to be told what it cost.

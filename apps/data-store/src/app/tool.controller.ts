@@ -30,7 +30,7 @@ import { CqrsToolRuntime } from '@devx-micro/app-runtime';
  * So there is one route, and it dispatches through the **same `CqrsToolRuntime`** the CLI, REPL and
  * sidecar use. That is a stronger form of "one dispatch path" than a hand-written route achieves:
  * a new operation is reachable over HTTP the moment its descriptor exists, and cannot be reachable
- * on the CLI but missing here. See [ADR-027](../../../../../docs/architecture/adr-027-generic-http-dispatch-for-composition-roots.md).
+ * on the CLI but missing here. See lean-agile-os ADR-027.
  *
  * 🔴 **The envelope is unwrapped**, matching `scm` and `skills`: HTTP returns `data` alone and
  * reports failure as a status code. A caller reading `.data` from the CLI reads the body directly

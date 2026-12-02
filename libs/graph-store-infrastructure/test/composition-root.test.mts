@@ -29,13 +29,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { GRAPH_REPOSITORY } from '../../application/src/lib/graph-repository.token.js';
-import { GraphStoreApplicationModule } from '../../application/src/lib/graph-store-application.module.js';
-import { GRAPH_STORE_HANDLERS } from '../../application/src/lib/graph-store-handlers.js';
+import { GRAPH_REPOSITORY } from '../../graph-store-application/src/lib/graph-repository.token.js';
+import { GraphStoreApplicationModule } from '../../graph-store-application/src/lib/graph-store-application.module.js';
+import { GRAPH_STORE_HANDLERS } from '../../graph-store-application/src/lib/graph-store-handlers.js';
 import {
   CreateGraphCommand,
   GetGraphQuery,
-} from '../../application/src/lib/graph-store-messages.js';
+} from '../../graph-store-application/src/lib/graph-store-messages.js';
 
 /** A repository that records nothing — the wiring is what is under test, not the behaviour. */
 const stubRepository = {

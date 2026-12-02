@@ -1,7 +1,7 @@
 {
-  "name": "persistence-domain",
-  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "libs/shared/persistence-domain/src",
+  "name": "typedblite-persistence-domain",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/persistence-domain/src",
   "projectType": "library",
   "tags": [
     "scope:shared",
@@ -12,10 +12,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "tsc -b tsconfig.src.json",
-        "cwd": "libs/shared/persistence-domain"
+        "cwd": "libs/persistence-domain"
       },
       "outputs": [
         "{projectRoot}/out"
+      ],
+      "dependsOn": [
+        "^build"
       ]
     },
     "typecheck": {
@@ -25,17 +28,12 @@
         "commands": [
           "tsc -p tsconfig.spec.json --noEmit"
         ],
-        "cwd": "libs/shared/persistence-domain",
+        "cwd": "libs/persistence-domain",
         "parallel": true
-      }
-    },
-    "lint": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "options": {
-        "command": "eslint .",
-        "cwd": "libs/shared/persistence-domain"
-      }
+      },
+      "dependsOn": [
+        "^build"
+      ]
     },
     "test": {
       "executor": "nx:run-commands",
@@ -44,8 +42,13 @@
       ],
       "options": {
         "command": "vitest run",
-        "cwd": "libs/shared/persistence-domain"
-      }
+        "cwd": "libs/persistence-domain"
+      },
+      "dependsOn": [
+        "typecheck",
+        "build",
+        "^build"
+      ]
     }
   }
 }

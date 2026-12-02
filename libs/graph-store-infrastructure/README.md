@@ -5,4 +5,4 @@ The TypeDBLite-backed repository for graph-store (`@typedblite/node-host`), its 
 `storagePath` (created if missing), your own `engine`, or `inMemory: true`, and never defaults to memory silently. Where
 that path lives is the composition root's choice.
 
-Part of [@typedblite/data-store](../../../apps/data-store). See the repository's [AGENTS.md](../../../AGENTS.md) for the layer rules.
+Part of [@typedblite/data-store](../../apps/data-store). See the repository's [AGENTS.md](../../AGENTS.md) for the layer rules.

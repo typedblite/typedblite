@@ -1,7 +1,7 @@
 {
-  "name": "graph-store-domain",
-  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "libs/graph-store/domain/src",
+  "name": "typedblite-graph-store-domain",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/graph-store-domain/src",
   "projectType": "library",
   "tags": [
     "scope:graph-store",
@@ -12,10 +12,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "tsc -b tsconfig.src.json",
-        "cwd": "libs/graph-store/domain"
+        "cwd": "libs/graph-store-domain"
       },
       "outputs": [
         "{projectRoot}/out"
+      ],
+      "dependsOn": [
+        "^build"
       ]
     },
     "typecheck": {
@@ -25,17 +28,12 @@
         "commands": [
           "tsc -p tsconfig.spec.json --noEmit"
         ],
-        "cwd": "libs/graph-store/domain",
+        "cwd": "libs/graph-store-domain",
         "parallel": true
-      }
-    },
-    "lint": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "options": {
-        "command": "eslint .",
-        "cwd": "libs/graph-store/domain"
-      }
+      },
+      "dependsOn": [
+        "^build"
+      ]
     },
     "test": {
       "executor": "nx:run-commands",
@@ -44,8 +42,13 @@
       ],
       "options": {
         "command": "vitest run",
-        "cwd": "libs/graph-store/domain"
-      }
+        "cwd": "libs/graph-store-domain"
+      },
+      "dependsOn": [
+        "typecheck",
+        "build",
+        "^build"
+      ]
     }
   }
 }

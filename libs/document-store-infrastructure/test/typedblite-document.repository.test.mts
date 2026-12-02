@@ -18,7 +18,6 @@ import {
   type StoredDocument,
 } from '@typedblite/document-store-domain';
 
-// Four levels up from `libs/platform/document-store/infrastructure`.
 // A snapshot of real documents from lean-agile-os (dev, Dec 1 2026), kept at their original paths so
 // each fixture's `path` below still names where it came from.
 const REPO_ROOT = join(import.meta.dirname, 'fixtures', 'corpus');

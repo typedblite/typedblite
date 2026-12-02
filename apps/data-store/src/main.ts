@@ -20,7 +20,7 @@ import { WorkspaceError } from './app/project-marker.js';
 
 /**
  * `data-store` — the DataStore product root
- * ([ADR-025](../../../../docs/architecture/adr-025-the-datastore-composition-root.md)).
+ * (lean-agile-os ADR-025).
  *
  * One binary over `document-store` and `graph-store`. Operations keep the names their contexts gave
  * them, so `data-store document.search` is `document-store`'s own `document.search` — the root

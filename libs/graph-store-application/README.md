@@ -3,4 +3,4 @@
 Commands, queries and handlers for graph-store on the NestJS CQRS buses, and the tool-operation descriptors
 (`@devx-micro/app-runtime`) every transport dispatches through.
 
-Part of [@typedblite/data-store](../../../apps/data-store). See the repository's [AGENTS.md](../../../AGENTS.md) for the layer rules.
+Part of [@typedblite/data-store](../../apps/data-store). See the repository's [AGENTS.md](../../AGENTS.md) for the layer rules.

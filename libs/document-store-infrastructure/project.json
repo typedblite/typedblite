@@ -1,7 +1,7 @@
 {
-  "name": "document-store-infrastructure",
-  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "libs/document-store/infrastructure/src",
+  "name": "typedblite-document-store-infrastructure",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/document-store-infrastructure/src",
   "projectType": "library",
   "tags": [
     "scope:document-store",
@@ -11,11 +11,14 @@
     "build": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "tsc -b tsconfig.src.json && node ../../../tools/copy-assets.mjs src/lib out/lib .typeqlite",
-        "cwd": "libs/document-store/infrastructure"
+        "command": "tsc -b tsconfig.src.json && node ../../tools/copy-file.mjs src/lib/document-store.schema.typeqlite out/lib/document-store.schema.typeqlite",
+        "cwd": "libs/document-store-infrastructure"
       },
       "outputs": [
         "{projectRoot}/out"
+      ],
+      "dependsOn": [
+        "^build"
       ]
     },
     "typecheck": {
@@ -25,17 +28,12 @@
         "commands": [
           "tsc -p tsconfig.spec.json --noEmit"
         ],
-        "cwd": "libs/document-store/infrastructure",
+        "cwd": "libs/document-store-infrastructure",
         "parallel": true
-      }
-    },
-    "lint": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "options": {
-        "command": "eslint .",
-        "cwd": "libs/document-store/infrastructure"
-      }
+      },
+      "dependsOn": [
+        "^build"
+      ]
     },
     "test": {
       "executor": "nx:run-commands",
@@ -44,11 +42,12 @@
       ],
       "options": {
         "command": "vitest run",
-        "cwd": "libs/document-store/infrastructure"
+        "cwd": "libs/document-store-infrastructure"
       },
       "dependsOn": [
         "typecheck",
-        "build"
+        "build",
+        "^build"
       ]
     }
   }

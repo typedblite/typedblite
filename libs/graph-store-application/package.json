@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/graph-store-application",
   "description": "Commands, queries, handlers and tool operations for graph-store, dispatched through the NestJS CQRS buses.",
-  "version": "0.0.1",
+  "version": "0.3.4",
   "license": "MPL-2.0",
   "keywords": [
     "typedblite",
@@ -9,14 +9,14 @@
     "application",
     "cqrs"
   ],
-  "homepage": "https://github.com/typedblite/ecosystem/tree/main/libs/graph-store/application#readme",
+  "homepage": "https://github.com/typedblite/typedblite/tree/main/libs/graph-store-application#readme",
   "bugs": {
-    "url": "https://github.com/typedblite/ecosystem/issues"
+    "url": "https://github.com/typedblite/typedblite/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/typedblite/ecosystem.git",
-    "directory": "libs/graph-store/application"
+    "url": "git+https://github.com/typedblite/typedblite.git",
+    "directory": "libs/graph-store-application"
   },
   "type": "module",
   "engines": {
@@ -36,14 +36,11 @@
   },
   "dependencies": {
     "@devx-micro/app-runtime": "^0.4.1",
-    "@typedblite/graph-store-domain": "0.0.1"
+    "@typedblite/graph-store-domain": "0.3.4"
   },
   "peerDependencies": {
-    "@nestjs/common": "^12.6.3",
-    "@nestjs/cqrs": "^12.1.3"
-  },
-  "scripts": {
-    "build": "tsc -b tsconfig.src.json"
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/cqrs": "^11.0.3"
   },
   "publishConfig": {
     "access": "public"

@@ -1,7 +1,7 @@
 {
-  "name": "document-store-application",
-  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "libs/document-store/application/src",
+  "name": "typedblite-document-store-application",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/document-store-application/src",
   "projectType": "library",
   "tags": [
     "scope:document-store",
@@ -12,10 +12,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "tsc -b tsconfig.src.json",
-        "cwd": "libs/document-store/application"
+        "cwd": "libs/document-store-application"
       },
       "outputs": [
         "{projectRoot}/out"
+      ],
+      "dependsOn": [
+        "^build"
       ]
     },
     "typecheck": {
@@ -25,17 +28,12 @@
         "commands": [
           "tsc -p tsconfig.spec.json --noEmit"
         ],
-        "cwd": "libs/document-store/application",
+        "cwd": "libs/document-store-application",
         "parallel": true
-      }
-    },
-    "lint": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "options": {
-        "command": "eslint .",
-        "cwd": "libs/document-store/application"
-      }
+      },
+      "dependsOn": [
+        "^build"
+      ]
     },
     "test": {
       "executor": "nx:run-commands",
@@ -44,8 +42,13 @@
       ],
       "options": {
         "command": "vitest run",
-        "cwd": "libs/document-store/application"
-      }
+        "cwd": "libs/document-store-application"
+      },
+      "dependsOn": [
+        "typecheck",
+        "build",
+        "^build"
+      ]
     }
   }
 }

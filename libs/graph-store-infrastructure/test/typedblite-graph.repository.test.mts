@@ -7,7 +7,7 @@
 import { beforeEach, describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import type { TypeDBLiteDatabase } from '@typedblite/node-host';
-import { GraphStoreError } from '../../domain/src/lib/graph.js';
+import { GraphStoreError } from '../../graph-store-domain/src/lib/graph.js';
 import {
   openGraphStore,
   TypeDBLiteGraphRepository,

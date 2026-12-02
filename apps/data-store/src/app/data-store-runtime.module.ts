@@ -17,7 +17,7 @@ export interface DataStoreRuntimeOptions {
 
 /**
  * `data-store` — the composition root over the store contexts
- * ([ADR-025](../../../../../docs/architecture/adr-025-the-datastore-composition-root.md)).
+ * (lean-agile-os ADR-025).
  *
  * 🔴 **It composes the runtime modules and never reaches past them.** Each module already opens its
  * own store, creates its own directory and refuses to guess a location — and

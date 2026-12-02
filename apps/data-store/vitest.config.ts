@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [swcDecoratorMetadata()],
   resolve: { alias: workspaceAliases() },
   test: {
-    ...testDefaults('data-store'),
+    ...testDefaults('typedblite-data-store'),
     include: ['src/**/*.spec.ts', 'test/**/*.test.{ts,mts}'],
   },
 });

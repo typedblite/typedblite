@@ -40,12 +40,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { DOCUMENT_STORE_HANDLERS } from '../../application/src/lib/document-store-handlers.js';
+import { DOCUMENT_STORE_HANDLERS } from '../../document-store-application/src/lib/document-store-handlers.js';
 import {
   AddDocumentCommand,
   GetDocumentQuery,
   SearchDocumentsQuery,
-} from '../../application/src/lib/document-store-messages.js';
+} from '../../document-store-application/src/lib/document-store-messages.js';
 import { namespacedId } from '@typedblite/document-store-domain';
 
 /**

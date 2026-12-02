@@ -1,5 +1,5 @@
 {
-  "name": "data-store",
+  "name": "typedblite-data-store",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/data-store/src",
   "projectType": "application",
@@ -16,6 +16,9 @@
       },
       "outputs": [
         "{projectRoot}/out"
+      ],
+      "dependsOn": [
+        "^build"
       ]
     },
     "typecheck": {
@@ -27,15 +30,10 @@
         ],
         "cwd": "apps/data-store",
         "parallel": true
-      }
-    },
-    "lint": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "options": {
-        "command": "eslint .",
-        "cwd": "apps/data-store"
-      }
+      },
+      "dependsOn": [
+        "^build"
+      ]
     },
     "test": {
       "executor": "nx:run-commands",
@@ -48,7 +46,8 @@
       },
       "dependsOn": [
         "typecheck",
-        "build"
+        "build",
+        "^build"
       ]
     }
   }

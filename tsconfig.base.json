@@ -22,7 +22,14 @@
       "@typedblite/session": ["./libs/session/src/index.ts"],
       "@typedblite/node-host": ["./libs/node-host/src/index.ts"],
       "@typedblite/notebook": ["./libs/notebook/src/index.ts"],
-      "@typedblite/debugger": ["./libs/debugger/src/index.ts"]
+      "@typedblite/debugger": ["./libs/debugger/src/index.ts"],
+      "@typedblite/persistence-domain": ["./libs/persistence-domain/src/index.ts"],
+      "@typedblite/document-store-domain": ["./libs/document-store-domain/src/index.ts"],
+      "@typedblite/document-store-application": ["./libs/document-store-application/src/index.ts"],
+      "@typedblite/document-store-infrastructure": ["./libs/document-store-infrastructure/src/index.ts"],
+      "@typedblite/graph-store-domain": ["./libs/graph-store-domain/src/index.ts"],
+      "@typedblite/graph-store-application": ["./libs/graph-store-application/src/index.ts"],
+      "@typedblite/graph-store-infrastructure": ["./libs/graph-store-infrastructure/src/index.ts"]
     }
   }
 }

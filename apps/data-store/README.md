@@ -20,4 +20,4 @@ project every operation is still listed, and running one explains that a project
 Over HTTP, queries are `GET /api/data-store/operations/<name>` and commands are `POST` to the same
 path; a command over `GET` is refused with 405.
 
-Moved here from `lean-agile-os` with its history. See the repository's [AGENTS.md](../../AGENTS.md).
+Moved here from `lean-agile-os`, by way of `typedblite/ecosystem`, with its history. See the repository's [AGENTS.md](../../AGENTS.md).
