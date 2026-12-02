@@ -414,13 +414,16 @@ const cases: Record<string, () => Promise<void>> = {
       throw new Error(`The preview never drew the query in ${expected}:\n${html}`);
     };
     // Each color below was read from the theme's files, its includes followed, by hand.
-    // VS Code 1.146's default theme, Dark 2026 → Dark Modern → Dark+ → Dark (Visual Studio).
-    assert.deepEqual(await queryRuns('#c586c0'), [
-      'match #c586c0', // keyword.control: Dark+ (longer than Dark 2026's `keyword`)
+    // VS Code 1.149's default theme, Dark 2026 → Dark Modern → Dark+ → Dark (Visual Studio).
+    // 🔴 It waits on the string's color, not a keyword's: `#a5d6ff` is Dark 2026's alone, so it appears only once the
+    // whole chain has applied. (1.149 changed Dark 2026's `keyword` rule to cover `keyword.control` too, so a keyword is
+    // `#569cd6`, Dark (Visual Studio)'s own blue, which is also what a half-loaded chain draws.)
+    assert.deepEqual(await queryRuns('#a5d6ff'), [
+      'match #569cd6', // keyword.control: Dark 2026's, which since 1.149 names it, so it beats Dark+'s `#c586c0`
       '$p #c9d1d9', // variable → variable.other.readwrite: Dark 2026's `variable.other`
-      'isa #c586c0',
+      'isa #569cd6',
       'person #4ec9b0', // type → entity.name.type: Dark+, resolved against the other block
-      'has #c586c0',
+      'has #569cd6',
       'name #c9d1d9', // property → variable.other.property: Dark 2026's `variable.other`
       '&quot;Ann&quot; #a5d6ff', // string: Dark 2026's, later than Dark (Visual Studio)'s
     ]);
