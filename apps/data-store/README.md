@@ -164,7 +164,10 @@ printf '%s\n' \
 `--mcp` serves the [Model Context Protocol](https://modelcontextprotocol.io) on stdio, so an agent can
 search documents and read graphs. Each operation is a tool, under the name it has everywhere else
 (`document.search`, `graph.node.list`), with the input schema its descriptor declares, and a call runs
-through the same dispatch as the CLI: the same validation, the same errors, the same stores.
+through the same dispatch as the CLI: the same validation, the same errors, the same stores. Some
+clients, Claude Code among them, show the names with underscores (`document_search`), because tool
+names there may hold only letters, digits, underscores and hyphens. The server registers the dotted
+names, and the client maps its own spelling back.
 
 ```bash
 claude mcp add data-store -- data-store --mcp
