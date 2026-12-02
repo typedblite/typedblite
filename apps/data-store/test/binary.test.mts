@@ -352,3 +352,103 @@ describe('the data-store binary as an MCP server', () => {
     assert.match(stderr, /--mcp/);
   });
 });
+
+/**
+ * `data-store init`, run as the process a person types it into. Spawned for the reason the rest of this file
+ * is: the first defect of the tool this one is modelled on, naming a project `.`, was reachable only by
+ * passing a relative path to a built binary.
+ */
+describe('data-store init', () => {
+  const fresh = () => mkdtempSync(join(tmpdir(), 'data-store-init-'));
+  // No DATA_STORE_ROOT: `init` must not need a project, and the helper adds one by default.
+  const init = (args: readonly string[], cwd: string, env: Record<string, string> = {}) =>
+    run(['init', ...args], cwd, { DATA_STORE_ROOT: '', ...env });
+
+  it('marks the working directory, then lets an operation run there', async () => {
+    const dir = fresh();
+    try {
+      const marked = await init([], dir);
+      assert.equal(marked.code, 0, marked.stderr);
+      assert.equal(JSON.parse(marked.stdout).created, true);
+      assert.ok(existsSync(join(dir, '.data', 'project.json')));
+
+      // Found by walking up, as every later run does: no DATA_STORE_ROOT to hide a mistake.
+      const created = await run(
+        ['graph.create', '--json', JSON.stringify({ graph: { graphId: 'g', graphName: 'G' } })],
+        dir,
+        { DATA_STORE_ROOT: '' },
+      );
+      assert.equal(created.code, 0, created.stderr);
+      const got = await run(['graph.get', '--graph-id', 'g'], dir, { DATA_STORE_ROOT: '' });
+      assert.equal(envelope(got.stdout).data.graphName, 'G');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('names the project after the directory when given `.`, not `.`', async () => {
+    const dir = fresh();
+    try {
+      const { code, stdout } = await init(['.'], dir);
+
+      assert.equal(code, 0);
+      assert.notEqual(JSON.parse(stdout).project, '.');
+      assert.match(JSON.parse(stdout).project, /^data-store-init-/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('is idempotent and keeps an edited name', async () => {
+    const dir = fresh();
+    try {
+      await init(['--project', 'first'], dir);
+      const again = await init(['--project', 'second'], dir);
+
+      assert.equal(again.code, 0);
+      assert.equal(JSON.parse(again.stdout).created, false);
+      assert.equal(JSON.parse(again.stdout).project, 'first');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('honours DATA_STORE_MARKER_DIR', async () => {
+    const dir = fresh();
+    try {
+      const { code } = await init([], dir, { DATA_STORE_MARKER_DIR: '.acme' });
+
+      assert.equal(code, 0);
+      assert.ok(existsSync(join(dir, '.acme', 'project.json')));
+      assert.equal(existsSync(join(dir, '.data')), false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a directory that does not exist, with exit 2 and nothing created', async () => {
+    const dir = fresh();
+    try {
+      const { code, stderr } = await init([join(dir, 'nope')], dir);
+
+      assert.equal(code, 2);
+      assert.match(stderr, /not an existing directory/);
+      assert.equal(existsSync(join(dir, 'nope')), false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('is what an unmarked directory is told to run', async () => {
+    const { stdout } = await run(['graph.get', '--graph-id', 'g'], bare, { DATA_STORE_ROOT: '' });
+
+    assert.match(envelope(stdout).error.message, /data-store init/);
+    assert.match(envelope(stdout).error.message, /\.data\/project\.json/);
+  });
+
+  it('is not an operation, so no other transport can create a project', async () => {
+    const help = await run(['--help'], project);
+
+    assert.doesNotMatch(help.stdout, /^\s*init\b/m);
+  });
+});
