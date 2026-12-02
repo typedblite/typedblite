@@ -1,0 +1,49 @@
+{
+  "name": "@typedblite/graph-store-infrastructure",
+  "description": "The TypeDBLite-backed repository for graph-store and the runtime module a composition root imports.",
+  "version": "0.3.4",
+  "license": "MPL-2.0",
+  "keywords": [
+    "typedblite",
+    "graph-store",
+    "infrastructure"
+  ],
+  "homepage": "https://github.com/typedblite/typedblite/tree/main/libs/graph-store/infrastructure#readme",
+  "bugs": {
+    "url": "https://github.com/typedblite/typedblite/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/typedblite/typedblite.git",
+    "directory": "libs/graph-store/infrastructure"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "files": [
+    "out",
+    "src",
+    "!src/**/*.spec.ts"
+  ],
+  "main": "./out/index.js",
+  "exports": {
+    ".": {
+      "types": "./out/index.d.ts",
+      "default": "./out/index.js"
+    }
+  },
+  "dependencies": {
+    "@typedblite/graph-store-application": "0.3.4",
+    "@typedblite/graph-store-domain": "0.3.4",
+    "@typedblite/node-host": "0.3.4",
+    "@typedblite/runtime": "0.3.4"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/cqrs": "^11.0.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

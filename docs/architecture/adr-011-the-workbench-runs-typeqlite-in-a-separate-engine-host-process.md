@@ -48,6 +48,9 @@ to Electron's Node: measured, VS Code 1.146 (Electron 43, Node 24.22) run as pla
 **D2. NestJS enters the repository, fenced into that one app.** `@typedblite/runtime` and
 `@typedblite/language` take no dependency on it (feature invariant 7). The host is **not published**
 for now. Publishing it later changes nothing else.
+**Amended 2026-12-02 by [ADR-015](adr-015-the-document-and-graph-stores-live-in-this-repository.md)
+(proposed):** NestJS may also be used in the document and graph stores' application and infrastructure layers
+and in `apps/data-store`. The runtime, the language, the session, the Node host and the CLI still take none.
 
 **D3. The host's session core replaces `TypeDBLiteSession`.** The `typedblite` CLI moves onto the
 core and its specs pass unchanged. The CLI stays a separate binary, so the published CLI does not

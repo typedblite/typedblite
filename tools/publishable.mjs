@@ -8,6 +8,14 @@ export const PUBLISHABLE = [
   { project: 'typedblite-session', dir: 'libs/session' },
   { project: 'typedblite-node-host', dir: 'libs/node-host' },
   { project: 'typedblite', dir: 'apps/cli' },
+  { project: 'persistence-domain', dir: 'libs/persistence/domain' },
+  { project: 'document-store-domain', dir: 'libs/document-store/domain' },
+  { project: 'graph-store-domain', dir: 'libs/graph-store/domain' },
+  { project: 'document-store-application', dir: 'libs/document-store/application' },
+  { project: 'graph-store-application', dir: 'libs/graph-store/application' },
+  { project: 'document-store-infrastructure', dir: 'libs/document-store/infrastructure' },
+  { project: 'graph-store-infrastructure', dir: 'libs/graph-store/infrastructure' },
+  { project: 'data-store', dir: 'apps/data-store' },
 ];
 
 // Every published manifest points here. Moving the repository is a change to this line and to the manifests,

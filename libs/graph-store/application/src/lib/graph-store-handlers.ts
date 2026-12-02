@@ -1,0 +1,124 @@
+import { Inject } from '@nestjs/common';
+import { CommandHandler, EventBus, ICommandHandler, IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { GraphNodeAddedEvent } from '@typedblite/graph-store-domain';
+import type { Graph, GraphEdge, GraphNode, GraphRepository } from '@typedblite/graph-store-domain';
+
+import {
+  AddNodeCommand,
+  ConnectNodesCommand,
+  CreateGraphCommand,
+  DeleteNodeCommand,
+  GetGraphQuery,
+  ListEdgesQuery,
+  ListNodesQuery,
+} from './graph-store-messages.js';
+import { GRAPH_REPOSITORY } from './graph-repository.token.js';
+
+@CommandHandler(CreateGraphCommand)
+export class CreateGraphHandler implements ICommandHandler<CreateGraphCommand> {
+  public constructor(
+    @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
+  ) {}
+
+  public async execute({ graph }: CreateGraphCommand): Promise<void> {
+    await this.repository.createGraph(graph);
+  }
+}
+
+@CommandHandler(AddNodeCommand)
+export class AddNodeHandler implements ICommandHandler<AddNodeCommand> {
+  public constructor(
+    @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
+    // 🔴 `@Inject(EventBus)` explicitly, NOT a bare typed parameter.
+    //
+    // Nest resolves an untokenised constructor parameter from `design:paramtypes`, which only
+    // exists when the compiler emits decorator metadata. ts-jest does; **tsx/esbuild does not**.
+    // So `private readonly eventBus: EventBus` injected fine in this context's own spec and
+    // arrived as `undefined` in the multi-process replication fixture, which runs under tsx —
+    // `TypeError: Cannot read properties of undefined (reading 'publish')`, in the one place that
+    // proves the capability by running it. An explicit token needs no metadata and works in both.
+    @Inject(EventBus) private readonly eventBus: EventBus,
+  ) {}
+
+  /**
+   * 🔴 **This is the layer ADR-021 puts the decision in.** The engine returns diagnostics; it does
+   * not publish anything, and must not — `change-stream.ts` records that the runtime avoided even
+   * the *name* `EventSource` to stay clear of the events domain. Deciding that these belong in a
+   * payload is an application concern, and it is made here.
+   *
+   * The diagnostics carry ranges and messages, never echoed source: this payload replicates, and an
+   * `insert` diagnostic quoting its statement would carry attribute values across the change stream
+   * and into whatever logs it (ADR-021 Decision 4).
+   */
+  public async execute({ node }: AddNodeCommand): Promise<void> {
+    const { diagnostics } = await this.repository.addNode(node);
+    this.eventBus.publish(
+      new GraphNodeAddedEvent(node.nodeId, node.graphId, diagnostics),
+    );
+  }
+}
+
+@CommandHandler(ConnectNodesCommand)
+export class ConnectNodesHandler implements ICommandHandler<ConnectNodesCommand> {
+  public constructor(
+    @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
+  ) {}
+
+  public async execute({ edge }: ConnectNodesCommand): Promise<void> {
+    await this.repository.connect(edge);
+  }
+}
+
+@CommandHandler(DeleteNodeCommand)
+export class DeleteNodeHandler implements ICommandHandler<DeleteNodeCommand> {
+  public constructor(
+    @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
+  ) {}
+
+  public async execute({ nodeId }: DeleteNodeCommand): Promise<void> {
+    await this.repository.deleteNode(nodeId);
+  }
+}
+
+@QueryHandler(GetGraphQuery)
+export class GetGraphHandler implements IQueryHandler<GetGraphQuery> {
+  public constructor(
+    @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
+  ) {}
+
+  public async execute({ graphId }: GetGraphQuery): Promise<Graph | undefined> {
+    return this.repository.findGraph(graphId);
+  }
+}
+
+@QueryHandler(ListNodesQuery)
+export class ListNodesHandler implements IQueryHandler<ListNodesQuery> {
+  public constructor(
+    @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
+  ) {}
+
+  public async execute({ graphId }: ListNodesQuery): Promise<readonly GraphNode[]> {
+    return this.repository.nodesOf(graphId);
+  }
+}
+
+@QueryHandler(ListEdgesQuery)
+export class ListEdgesHandler implements IQueryHandler<ListEdgesQuery> {
+  public constructor(
+    @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
+  ) {}
+
+  public async execute({ graphId }: ListEdgesQuery): Promise<readonly GraphEdge[]> {
+    return this.repository.edgesOf(graphId);
+  }
+}
+
+export const GRAPH_STORE_HANDLERS = [
+  CreateGraphHandler,
+  AddNodeHandler,
+  ConnectNodesHandler,
+  DeleteNodeHandler,
+  GetGraphHandler,
+  ListNodesHandler,
+  ListEdgesHandler,
+];

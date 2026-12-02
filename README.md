@@ -105,6 +105,10 @@ Or try it in a browser, with three examples to start from: `npm run playground`,
 | [`@typedblite/debugger`](libs/debugger/) (private) | The TypeQLite debug adapter (ADR-014): the Debug Adapter Protocol over recordings the engine host makes of each statement. The VS Code extension runs it inline. |
 | [`@typedblite/node-host`](libs/node-host/) | The Node host adapter: the database handle an application's repositories are written against, with transactions on one handle, the schema's report on open, row readers and TypeQLite literals. |
 | [`typedblite-conformance`](libs/conformance/) | TypeDB's own behavior specification vendored as Cucumber features and run against TypeDBLite as a report card. The spec lives under `spec/`; `deviations.yaml` declares intentional gaps. |
+| [`@typedblite/document-store-{domain,application,infrastructure}`](libs/document-store/domain/) | Documents with facets and tags, full-text search and replication, as a NestJS CQRS context over `@typedblite/node-host` (ADR-015). |
+| [`@typedblite/graph-store-{domain,application,infrastructure}`](libs/graph-store/domain/) | Named graphs of nodes and edges, with replication, as a NestJS CQRS context over `@typedblite/node-host` (ADR-015). |
+| [`@typedblite/persistence-domain`](libs/persistence-domain/) | The execution-diagnostic shape the stores report. Depends on nothing. |
+| [`@typedblite/data-store`](apps/data-store/) | One binary over the document and graph stores, with CLI, REPL, JSON-NL sidecar and HTTP transports. |
 | [`typedblite`](apps/cli/) | Interactive REPL, file runner (`--file`), and one-shot executor (`--exec`) for TypeQLite statements. |
 | [`@typedblite/engine-host`](apps/engine-host/) (private) | The workbench's engine host: a NestJS CQRS app that runs statements in sessions, for the graph explorer, debugger and notebook (ADR-011). In progress: the core, and the CLI, REPL, sidecar, HTTP and MCP transports (HTTP loopback only, MCP read-only by default). |
 | [`typedblite-sync-demo`](apps/sync-demo/) | Offline-first sync, shown end to end: a browser, a desktop app and an Android phone, each with its own TypeDBLite store, replicating through a TypeDBLite hub. Cut any link or stop the hub, and watch them converge. |
@@ -248,6 +252,7 @@ TypeDBLite-specific ADRs and standards live in [docs/](docs/):
 | [ADR-012](docs/architecture/adr-012-the-notebook-is-a-markdown-file-run-on-the-engine-host.md) | The TypeQLite Notebook Is a Markdown File, Run on the Engine Host |
 | [ADR-013](docs/architecture/adr-013-the-browser-notebook-runs-the-notebook-in-a-page.md) | The Browser Notebook Runs the Notebook in a Page, on WASM SQLite |
 | [ADR-014](docs/architecture/adr-014-the-debugger-replays-a-recording-of-each-statement-from-the-engine-host.md) | The TypeQLite Debugger Replays a Recording of Each Statement, Made on the Engine Host |
+| [ADR-015](docs/architecture/adr-015-the-document-and-graph-stores-live-in-this-repository.md) | The Document and Graph Stores Live in This Repository |
 
 **Standards:** [TypeDBLite Conformance Standard](docs/standards/governance/typedblite-conformance-standard.md) · [Multi-Phase Lifecycle Standard](docs/standards/governance/multi-phase-lifecycle-standard.md)
 

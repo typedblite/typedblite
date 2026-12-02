@@ -8,6 +8,9 @@
   },
   "workspaces": [
     "libs/*",
+    "libs/persistence/*",
+    "libs/document-store/*",
+    "libs/graph-store/*",
     "apps/*"
   ],
   "scripts": {
@@ -48,7 +51,7 @@
     "esbuild@0.28.2": true,
     "electron@42.11.18": true,
     "@swc/core@1.16.22": true,
-    "@vscode/vsce-sign@2.1.0": true,
-    "keytar@7.9.0": true
+    "keytar@7.9.0": true,
+    "@vscode/vsce-sign@2.1.1": true
   }
 }

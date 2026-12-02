@@ -20,7 +20,15 @@
       "typedblite-runtime",
       "typedblite-session",
       "typedblite-node-host",
-      "typedblite"
+      "typedblite",
+      "persistence-domain",
+      "document-store-domain",
+      "graph-store-domain",
+      "document-store-application",
+      "graph-store-application",
+      "document-store-infrastructure",
+      "graph-store-infrastructure",
+      "data-store"
     ],
     "projectsRelationship": "fixed",
     "releaseTag": {

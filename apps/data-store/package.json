@@ -1,0 +1,62 @@
+{
+  "name": "@typedblite/data-store",
+  "description": "One binary over the document-store and graph-store contexts, with CLI, REPL, JSON-NL sidecar and HTTP transports.",
+  "version": "0.3.4",
+  "license": "MPL-2.0",
+  "keywords": [
+    "typedblite",
+    "document-store",
+    "graph-store",
+    "cqrs",
+    "nestjs"
+  ],
+  "homepage": "https://github.com/typedblite/typedblite/tree/main/apps/data-store#readme",
+  "bugs": {
+    "url": "https://github.com/typedblite/typedblite/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/typedblite/typedblite.git",
+    "directory": "apps/data-store"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "files": [
+    "out",
+    "src",
+    "!src/**/*.spec.ts"
+  ],
+  "main": "./out/index.js",
+  "exports": {
+    ".": {
+      "types": "./out/index.d.ts",
+      "default": "./out/index.js"
+    }
+  },
+  "bin": {
+    "data-store": "./out/main.js"
+  },
+  "dependencies": {
+    "@devx-micro/app-cli": "^0.4.1",
+    "@devx-micro/app-http": "^0.4.1",
+    "@devx-micro/app-repl": "^0.4.1",
+    "@devx-micro/app-runtime": "^0.4.1",
+    "@devx-micro/app-sidecar": "^0.4.1",
+    "@devx-micro/project-marker": "^0.4.1",
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/cqrs": "^11.0.3",
+    "@nestjs/platform-express": "^11.0.0",
+    "@typedblite/document-store-application": "0.3.4",
+    "@typedblite/document-store-infrastructure": "0.3.4",
+    "@typedblite/graph-store-application": "0.3.4",
+    "@typedblite/graph-store-infrastructure": "0.3.4",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
