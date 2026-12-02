@@ -37,7 +37,7 @@ const [, , dbPath, hubUrl, prefix, expectText] = process.argv;
 const expect = Number(expectText);
 
 // The composition root holds the engine, so it can reach the change log the five-method port does
-// not expose — ADR-018's boundary stays intact.
+// not expose — ADR-002's boundary stays intact.
 const engine = new SqliteEngine(dbPath);
 const { database } = await openGraphStore({ engine });
 const repository = new TypeDBLiteGraphRepository(database);

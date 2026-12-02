@@ -1,8 +1,7 @@
 import type { ExecutionDiagnostic } from '@typedblite/persistence-domain';
 
 /**
- * The DocumentStore bounded context's model — fixed by
- * lean-agile-os ADR-024.
+ * The DocumentStore bounded context's model.
  *
  * 🔴 **Generic, and the discipline is the point.** Its first consumer is this repository's own
  * documentation, which is exactly why nothing here may learn what an ADR is. The corpus survey found
@@ -30,7 +29,7 @@ export type DocumentKind =
   | 'memory'
   | 'note';
 
-/** One piece of optional metadata, stored as `name:value` (ADR-024 D2). */
+/** One piece of optional metadata, stored as `name:value`. */
 export interface DocumentFacet {
   readonly name: string;
   readonly value: string;
@@ -44,11 +43,11 @@ export interface DocumentFacet {
  * failing to compile. A name collision that type-checks is worse than one that does not.
  */
 export interface StoredDocument {
-  /** `lean-agile-os:<local-id>` — the `@key`, and the identity replication agrees on. */
+  /** `<project>:<local-id>` — the `@key`, and the identity replication agrees on. */
   readonly documentId: string;
   readonly title: string;
   readonly kind: DocumentKind;
-  /** 🔴 Repository-relative path. **Path is data** (ADR-024 D3), not provenance. */
+  /** 🔴 Repository-relative path. **Path is data**, not provenance. */
   readonly path: string;
   readonly body: string;
   /** Zero or more. Empty is the normal case — 158 of 225 documents have none. */
@@ -68,7 +67,7 @@ export interface DocumentWriteOutcome {
  * kind of result nobody checks.
  */
 export interface DocumentSearchCriteria {
-  /** FTS5 query over the document's text. Prefix is `term*`; see the limits in ADR-024. */
+  /** FTS5 query over the document's text. Prefix is `term*`. */
   readonly text?: string;
   readonly kind?: DocumentKind;
   /** Every tag must be present. */
@@ -97,12 +96,10 @@ export const DEFAULT_SEARCH_LIMIT = 50;
  * with nothing in the response to distinguish that from a complete answer. It went unnoticed
  * because a full page of correct hits is the most convincing possible wrong answer.
  *
- * ⚠️ **This is the same rule the rest of the repository already applies in the other direction.**
- * `scm.docs.foreign` reports `scanned` so a bare `0 findings` cannot read as clean; the defect
- * gate refuses a digest covering 0 files because an empty set hashes stably and every comparison
- * would pass; every `stop-*` Skill's `ingest` step carries a `reason` so a sweep that did nothing
- * cannot read as success. *Not all of it* and *all of it* are different outcomes, and only a field
- * distinguishes them.
+ * ⚠️ **This is the same rule as a report that says how much it scanned.** A bare `0 findings` cannot
+ * read as clean unless it also says how many files it looked at, and a digest over 0 files must be
+ * refused because an empty set hashes stably and every comparison would pass. *Not all of it* and
+ * *all of it* are different outcomes, and only a field distinguishes them.
  *
  * 🔴 **The default is not the problem and raising it is not the fix.** A page size is reasonable;
  * a page that cannot be recognised as one is not. `total` is what the criteria actually matched,
@@ -204,8 +201,7 @@ export abstract class DocumentRepository {
    * Drop revision history the store cannot read back, and report what went.
    *
    * 🔴 **On the port rather than hidden in the adapter, because it has a domain guarantee to keep.**
-   * lean-agile-os ADR-020,
-   * Decision 4 requires losing revisions to stay *enumerable*, so "reclaim space" is not a private
+   * ADR-003 D4 requires losing revisions to stay *enumerable*, so "reclaim space" is not a private
    * storage detail — it is an operation that must be shown not to lose data. A caller is entitled
    * to ask for it and to be told what it cost.
    */
@@ -266,21 +262,20 @@ export class DuplicateDocumentError extends DocumentStoreError {
   }
 }
 
-/** This repository's own namespace — the default where no project marker names one. */
-export const ID_NAMESPACE = 'lean-agile-os';
+/** The namespace used where a caller names no project: a library user without a project marker. */
+export const ID_NAMESPACE = 'default';
 
 /**
- * `<project>:<local-id>` (ADR-024 D5) — `lean-agile-os:adr-024-…` here, `portfolio:planning/…` there.
+ * `<project>:<local-id>` — `docs:adr-001-…` in one project, `notes:planning/…` in another.
  *
- * 🔴 The namespace exists so federation stays possible. `singularity`'s `docs-store` ids are
- * `adr-<NNN>-<slug>` with no repository prefix, so *its* ADR-020 and *this* repository's collide by
- * number. Merging the two corpora is out of scope and may never happen — an id scheme that
- * **forecloses** it would be a decision made by accident.
+ * 🔴 The namespace exists so federation stays possible. Two projects that number their ADRs
+ * `adr-<NNN>-<slug>` with no project prefix collide by number. Merging the two corpora is out of
+ * scope and may never happen — an id scheme that **forecloses** it would be a decision made by
+ * accident.
  *
- * 🔴 **The namespace is the project the marker names, never a constant.** It was `lean-agile-os`
- * whatever the workspace, so `portfolio`'s eighty documents ingested under this repository's
- * identity (d-20260912-document-ids-carry-the-constant-namespace) — exactly the collision the
- * namespace is for, manufactured. A namespace is one segment: no colon, no blank.
+ * 🔴 **The namespace is the project the marker names, never a constant.** A constant would give
+ * every project's documents one shared identity — exactly the collision the namespace is for,
+ * manufactured. A namespace is one segment: no colon, no blank.
  */
 export function namespacedId(localId: string, namespace: string = ID_NAMESPACE): string {
   const trimmed = localId.trim();
@@ -288,7 +283,7 @@ export function namespacedId(localId: string, namespace: string = ID_NAMESPACE):
     throw new DocumentStoreError('A document needs a local id to be namespaced.');
   }
   const project = assertNamespace(namespace);
-  // Idempotent: re-namespacing an id must not produce `portfolio:portfolio:…`, which would be a
+  // Idempotent: re-namespacing an id must not produce `notes:notes:…`, which would be a
   // second identity for the same document and would replicate as one. And a local id carrying a
   // colon of its own is refused rather than doubly namespaced or, worse, mistaken for one already
   // namespaced (`docs/zeta:notes/hello` in project `zeta` collided with `docs/notes/hello`).
@@ -306,7 +301,7 @@ export const NAMESPACE_PATTERN = /^[^\s:]+$/;
  * The one rule for a namespace, applied where an id is built and where a marker's project name
  * is about to become one: a single segment, no whitespace, no colon. `namespacedId` and the
  * well-formedness check used to disagree on whitespace, so a project named `My Docs` built ids
- * the store then refused as "not namespaced" (review of d-20260912, round 1).
+ * the store then refused as "not namespaced".
  */
 export function assertNamespace(namespace: string): string {
   const project = namespace.trim();
@@ -320,11 +315,10 @@ export function assertNamespace(namespace: string): string {
 }
 
 /**
- * 🔴 **Lower-cased and trimmed, key and value both** (ADR-024 D4).
+ * 🔴 **Lower-cased and trimmed, key and value both.**
  *
- * `singularity`'s `docs-store` stores ADR status capitalised — `Accepted` — and its Nouveau index
- * makes capitalised values unqueryable, so the filter returns **nothing at all** rather than
- * erroring. A search that silently returns zero rows is indistinguishable from a corpus with no
+ * A store that keeps ADR status capitalised — `Accepted` — and indexes it case-sensitively makes
+ * capitalised values unqueryable, so the filter returns **nothing at all** rather than erroring. A search that silently returns zero rows is indistinguishable from a corpus with no
  * matches.
  *
  * FTS5's `unicode61` tokenizer folds case, so the text path here would not reproduce that. This is
@@ -393,8 +387,7 @@ export function assertDocumentIsWellFormed(document: StoredDocument): void {
       'A document needs a document-id — it is the key replication agrees on.',
     );
   }
-  // Namespaced means `<one segment>:<local id>` — any project's, not this repository's constant
-  // (d-20260912-document-ids-carry-the-constant-namespace).
+  // Namespaced means `<one segment>:<local id>` — any project's, not a constant.
   if (!/^[^\s:]+:[^\s].*/.test(document.documentId)) {
     throw new DocumentStoreError(
       `Document id "${document.documentId}" is not namespaced. Build it with namespacedId().`,

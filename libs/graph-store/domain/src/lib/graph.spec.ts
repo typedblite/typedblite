@@ -88,7 +88,7 @@ describe('graph store errors', () => {
 });
 
 describe('GraphNodeAddedEvent', () => {
-  /** ADR-021: diagnostics are *returned* by the engine and carried on the event, not emitted. */
+  /** ADR-004: diagnostics are *returned* by the engine and carried on the event, not emitted. */
   it('carries the engine diagnostics alongside the ids', () => {
     const event = new GraphNodeAddedEvent('n-1', 'g-1', []);
 

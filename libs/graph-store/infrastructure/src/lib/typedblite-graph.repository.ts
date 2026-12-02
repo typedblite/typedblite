@@ -35,7 +35,7 @@ export interface OpenGraphStoreOptions {
   readonly name?: string;
   readonly storagePath?: string;
   /**
-   * Override the default engine (ADR-018 D1). Passed straight through — this package knows nothing
+   * Override the default engine (ADR-002 D1). Passed straight through — this package knows nothing
    * about which engines exist.
    *
    * 🔴 A caller that needs the **change log** supplies its own engine and keeps a reference to it.

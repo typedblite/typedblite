@@ -22,7 +22,7 @@ const BIN = join(APP, 'out', 'main.js');
  *
  * 🔴 **"It composes" and "it composes anywhere" are different claims.** The seven tests in
  * `composition-root.test.mts` all run inside this workspace and cannot catch what this file is for:
- * MVP Workspace Init's packaged-asset defect was reachable **only** from outside, because a schema
+ * a packaged-asset defect is reachable **only** from outside, because a schema
  * resolves from the source tree here and from `dist` everywhere else.
  *
  * 🔴 **Spawned, never imported.** Two of a sibling app's three worst failures were invisible in-process — a
@@ -44,9 +44,9 @@ const run = async (
   try {
     const { stdout, stderr } = await execFileAsync(process.execPath, [BIN, ...args], {
       cwd,
-      // MVP_REPO_ROOT is an explicit root, so it would hide marker discovery. `env` adds to it, and a
-      // test of discovery passes `MVP_REPO_ROOT: ''` (an empty override counts as absent).
-      env: { ...process.env, MVP_REPO_ROOT: cwd, ...env },
+      // DATA_STORE_ROOT is an explicit root, so it would hide marker discovery. `env` adds to it, and a
+      // test of discovery passes `DATA_STORE_ROOT: ''` (an empty override counts as absent).
+      env: { ...process.env, DATA_STORE_ROOT: cwd, ...env },
     });
     return { code: 0, stdout, stderr };
   } catch (caught) {
@@ -113,7 +113,7 @@ describe('the data-store binary, run from outside this repository', () => {
    */
   it('stores and finds a document, from a project that is not this repository', async () => {
     const document = {
-      documentId: 'lean-agile-os:planning/outside/summary',
+      documentId: 'notes:planning/outside/summary',
       title: 'Written from elsewhere',
       kind: 'summary',
       path: 'docs/planning/outside/summary.md',
@@ -164,7 +164,6 @@ describe('the data-store binary, run from outside this repository', () => {
 
     assert.ok(beneathMarker.includes('document-store'));
     assert.ok(beneathMarker.includes('graph-store'));
-    assert.equal(existsSync(join(project, '.mvp')), false);
     assert.equal(
       existsSync(join(APP, '.data')),
       false,
@@ -178,7 +177,7 @@ describe('the data-store binary, run from outside this repository', () => {
    */
   it('fails a domain operation in an unmarked directory with the message naming the file to create', async () => {
     const { code, stdout, stderr } = await run(
-      ['document.get', '--document-id', 'lean-agile-os:nothing'],
+      ['document.get', '--document-id', 'notes:nothing'],
       bare,
     );
 
@@ -215,7 +214,7 @@ describe('the data-store binary, run from outside this repository', () => {
     });
     afterAll(() => rmSync(acme, { recursive: true, force: true }));
 
-    const env = { DATA_STORE_MARKER_DIR: '.acme', MVP_REPO_ROOT: '' };
+    const env = { DATA_STORE_MARKER_DIR: '.acme', DATA_STORE_ROOT: '' };
 
     it('finds the project by walking up, and keeps both stores beneath that directory', async () => {
       const created = await run(
@@ -245,7 +244,7 @@ describe('the data-store binary, run from outside this repository', () => {
     it('refuses an unusable marker directory by name, not with a stack trace', async () => {
       const { code, stderr } = await run(['--help'], acme, {
         DATA_STORE_MARKER_DIR: 'a/b',
-        MVP_REPO_ROOT: '',
+        DATA_STORE_ROOT: '',
       });
 
       assert.equal(code, 1);

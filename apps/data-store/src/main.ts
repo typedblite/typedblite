@@ -19,8 +19,7 @@ import {
 import { markerFor, WorkspaceError } from './app/project-marker.js';
 
 /**
- * `data-store` — the DataStore product root
- * (lean-agile-os ADR-025).
+ * `data-store` — the DataStore product root.
  *
  * One binary over `document-store` and `graph-store`. Operations keep the names their contexts gave
  * them, so `data-store document.search` is `document-store`'s own `document.search` — the root
@@ -34,9 +33,8 @@ import { markerFor, WorkspaceError } from './app/project-marker.js';
  * `INVALID_ARGUMENTS: An operation is required` and exit 2. The operation was right there, one
  * position further along.
  *
- * `scm` has always filtered it (`argv.filter((a) => a !== '--cli')`) because it has four transports
- * and needs the flag to choose one. This app has **one** transport, so the flag carries no meaning
- * here — but the script still passes it, and an argument that means nothing must be ignored rather
+ * An app with several transports needs the flag to choose one. This app picks its transport from
+ * the first argument, so the flag carries no meaning here — but the script still passes it, and an argument that means nothing must be ignored rather
  * than mistaken for an operation.
  *
  * Found on 2026-09-01 while writing [`docs/apps/data-store/README.md`], by running the command that page documents.
@@ -144,8 +142,8 @@ const guarded = <T>(started: Promise<T>): Promise<T | void> =>
 /**
  * 🔴 **An unrecognised mode flag is an error, not a fall-through.**
  *
- * `scm` and `skills` dispatch with an `if/else` chain ending in `else runApi()`, so **any**
- * unrecognised flag boots a web server — `--driver`, which the shared help text advertised until
+ * A dispatch written as an `if/else` chain ending in `else runApi()` boots a web server for **any**
+ * unrecognised flag — `--driver`, which the shared help text advertised until
  * 2026-09-01, and `--sidcar`, and anything else mistyped. Starting a long-lived server because a
  * flag was misspelled is the least guessable failure a CLI can have, and it is silent: the process
  * does not exit, so a script waits forever.

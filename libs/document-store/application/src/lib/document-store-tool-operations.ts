@@ -32,7 +32,7 @@ function invalid(message: string): never {
  * 🔴 Says what arrived **without echoing it**.
  *
  * A document body is the largest payload in this repository, and these payloads replicate — the
- * same reason ADR-021 D4 keeps attribute values out of execution diagnostics.
+ * same reason ADR-004 D4 keeps attribute values out of execution diagnostics.
  */
 function describe(value: unknown): string {
   if (value === undefined) return 'nothing';
@@ -121,17 +121,15 @@ function tags(
 }
 
 /**
- * The `document-store` tool surface, in the shape `graph-store` established and four contexts
- * before it use.
+ * The `document-store` tool surface, in the shape `graph-store` established.
  *
- * 🔴 Named `document.*` for the **aggregate**, not the context, so F3 reads
- * `data-store document.add` exactly as it reads `data-store graph.create`. Two contexts under one
- * product root presenting two naming dialects is the thing F1 being sequenced first was meant to
- * prevent.
+ * 🔴 Named `document.*` for the **aggregate**, not the context, so `data-store document.add` reads
+ * exactly as `data-store graph.create` does. Two contexts under one product root presenting two
+ * naming dialects is what sharing one shape prevents.
  *
  * 🔴 **`kind` selects the bus.** `dispatch` reads `kind === 'command' ? commandBus : queryBus`, so
  * a descriptor disagreeing with its handler's decorator is listed correctly by `--help` and fails
- * at dispatch — how SCM shipped four promotion-record commands on the query bus. Each `kind` below
+ * at dispatch — a command declared on the query bus is found only by calling it. Each `kind` below
  * was checked against the decorator in `document-store-handlers.ts`, and the spec **dispatches**
  * every one rather than inspecting the list.
  */

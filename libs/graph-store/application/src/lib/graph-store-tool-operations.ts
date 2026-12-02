@@ -16,15 +16,14 @@ import {
 } from './graph-store-messages.js';
 
 /**
- * 🔴 **The first context in this repository to use the descriptor's `validate` hook.**
+ * 🔴 **This context uses the descriptor's `validate` hook.**
  *
- * `scm`, `skills`, `workflow` and `workflow-engine` all coerce inside `createRequest` with
- * `str(input, key, fallback)` helpers, so a missing key becomes an empty string and fails somewhere
+ * Coercing inside `createRequest` with `str(input, key, fallback)` helpers means a missing key becomes an empty string and fails somewhere
  * downstream with no mention of the key that was absent. That is tolerable where a command takes
  * primitives; it is not tolerable here, because three of these commands take **domain objects**.
  *
- * `Graph`, `GraphNode` and `GraphEdge` are plain interfaces of required strings, so Skills'
- * `input['skill'] as Skill` cast would let `{}` type-check its way into the repository and surface
+ * `Graph`, `GraphNode` and `GraphEdge` are plain interfaces of required strings, so an
+ * `input['graph'] as Graph` cast would let `{}` type-check its way into the repository and surface
  * as a TypeQLite insert of `undefined`.
  *
  * `CqrsToolRuntime.dispatch` calls `validate` before `createRequest` and turns a `ToolRuntimeError`
@@ -93,17 +92,17 @@ function describe(value: unknown): string {
 }
 
 /**
- * The `graph-store` tool surface — the shape `scm`, `skills`, `workflow` and `workflow-engine`
- * already use, shared by every transport so `--help` text and REPL completion come from one list.
+ * The `graph-store` tool surface, shared by every transport so `--help` text and REPL completion
+ * come from one list.
  *
- * 🔴 **Named `graph.*`, for the aggregate rather than the context** (Phase 00). F3's `data-store`
- * proxies these as `data-store graph.create`; a `graph-store.*` prefix would read
- * `data-store graph-store.create`, and a rename after F3 breaks two surfaces at once.
+ * 🔴 **Named `graph.*`, for the aggregate rather than the context.** `data-store` proxies these as
+ * `data-store graph.create`; a `graph-store.*` prefix would read `data-store graph-store.create`,
+ * and a rename later breaks two surfaces at once.
  *
  * 🔴 **`kind` is not documentation — it selects the bus.** `CqrsToolRuntime.dispatch` reads
  * `kind === 'command' ? commandBus : queryBus`, so a descriptor that disagrees with its handler's
- * decorator is listed correctly by `--help` and fails at dispatch. That is exactly how SCM shipped
- * four promotion-record commands on the query bus. Each `kind` below was checked against the
+ * decorator is listed correctly by `--help` and fails at dispatch. A command declared on the
+ * query bus is found only by calling it. Each `kind` below was checked against the
  * decorator in `graph-store-handlers.ts`, and `graph-store-tool-operations.spec.ts` dispatches
  * every one of them rather than inspecting the list.
  */

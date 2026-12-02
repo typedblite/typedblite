@@ -41,14 +41,14 @@ export class AddNodeHandler implements ICommandHandler<AddNodeCommand> {
   ) {}
 
   /**
-   * 🔴 **This is the layer ADR-021 puts the decision in.** The engine returns diagnostics; it does
+   * 🔴 **This is the layer ADR-004 puts the decision in.** The engine returns diagnostics; it does
    * not publish anything, and must not — `change-stream.ts` records that the runtime avoided even
    * the *name* `EventSource` to stay clear of the events domain. Deciding that these belong in a
    * payload is an application concern, and it is made here.
    *
    * The diagnostics carry ranges and messages, never echoed source: this payload replicates, and an
    * `insert` diagnostic quoting its statement would carry attribute values across the change stream
-   * and into whatever logs it (ADR-021 Decision 4).
+   * and into whatever logs it (ADR-004 D4).
    */
   public async execute({ node }: AddNodeCommand): Promise<void> {
     const { diagnostics } = await this.repository.addNode(node);

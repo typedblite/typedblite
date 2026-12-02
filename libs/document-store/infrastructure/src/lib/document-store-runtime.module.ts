@@ -20,17 +20,17 @@ export interface DocumentStoreRuntimeOptions {
   /**
    * 🔴 **In-memory is a choice, never a default.** `TypeDBLiteDatabase.open` falls back to `':memory:'`
    * when given no location, so before this module a root that forgot one got a store that accepted
-   * every write and lost all of them at exit, silently. `graph-store` removed the same trap in
-   * F1 Phase 02; this is the same removal for the second context.
+   * every write and lost all of them at exit, silently. `graph-store` removes the same trap in the
+   * same way.
    */
   readonly inMemory?: boolean;
 }
 
 /**
- * The composable form of `document-store`, for a composition root — F3's `data-store`.
+ * The composable form of `document-store`, for a composition root such as `data-store`.
  *
- * 🔴 **It lives in a library, not an app.** `ScmRuntimeModule` sat in `apps/tooling/scm/src/app/`
- * until a second root needed it and could not reach it; the guard in
+ * 🔴 **It lives in a library, not an app.** A runtime module kept inside an app is unreachable by a
+ * second root that needs it; the guard in
  * `test/composition-root.test.mts` imports this through the package entry point for that reason.
  *
  * 🔴 **The engine is constructed here and handed to both halves.** `TypeDBLiteDatabase.open` would
@@ -43,8 +43,8 @@ export class DocumentStoreRuntimeModule {
     options: DocumentStoreRuntimeOptions = {},
   ): Promise<DynamicModule> {
     const storagePath = await resolveStorageLocation(options);
-    // An ESM package imports the ESM-only engine directly. In lean-agile-os this package was CommonJS
-    // and had to load it through a dynamic-import fallback; that seam is gone here.
+    // An ESM package imports the ESM-only engine directly. A CommonJS package would have to load it
+    // through a dynamic-import fallback; that seam does not exist here.
     const engine = new SqliteEngine(
       storagePath
         ? join(storagePath, `${options.name ?? 'document-store'}.db`)
@@ -90,8 +90,8 @@ class DocumentStoreShutdown implements OnApplicationShutdown {
  * `node:sqlite` and LevelDB both refuse to create a parent directory and fail differently — LevelDB
  * reports `store-location-missing`, SQLite says only *"unable to open database file"*, with no path
  * and no hint. A composition root that made those directories itself would have to repeat the
- * calls, and every new root would have to know to. `graph-store` moved the guarantee into its
- * module in F1 Phase 02; this does the same, so F3 inherits it from both contexts it proxies.
+ * calls, and every new root would have to know to. `graph-store` keeps the guarantee in its
+ * module the same way, so a root inherits it from both contexts.
  */
 async function resolveStorageLocation(
   options: DocumentStoreRuntimeOptions,

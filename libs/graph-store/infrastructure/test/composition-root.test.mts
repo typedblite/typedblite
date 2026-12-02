@@ -3,7 +3,7 @@
 // no longer exists: every suite runs under Vitest, with SWC supplying the `emitDecoratorMetadata`
 // esbuild cannot and Node's real resolution supplying `node:sqlite`. The *reasoning* is kept
 // because it is why the replacement had to satisfy both constraints at once, not because the
-// split it describes is still real. See ADR-028.
+// split it describes is still real.
 /**
  * The `graph-store` composition root, resolved under **tsx**.
  *
@@ -66,7 +66,7 @@ describe('the graph-store composition root wires every handler', () => {
         const handler = context.get(Handler) as Record<string, unknown>;
         assert.ok(handler, `${Handler.name} did not resolve at all`);
 
-        // 🔴 The assertion that would have failed before Phase 03's fix. Nest happily constructs a
+        // 🔴 The assertion that would have failed before the fix. Nest happily constructs a
         // handler with an unresolved dependency and hands it back looking fine; the failure only
         // appears when something calls a method on it. Reading the fields is what makes it eager.
         for (const [property, value] of Object.entries(handler)) {
@@ -88,10 +88,9 @@ describe('the graph-store composition root wires every handler', () => {
  * 🔴 **Composed the way an outside root composes it.**
  *
  * The import below goes through the **package entry point**, not a relative path, and that is the
- * assertion. `ScmRuntimeModule` lived in `apps/tooling/scm/src/app/` and was perfectly importable
- * from inside its own app right up until a second root needed it; a relative import here would
- * pass while the export was missing and prove nothing. F3's `data-store` will reach this module
- * exactly this way.
+ * assertion. A module kept inside an app is perfectly importable from inside that app right up until
+ * a second root needs it; a relative import here would pass while the export was missing and prove
+ * nothing. `data-store` reaches this module exactly this way.
  */
 describe('GraphStoreRuntimeModule composes from outside the context', () => {
   it('resolves every handler through the package entry point, with no undefined dependency', async () => {

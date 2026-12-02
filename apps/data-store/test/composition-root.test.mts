@@ -3,7 +3,7 @@
 // no longer exists: every suite runs under Vitest, with SWC supplying the `emitDecoratorMetadata`
 // esbuild cannot and Node's real resolution supplying `node:sqlite`. The *reasoning* is kept
 // because it is why the replacement had to satisfy both constraints at once, not because the
-// split it describes is still real. See ADR-028.
+// split it describes is still real.
 /**
  * The `data-store` composition root — both surfaces, one bus.
  *
@@ -37,7 +37,7 @@ async function markedDirectory(): Promise<string> {
 }
 
 const DOCUMENT = {
-  documentId: 'lean-agile-os:planning/proxied/summary',
+  documentId: 'notes:planning/proxied/summary',
   title: 'Proxied',
   kind: 'summary',
   path: 'docs/planning/proxied/summary.md',
@@ -50,7 +50,7 @@ describe('the data-store operation surface', () => {
   const operations = dataStoreOperations();
 
   /**
-   * 🔴 ADR-025 D3 calls collision safety *structural* — every prefix is an aggregate name. This
+   * 🔴 Collision safety is *structural* — every prefix is an aggregate name. This
    * asserts it rather than trusting it, and is what a third context would trip.
    */
   it('has no duplicate operation names across the two contexts', () => {
@@ -80,7 +80,7 @@ describe('the data-store operation surface', () => {
     assert.equal(names.size, 11);
   });
 
-  // ADR-025 D2: the root concatenates and does not repack, so the descriptor a transport reaches is
+  // The root concatenates and does not repack, so the descriptor a transport reaches is
   // the context's own object — the reason an argument shape cannot drift across the proxy.
   it('exposes each context descriptor unchanged, not a wrapper', () => {
     const own = createDocumentStoreToolOperations().find(
@@ -142,7 +142,6 @@ describe('the data-store composition root', () => {
     try {
       assert.ok(existsSync(join(root, '.data', 'document-store')));
       assert.ok(existsSync(join(root, '.data', 'graph-store')));
-      assert.equal(existsSync(join(root, '.mvp')), false);
     } finally {
       await tool.close();
       await rm(root, { recursive: true, force: true });
@@ -182,8 +181,8 @@ describe('the data-store composition root', () => {
    */
   it('lists every operation in an unmarked directory and fails one with a workspace error', async () => {
     const empty = await mkdtemp(join(tmpdir(), 'data-store-unmarked-'));
-    const previous = process.env['MVP_REPO_ROOT'];
-    process.env['MVP_REPO_ROOT'] = empty;
+    const previous = process.env['DATA_STORE_ROOT'];
+    process.env['DATA_STORE_ROOT'] = empty;
 
     const tool = await createDataStoreTool();
     try {
@@ -197,8 +196,8 @@ describe('the data-store composition root', () => {
       assert.match(envelope.error?.message ?? '', /\.data\/project\.json/);
     } finally {
       await tool.close();
-      if (previous === undefined) delete process.env['MVP_REPO_ROOT'];
-      else process.env['MVP_REPO_ROOT'] = previous;
+      if (previous === undefined) delete process.env['DATA_STORE_ROOT'];
+      else process.env['DATA_STORE_ROOT'] = previous;
       await rm(empty, { recursive: true, force: true });
     }
   });
