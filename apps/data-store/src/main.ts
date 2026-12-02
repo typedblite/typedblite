@@ -16,6 +16,7 @@ import {
   runtimeOptionsFor,
   type CreateDataStoreToolOptions,
 } from './app/data-store-tool.js';
+import { runMcpStdio, type McpTier } from './app/mcp.js';
 import { markerFor, WorkspaceError } from './app/project-marker.js';
 
 /**
@@ -76,6 +77,27 @@ export async function runSidecar(
   const tool = await createDataStoreTool(options);
   try {
     await runJsonLinesDriver(tool.runtime, input, output);
+  } finally {
+    await tool.close();
+  }
+}
+
+/**
+ * MCP over stdio: each operation is a tool. Read-only unless `tier` is `'write'`, which is `--mcp --mcp-write`
+ * on the command line.
+ */
+export async function runMcp(
+  input: Readable = process.stdin,
+  output: Writable = process.stdout,
+  options?: CreateDataStoreToolOptions & { readonly tier?: McpTier },
+): Promise<void> {
+  const tool = await createDataStoreTool(options);
+  try {
+    await runMcpStdio(
+      { runtime: tool.runtime, operations: tool.operations, tier: options?.tier ?? 'read' },
+      input,
+      output,
+    );
   } finally {
     await tool.close();
   }
@@ -150,7 +172,7 @@ const guarded = <T>(started: Promise<T>): Promise<T | void> =>
  *
  * Here, no argv boots the API and a `--flag` that is not a known mode is refused by name.
  */
-const MODES = ['--repl', '--sidecar', '--cli', '--help', '-h'] as const;
+const MODES = ['--repl', '--sidecar', '--mcp', '--mcp-write', '--cli', '--help', '-h'] as const;
 
 /**
  * The ES-module form of `require.main === module`: this file is the one Node was asked to run. The
@@ -177,9 +199,15 @@ if (isEntryPoint()) {
 
   if (unknownMode) {
     process.stderr.write(
-      `data-store: unknown mode '${unknownMode}'. Modes are ${MODES.slice(0, 3).join(', ')}, or none for the HTTP API.\n`,
+      `data-store: unknown mode '${unknownMode}'. Modes are --repl, --sidecar, --mcp, or none for the HTTP API.\n`,
     );
     process.exitCode = 2;
+  } else if (argv.includes('--mcp-write') && !argv.includes('--mcp')) {
+    // A tier, not a mode: alone it would fall through to the CLI and be read as an operation.
+    process.stderr.write('data-store: --mcp-write is a tier, not a mode: use it with --mcp.\n');
+    process.exitCode = 2;
+  } else if (argv.includes('--mcp')) {
+    void guarded(runMcp(process.stdin, process.stdout, { tier: argv.includes('--mcp-write') ? 'write' : 'read' }));
   } else if (argv.includes('--repl')) void guarded(runRepl());
   else if (argv.includes('--sidecar')) void guarded(runSidecar());
   else if (argv.length === 0) void guarded(runApi());

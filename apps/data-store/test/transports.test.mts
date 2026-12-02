@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { DEFAULT_SEARCH_LIMIT } from '@typedblite/document-store-domain';
 import { createDataStoreTool } from '../src/app/data-store-tool.js';
-import { runApi, runSidecar } from '../src/main.js';
+import { runApi, runMcp, runSidecar } from '../src/main.js';
 
 async function markedDirectory(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'data-store-transports-'));
@@ -221,5 +221,93 @@ describe('data-store transports', () => {
         await tool.close();
       }
     });
+  });
+});
+
+/** Raw JSON-RPC over the streams `runMcp` is given, with no client library between. */
+async function mcp(
+  root: string,
+  tier: 'read' | 'write' | undefined,
+  calls: readonly Record<string, unknown>[],
+): Promise<Record<string, any>[]> {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const collected: string[] = [];
+  output.on('data', (chunk) => collected.push(String(chunk)));
+
+  const finished = runMcp(input, output, { cwd: root, ...(tier ? { tier } : {}) });
+  const initialize = {
+    jsonrpc: '2.0',
+    id: 0,
+    method: 'initialize',
+    params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 't', version: '0' } },
+  };
+  for (const message of [initialize, { jsonrpc: '2.0', method: 'notifications/initialized' }, ...calls]) {
+    input.write(`${JSON.stringify(message)}\n`);
+  }
+  // Closing the input is what ends the server, so the replies are all in once `finished` settles.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  input.end();
+  await finished;
+
+  return collected
+    .join('')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as Record<string, any>);
+}
+
+describe('data-store MCP transport', () => {
+  let root: string;
+
+  beforeAll(async () => {
+    root = await markedDirectory();
+  });
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('serves the read tier unless a tier is given, and ends when its input does', async () => {
+    const replies = await mcp(root, undefined, [{ jsonrpc: '2.0', id: 1, method: 'tools/list' }]);
+    const listed = replies.find((reply) => reply['id'] === 1)!;
+
+    assert.deepEqual(
+      listed['result'].tools.map((tool: { name: string }) => tool.name).sort(),
+      ['document.get', 'document.search', 'graph.edge.list', 'graph.get', 'graph.node.list'],
+    );
+  });
+
+  it('answers a call with the same data the sidecar does', async () => {
+    await sidecar(root, [
+      { operation: 'graph.create', input: { graph: { graphId: 'same', graphName: 'Same' } } },
+    ]);
+    const viaSidecar = (
+      await sidecar(root, [{ operation: 'graph.get', input: { 'graph-id': 'same' } }])
+    )[0]!;
+    const replies = await mcp(root, 'read', [
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'graph.get', arguments: { 'graph-id': 'same' } } },
+    ]);
+    const called = replies.find((reply) => reply['id'] === 2)!;
+
+    assert.deepEqual(JSON.parse(called['result'].content[0].text), viaSidecar['data']);
+  });
+
+  it('lets the write tier add what the read tier refuses', async () => {
+    const add = {
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'graph.create', arguments: { graph: { graphId: 'w', graphName: 'W' } } },
+    };
+    const refused = (await mcp(root, 'read', [add])).find((reply) => reply['id'] === 3)!;
+    assert.equal(refused['result'].isError, true);
+    assert.equal(
+      (await sidecar(root, [{ operation: 'graph.get', input: { 'graph-id': 'w' } }]))[0]!['data'],
+      undefined,
+      'a refused write must not have reached the store',
+    );
+
+    const allowed = (await mcp(root, 'write', [add])).find((reply) => reply['id'] === 3)!;
+    assert.equal(allowed['result'].isError, undefined);
   });
 });

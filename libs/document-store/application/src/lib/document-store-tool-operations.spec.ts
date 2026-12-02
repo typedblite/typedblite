@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assertInputSchemaAgreesWithValidate,
   CqrsToolRuntime,
   TOOL_EXIT_CODES,
   type ToolBus,
@@ -78,6 +79,31 @@ describe('createDocumentStoreToolOperations', () => {
   // 🔴 dispatch selects the bus from descriptor.kind, so a descriptor disagreeing with its
   // handler's decorator is listed correctly by --help and fails at dispatch. Listing is not
   // dispatching, and a test that inspects the list cannot tell them apart.
+  describe('every operation declares an input schema that agrees with its validate', () => {
+    const document = {
+      documentId: 'demo:a',
+      title: 'A',
+      kind: 'note',
+      path: 'a.md',
+      body: '',
+      facets: [{ name: 'status', value: 'draft' }],
+      tags: ['x'],
+    };
+    const examples: Record<string, Record<string, unknown>> = {
+      'document.add': { document },
+      'document.get': { 'document-id': 'demo:a' },
+      'document.remove': { 'document-id': 'demo:a' },
+      'document.search': { criteria: { text: 'a' } },
+    };
+
+    for (const operation of operations) {
+      it(operation.name, () => {
+        expect(operation.inputSchema).toBeDefined();
+        assertInputSchemaAgreesWithValidate(operation, examples[operation.name]!);
+      });
+    }
+  });
+
   describe('every operation reaches a handler through the right bus', () => {
     it.each([
       ['document.add', 'command', AddDocumentCommand],

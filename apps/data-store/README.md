@@ -2,8 +2,8 @@
 
 One binary over the **document store** and the **graph store**. It stores documents (with full-text
 search) and graphs (nodes and directed edges) in embedded SQLite files beneath your project, and
-exposes the same eleven operations over four transports: a one-shot CLI, a REPL, a newline-delimited
-JSON sidecar and an HTTP API.
+exposes the same eleven operations over five transports: a one-shot CLI, a REPL, a newline-delimited
+JSON sidecar, an HTTP API and an MCP server for agents.
 
 ```bash
 npx nx build data-store
@@ -108,6 +108,7 @@ Which transport runs is decided by the first argument.
 | `main.js <operation> [arguments]` | CLI (one operation) | exits with the result's exit code |
 | `main.js --repl` | interactive REPL | until `exit` or `quit` |
 | `main.js --sidecar` | newline-delimited JSON on stdin and stdout | until stdin closes |
+| `main.js --mcp` | MCP server on stdio, read-only; add `--mcp-write` for the commands | until stdin closes |
 | `main.js` (no arguments) | HTTP API | until stopped |
 | `main.js --help` | operation list | exits |
 
@@ -157,6 +158,36 @@ printf '%s\n' \
 
 `input` takes the same keys as the CLI: `"graph-id"` for the scalar operations, `"graph"`,
 `"document"` and so on for the object ones.
+
+### MCP
+
+`--mcp` serves the [Model Context Protocol](https://modelcontextprotocol.io) on stdio, so an agent can
+search documents and read graphs. Each operation is a tool, under the name it has everywhere else
+(`document.search`, `graph.node.list`), with the input schema its descriptor declares, and a call runs
+through the same dispatch as the CLI: the same validation, the same errors, the same stores.
+
+```bash
+claude mcp add data-store -- data-store --mcp
+```
+
+or, in any client's configuration (from a checkout, use `node apps/data-store/out/main.js` as the command):
+
+```json
+{ "mcpServers": { "data-store": { "command": "data-store", "args": ["--mcp"] } } }
+```
+
+The client starts it from the project's directory, which is how the marker is found; set
+`DATA_STORE_ROOT` in the entry's `env` if it does not.
+
+**It is read-only unless you ask.** A store holds real documents, so `--mcp` offers the five queries
+(`document.get`, `document.search`, `graph.get`, `graph.node.list`, `graph.edge.list`) and refuses a
+command by name. `--mcp --mcp-write` offers all eleven. The line is each operation's `kind`, so a
+command added later is write-tier without anyone remembering to list it. `--mcp-write` alone is
+refused (exit 2): it is a tier, not a mode.
+
+A failed call is an error result whose text is JSON with the operation's `code` and `message`
+(`INVALID_INPUT`, and so on), as in the other transports. stdout carries the protocol and nothing
+else; a start-up failure is written to stderr. Only stdio is served: there is no MCP over HTTP.
 
 ### HTTP
 
@@ -405,6 +436,7 @@ flowchart TB
     repl["REPL"]
     sidecar["JSON-NL sidecar"]
     http["HTTP controller"]
+    mcp["MCP server (stdio)"]
   end
   runtime["CqrsToolRuntime<br/>one dispatch path"]
   ops["operationsFor(root)<br/>document.* + graph.* descriptors"]
@@ -414,7 +446,7 @@ flowchart TB
   nodehost["@typedblite/node-host"]
   dbs[(".data/document-store<br/>.data/graph-store")]
 
-  cli & repl & sidecar & http --> runtime
+  cli & repl & sidecar & http & mcp --> runtime
   runtime --> ops
   runtime --> cqrs
   cqrs --> docs & graphs
@@ -509,8 +541,8 @@ The package is published to npm in the bundle with the rest of TypeDBLite, at th
 | `needs a project, and this directory is not one` | there is no `<marker directory>/project.json` in this directory or any parent. Create it ([Setting up a project](#setting-up-a-project)), set `DATA_STORE_ROOT`, or check `DATA_STORE_MARKER_DIR` matches the project's marker |
 | `Invalid marker directory "…"` | `DATA_STORE_MARKER_DIR` is not one plain directory name |
 | an operation finds no data a run before found | the run used a different marker directory, so it opened different stores |
-| `INVALID_ARGUMENTS: An operation is required` | the first argument was a flag. Put the operation first, or use a mode flag (`--repl`, `--sidecar`) alone |
-| `unknown mode '--…'`, exit 2 | a misspelt mode flag. Only `--repl`, `--sidecar`, `--cli` and `--help` are modes |
+| `INVALID_ARGUMENTS: An operation is required` | the first argument was a flag. Put the operation first, or use a mode flag (`--repl`, `--sidecar`, `--mcp`) alone |
+| `unknown mode '--…'`, exit 2 | a misspelt mode flag. Only `--repl`, `--sidecar`, `--mcp`, `--cli` and `--help` are modes (`--mcp-write` is a tier of `--mcp`) |
 | `Document id "…" is not namespaced`, exit 1 | a `documentId` needs a `<namespace>:` prefix, as in `demo:notes/hello` |
 | `INVALID_INPUT … needs an object 'document'` | an object argument was passed as a flag. Pass it as `--json '{"document":{…}}'` |
 | `INVALID_INPUT … needs at least one of: criteria.text, …` | `document.search` was given empty criteria. Give it something to match |
@@ -518,3 +550,4 @@ The package is published to npm in the bundle with the rest of TypeDBLite, at th
 | a search returns exactly 50 hits | compare `total` with `hits.length`. If `total` is larger, raise `limit` or narrow the criteria |
 | a facet filter finds nothing | facets are stored lower-cased and matched exactly: check name and value, not just case |
 | HTTP 405 | a command was sent with `GET`. `POST` it |
+| an MCP call says `not available in the read tier` | the tool is a command. Start with `--mcp --mcp-write` if the agent should write |

@@ -12,6 +12,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
 const execFileAsync = promisify(execFile);
 const APP = join(import.meta.dirname, '..');
@@ -251,5 +253,102 @@ describe('the data-store binary, run from outside this repository', () => {
       assert.match(stderr, /DATA_STORE_MARKER_DIR/);
       assert.doesNotMatch(stderr, /at Object\./);
     });
+  });
+});
+
+/**
+ * MCP over stdio, against the real binary: the protocol is the process's stdout, so a stray byte there
+ * (a log line, a Nest banner) breaks the client, and only a spawned process can show that.
+ */
+describe('the data-store binary as an MCP server', () => {
+  const connect = async (args: readonly string[], cwd: string) => {
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [BIN, ...args],
+      cwd,
+      env: { ...(process.env as Record<string, string>), DATA_STORE_ROOT: cwd },
+      stderr: 'pipe',
+    });
+    const client = new Client({ name: 'binary-test', version: '0.0.0' });
+    await client.connect(transport);
+    return client;
+  };
+  const text = (result: unknown): string =>
+    ((result as { content: { text: string }[] }).content)[0]!.text;
+
+  it('offers the queries by default and refuses a command', async () => {
+    const client = await connect(['--mcp'], project);
+    try {
+      const { tools } = await client.listTools();
+      assert.deepEqual(
+        tools.map((tool) => tool.name).sort(),
+        ['document.get', 'document.search', 'graph.edge.list', 'graph.get', 'graph.node.list'],
+      );
+
+      const refused = await client.callTool({ name: 'graph.create', arguments: {} });
+      assert.equal(refused.isError, true);
+      assert.match(text(refused), /--mcp-write/);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('writes and reads back through the same stores with --mcp-write', async () => {
+    const client = await connect(['--mcp', '--mcp-write'], project);
+    try {
+      const { tools } = await client.listTools();
+      assert.equal(tools.length, 11);
+
+      const created = await client.callTool({
+        name: 'graph.create',
+        arguments: { graph: { graphId: 'mcp', graphName: 'Over MCP' } },
+      });
+      assert.equal(created.isError, undefined, text(created));
+
+      const got = await client.callTool({ name: 'graph.get', arguments: { 'graph-id': 'mcp' } });
+      assert.equal(JSON.parse(text(got)).graphName, 'Over MCP');
+    } finally {
+      await client.close();
+    }
+
+    // The CLI sees what the agent wrote: one set of stores, one dispatch path.
+    const viaCli = await run(['graph.get', '--graph-id', 'mcp'], project);
+    assert.equal(envelope(viaCli.stdout).data.graphName, 'Over MCP');
+  });
+
+  it('answers an invalid call with the operation\'s own error code', async () => {
+    const client = await connect(['--mcp'], project);
+    try {
+      const result = await client.callTool({ name: 'document.search', arguments: { criteria: {} } });
+      assert.equal(result.isError, true);
+      assert.equal(JSON.parse(text(result)).code, 'INVALID_INPUT');
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('explains an unmarked directory when a tool is called, as every other transport does', async () => {
+    const client = await connect(['--mcp'], bare);
+    try {
+      const result = await client.callTool({ name: 'graph.get', arguments: { 'graph-id': 'g' } });
+      assert.equal(result.isError, true);
+      assert.match(text(result), /not one|project\.json/);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('refuses --mcp-write on its own, as a tier and not a mode', async () => {
+    const { code, stderr } = await run(['--mcp-write'], project);
+
+    assert.equal(code, 2);
+    assert.match(stderr, /--mcp-write is a tier, not a mode/);
+  });
+
+  it('names --mcp among the modes when one is misspelt', async () => {
+    const { code, stderr } = await run(['--mpc'], project);
+
+    assert.equal(code, 2);
+    assert.match(stderr, /--mcp/);
   });
 });

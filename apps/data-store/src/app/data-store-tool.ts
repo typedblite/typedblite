@@ -22,6 +22,8 @@ import {
 
 export interface DataStoreTool {
   readonly runtime: CqrsToolRuntime;
+  /** The list `runtime` was built from. The runtime never reads a descriptor's `inputSchema`; MCP does. */
+  readonly operations: readonly ToolOperationDescriptor[];
   /**
    * 🔴 **Closes both stores.** `<marker>/document-store/` and `<marker>/graph-store/` are separate SQLite
    * files with separate locks, so a root that opened both holds both. A partial close leaves one
@@ -141,12 +143,14 @@ export async function createDataStoreTool(
     { logger: false, abortOnError: false },
   );
 
+  const operations = operationsFor(root, marker);
   return {
     runtime: new CqrsToolRuntime({
       commandBus: application.get(CommandBus),
       queryBus: application.get(QueryBus),
-      operations: operationsFor(root, marker),
+      operations,
     }),
+    operations,
     close: () => application.close(),
   };
 }

@@ -9,6 +9,7 @@ they are listed here.
 
 ### Added
 - **The document and graph stores** ([ADR-015](docs/architecture/adr-015-the-document-and-graph-stores-live-in-this-repository.md)): `@typedblite/document-store-{domain,application,infrastructure}`, `@typedblite/graph-store-{domain,application,infrastructure}`, `@typedblite/persistence-domain` and the `@typedblite/data-store` binary, released with the rest of the bundle from this version. They were developed in a private repository and come here with their history.
+- **`data-store --mcp`**, an MCP server over stdio for the document and graph stores. It offers the five queries as tools, and all eleven operations with `--mcp --mcp-write`. Every document and graph operation now declares an `inputSchema`, which MCP needs and no other transport reads.
 
 ## [0.3.4] - 2026-11-29
 
