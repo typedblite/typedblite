@@ -23,6 +23,22 @@ features: [doc-ingest, doc-graph-explorer, doc-graph-docs]
 This document holds what a feature document cannot: **what each feature is, the order, the shared decisions,
 and the questions that are the founder's.** Each feature gets its own feature document when it starts.
 
+## The model (the founder's, 2026-12-02)
+
+- The **document store** keeps each `.md` file's content, full-text searched (FTS5).
+- The **graph store** is a **projection of the documents' links and references**. It holds nothing the documents
+  do not say, and it can be rebuilt from them.
+- **Both are indexed by the metadata in the document's front matter**: a document and its node answer to the
+  same `kind`, `status`, `date`, `tags` and references, so a filter means the same in a search and in the graph.
+
+```mermaid
+flowchart LR
+  md[".md file<br/>front matter + body"] -->|body| docs["document store<br/>FTS over the content"]
+  md -->|front matter| docs
+  md -->|links + references| graph["graph store<br/>nodes and edges"]
+  md -->|front matter| graph
+```
+
 ## What exists today (verified on disk 2026-12-02)
 
 | Thing | State |
@@ -40,9 +56,10 @@ and the questions that are the founder's.** Each feature gets its own feature do
 1. **No way to list.** `document.search` refuses empty criteria, and there is no `graph.list`. "Run against any
    data-store" needs to enumerate what is in it. The downstream application gets by with one search per `kind`,
    which is workable for documents and impossible for graphs.
-2. **A graph store too thin to say what a link means.** A documentation graph has several kinds of edge
-   (`supersedes`, `amends`, `links to`, `implements`) and several kinds of node. With an unlabelled edge and a
-   label-only node, the explorer can draw a documentation graph but not read it.
+2. **A graph store too thin to be indexed by front matter.** A node has only a `label` and an edge has none, so
+   the graph cannot carry the metadata the model says indexes it, and cannot tell `supersedes` from `links to`.
+   Either the node carries the same metadata as its document, or every graph query joins back to the document
+   store (decision 1).
 
 Both are small changes to the data-store, and both are decisions (see *Decisions owed*).
 
@@ -64,7 +81,8 @@ does, and what is carried over:
 | **Everything under `docs/` is in**; the exclusion list is short, each entry says why (`node_modules`, `.git`) | Same. A folder ingest takes every `.md` beneath it, depth-first in a stable order, and names its exclusions in the report |
 | **Path is data.** The document's kind comes from where the file is and what it is called, not from its contents | Same rule. The mapping is typedblite's own conventions (`docs/architecture/adr-NNN-…`, `*.feature.md`, `*.initiative.md`, `docs/standards/`, `docs/memories/`, `checklist.md`, `summary.md`), everything else `note` |
 | **Id** = `<namespace>:<local-id>`; the namespace is the project the marker names; an ADR keeps `adr-NNN-slug`, the rest is path minus `docs/` and `.md` | Same |
-| **Facets from the header block only**: the H1 and the `- **Label:** value` lines before the first `##` or rule. A `**Status:**` further down is prose, not a claim | Same, **plus YAML front matter**, which this repository's documents carry (`kind`, `status`, `date`, `amends`, `depends-on`…) and the downstream's do not |
+| **Facets from the header block only**: the H1 and the `- **Label:** value` lines before the first `##` or rule. A `**Status:**` further down is prose, not a claim | **Front matter is the index.** The leading `---` YAML block (`kind`, `status`, `date`, `amends`, `depends-on`, `tags`…) is the metadata source, which this repository's documents carry and the downstream's do not. The downstream's `- **Label:**` block is a fallback for a document with no front matter. Only the leading block counts: a `status:` further down is prose |
+| A file with no header at all extracts cleanly with zero facets | Same. No metadata is required. A malformed front-matter block is **named in the report**, and the document is still stored (body and path), never dropped |
 | One facet per reference, never a list in one facet (exact match is the only way facets are read) | Same |
 | **Closed status vocabulary.** A value outside it fails a sweep test by name instead of being repaired | Same. This repository's statuses (seen on 2026-12-02: `complete`, `accepted`, `proposed`, `in-progress`, `active`) are checked against a list the sweep test owns |
 | **Re-runnable: replace, never duplicate.** Remove-then-add per document; stale documents (file gone) retired; foreign namespaces swept | Same, with one change: a **single-file** ingest replaces that document and sweeps nothing; a **folder** ingest sweeps only documents whose `path` is under that folder |
@@ -73,9 +91,12 @@ does, and what is carried over:
 
 **Different from the downstream, on purpose:**
 
-- **Edges.** The downstream ingest writes facets only. The explorer needs a graph, so ingest also writes one:
-  a node per document, an edge per reference (an ADR number in a header field, a relative Markdown link to
-  another ingested file). Whether those edges carry a label is the first founder decision below.
+- **A graph projection.** The downstream ingest writes facets only. Here ingest also writes the graph: one node
+  per document (its id is the `documentId`, so the two stores join on it) and one edge per link or reference:
+  a relative Markdown link to another ingested file, or a reference in front matter (`amends`, `depends-on`,
+  `supersedes`…). The projection is **derived**: re-ingesting a document rebuilds its node and its outgoing
+  edges, and removing a document removes both. A link to a file that was not ingested is reported, not drawn.
+  Whether nodes carry the document's metadata and edges a label is the first founder decision below.
 - **The operation lives in the data-store**, not in a client, so the CLI, REPL, sidecar, HTTP and MCP all get it
   and an agent can ingest too. The palette and context-menu commands are thin callers of the sidecar.
 - **The extraction lives in a library the data-store depends on**, not in the document store. The document
@@ -86,7 +107,8 @@ does, and what is carried over:
 - **Opens a data-store**, not a TypeQLite database. The default is the project's own store (found through the
   marker, as `data-store status` does); a command chooses another project directory.
 - **Default view: the documentation graph**, documents as nodes coloured by kind, edges by relation, with
-  filters on kind, status and tag, and full-text search through `document.search`.
+  filters on the front-matter metadata (kind, status, tag, date) that mean the same in the graph and in a
+  search, and full-text search through `document.search` over the stored content.
 - **Any store**: the explorer also draws any graph in the store's graph store, with nothing assumed about its
   labels. The documentation graph is the default, not the only one.
 - **Open the file behind a node**; show a document's facets and its neighbours; follow an edge.
@@ -117,10 +139,13 @@ Comprehensive, and written as each feature settles, not at the end:
 2. **Nothing private in this repository.** The downstream application is "a production application" or "a
    downstream application" in every committed file, commit and PR (see the standing rule).
 3. **The document store stays generic.** What an ADR, a status or a feature is lives in the extraction library.
-4. **Re-ingest is idempotent.** Running it twice leaves the store as it was after the first run, and an
+4. **The graph is a projection, never a source.** Nothing is written to the graph store that the documents do
+   not say; a graph rebuilt from the same documents is the same graph. Metadata is read from front matter in
+   one place and used for both stores.
+5. **Re-ingest is idempotent.** Running it twice leaves the store as it was after the first run, and an
    interrupted run leaves no half-document (each document is removed and added as a pair).
-5. **The conformance run is untouched** at 1742 of 1756: nothing here changes the engine's answers.
-6. **The extension never defines the model.** Kinds, facets and the graph projection come from the library; the
+6. **The conformance run is untouched** at 1742 of 1756: nothing here changes the engine's answers.
+7. **The extension never defines the model.** Kinds, facets and the graph projection come from the library; the
    extension displays them.
 
 ## Sequencing
@@ -158,10 +183,12 @@ Phases, forward-looking (each is written when it starts):
 
 Recommendations first; each changes what gets built.
 
-1. **Do edges carry a label, and does a node carry a kind?** *Recommend: yes, both optional.* An optional `label`
-   on an edge and an optional `kind` on a node is backward compatible with every existing store. The alternative
-   (encode the relation in a naming convention on ids or in facets) works today but cannot be queried, and the
-   explorer would depend on a convention the store cannot check.
+1. **How the graph is indexed by front matter.** *Recommend: nodes carry the document's facets and an edge
+   carries a relation `label`, all optional.* That is backward compatible with every existing store, and a
+   graph filter then needs no join. The alternative is to keep the graph store as it is and join to the document
+   store by node id on every filter: no schema change, but the graph store cannot be filtered on its own, so
+   *any* store's graph (not only documentation) would show no metadata. The cost of the recommendation is
+   duplicated metadata, which invariant 4 keeps honest by deriving it from the same extraction.
 2. **Listing.** *Recommend: add `graph.list` and let `document.search` with empty criteria and a `limit` return
    the first page, or add `document.list`.* Without one of these the explorer cannot open "any" store.
 3. **How the extension reaches `data-store`.** *Recommend: bundle it in the `.vsix`* and spawn it over the
