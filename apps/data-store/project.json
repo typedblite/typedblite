@@ -1,5 +1,5 @@
 {
-  "name": "typedblite-data-store",
+  "name": "data-store",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/data-store/src",
   "projectType": "application",

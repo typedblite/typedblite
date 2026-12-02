@@ -105,8 +105,8 @@ Or try it in a browser, with three examples to start from: `npm run playground`,
 | [`@typedblite/debugger`](libs/debugger/) (private) | The TypeQLite debug adapter (ADR-014): the Debug Adapter Protocol over recordings the engine host makes of each statement. The VS Code extension runs it inline. |
 | [`@typedblite/node-host`](libs/node-host/) | The Node host adapter: the database handle an application's repositories are written against, with transactions on one handle, the schema's report on open, row readers and TypeQLite literals. |
 | [`typedblite-conformance`](libs/conformance/) | TypeDB's own behavior specification vendored as Cucumber features and run against TypeDBLite as a report card. The spec lives under `spec/`; `deviations.yaml` declares intentional gaps. |
-| [`@typedblite/document-store-{domain,application,infrastructure}`](libs/document-store-domain/) | Documents with facets and tags, full-text search and replication, as a NestJS CQRS context over `@typedblite/node-host` (ADR-015). |
-| [`@typedblite/graph-store-{domain,application,infrastructure}`](libs/graph-store-domain/) | Named graphs of nodes and edges, with replication, as a NestJS CQRS context over `@typedblite/node-host` (ADR-015). |
+| [`@typedblite/document-store-{domain,application,infrastructure}`](libs/document-store/domain/) | Documents with facets and tags, full-text search and replication, as a NestJS CQRS context over `@typedblite/node-host` (ADR-015). |
+| [`@typedblite/graph-store-{domain,application,infrastructure}`](libs/graph-store/domain/) | Named graphs of nodes and edges, with replication, as a NestJS CQRS context over `@typedblite/node-host` (ADR-015). |
 | [`@typedblite/persistence-domain`](libs/persistence-domain/) | The execution-diagnostic shape the stores report. Depends on nothing. |
 | [`@typedblite/data-store`](apps/data-store/) | One binary over the document and graph stores, with CLI, REPL, JSON-NL sidecar and HTTP transports. |
 | [`typedblite`](apps/cli/) | Interactive REPL, file runner (`--file`), and one-shot executor (`--exec`) for TypeQLite statements. |

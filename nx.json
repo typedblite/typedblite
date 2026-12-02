@@ -21,14 +21,14 @@
       "typedblite-session",
       "typedblite-node-host",
       "typedblite",
-      "typedblite-persistence-domain",
-      "typedblite-document-store-domain",
-      "typedblite-graph-store-domain",
-      "typedblite-document-store-application",
-      "typedblite-graph-store-application",
-      "typedblite-document-store-infrastructure",
-      "typedblite-graph-store-infrastructure",
-      "typedblite-data-store"
+      "persistence-domain",
+      "document-store-domain",
+      "graph-store-domain",
+      "document-store-application",
+      "graph-store-application",
+      "document-store-infrastructure",
+      "graph-store-infrastructure",
+      "data-store"
     ],
     "projectsRelationship": "fixed",
     "releaseTag": {
