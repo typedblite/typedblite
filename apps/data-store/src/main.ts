@@ -16,7 +16,7 @@ import {
   runtimeOptionsFor,
   type CreateDataStoreToolOptions,
 } from './app/data-store-tool.js';
-import { WorkspaceError } from './app/project-marker.js';
+import { markerFor, WorkspaceError } from './app/project-marker.js';
 
 /**
  * `data-store` — the DataStore product root
@@ -86,9 +86,10 @@ export async function runSidecar(
 export async function runApi(
   options?: CreateDataStoreToolOptions,
 ): Promise<INestApplication> {
-  const root = await resolveRoot(options);
+  const marker = markerFor(options?.markerDirectory);
+  const root = await resolveRoot(options, marker);
   const app = await NestFactory.create(
-    await AppModule.forWorkspace(runtimeOptionsFor(root), root),
+    await AppModule.forWorkspace(runtimeOptionsFor(root, marker), root, marker),
   );
   app.setGlobalPrefix('api');
   const requestedPort = process.env['DATA_STORE_PORT'] || 3400;

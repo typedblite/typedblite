@@ -36,11 +36,17 @@ interface RunResult {
   readonly stderr: string;
 }
 
-const run = async (args: readonly string[], cwd: string): Promise<RunResult> => {
+const run = async (
+  args: readonly string[],
+  cwd: string,
+  env: Record<string, string> = {},
+): Promise<RunResult> => {
   try {
     const { stdout, stderr } = await execFileAsync(process.execPath, [BIN, ...args], {
       cwd,
-      env: { ...process.env, MVP_REPO_ROOT: cwd },
+      // MVP_REPO_ROOT is an explicit root, so it would hide marker discovery. `env` adds to it, and a
+      // test of discovery passes `MVP_REPO_ROOT: ''` (an empty override counts as absent).
+      env: { ...process.env, MVP_REPO_ROOT: cwd, ...env },
     });
     return { code: 0, stdout, stderr };
   } catch (caught) {
@@ -51,10 +57,10 @@ const run = async (args: readonly string[], cwd: string): Promise<RunResult> => 
 const envelope = (stdout: string) => JSON.parse(stdout.trim().split('\n').pop() ?? '');
 
 /** A marked project somewhere else entirely — the same marker `mvp init` writes. */
-const markProject = (root: string): string => {
-  mkdirSync(join(root, '.mvp'), { recursive: true });
+const markProject = (root: string, directory = '.mvp'): string => {
+  mkdirSync(join(root, directory), { recursive: true });
   writeFileSync(
-    join(root, '.mvp', 'project.json'),
+    join(root, directory, 'project.json'),
     `${JSON.stringify({ version: 1, project: 'data-store-binary-test' }, null, 2)}\n`,
   );
   return root;
@@ -195,5 +201,56 @@ describe('the data-store binary, run from outside this repository', () => {
 
     assert.notEqual(code, 0);
     assert.equal(envelope(stdout).error.code, 'UNKNOWN_OPERATION');
+  });
+
+  /**
+   * 🔴 `.mvp` is only the default. A project marked with another directory is found by walking up
+   * to it, its stores go beneath it, and a directory with only the *other* marker is not a project.
+   */
+  describe('with another marker directory', () => {
+    let acme: string;
+    beforeAll(() => {
+      acme = markProject(mkdtempSync(join(tmpdir(), 'data-store-acme-')), '.acme');
+      mkdirSync(join(acme, 'nested', 'deeper'), { recursive: true });
+    });
+    afterAll(() => rmSync(acme, { recursive: true, force: true }));
+
+    const env = { DATA_STORE_MARKER_DIR: '.acme', MVP_REPO_ROOT: '' };
+
+    it('finds the project by walking up, and keeps both stores beneath that directory', async () => {
+      const created = await run(
+        ['graph.create', '--json', JSON.stringify({ graph: { graphId: 'g', graphName: 'G' } })],
+        join(acme, 'nested', 'deeper'),
+        env,
+      );
+      assert.equal(created.code, 0, created.stderr);
+
+      const got = await run(['graph.get', '--graph-id', 'g'], acme, env);
+      assert.equal(envelope(got.stdout).data.graphName, 'G');
+
+      const beneath = readdirSync(join(acme, '.acme'));
+      assert.ok(beneath.includes('graph-store'));
+      assert.equal(existsSync(join(acme, '.mvp')), false);
+    });
+
+    it('does not take a directory marked only with .mvp for a project', async () => {
+      const { code, stdout } = await run(['graph.get', '--graph-id', 'g'], project, env);
+
+      assert.notEqual(code, 0);
+      const message = envelope(stdout).error.message as string;
+      assert.match(message, /\.acme\/project\.json/);
+      assert.doesNotMatch(message, /mvp init/, 'that hint names the tool that made .mvp projects');
+    });
+
+    it('refuses an unusable marker directory by name, not with a stack trace', async () => {
+      const { code, stderr } = await run(['--help'], acme, {
+        DATA_STORE_MARKER_DIR: 'a/b',
+        MVP_REPO_ROOT: '',
+      });
+
+      assert.equal(code, 1);
+      assert.match(stderr, /DATA_STORE_MARKER_DIR/);
+      assert.doesNotMatch(stderr, /at Object\./);
+    });
   });
 });
