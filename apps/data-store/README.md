@@ -47,8 +47,7 @@ kind chooses the bus the request goes to, and over HTTP it chooses the method: q
 
 ## Setting up a project
 
-A project is a directory with a marker file. If you have the `mvp` tool, `mvp init` creates it.
-Without it, create the file yourself:
+A project is a directory with a marker file. Create it in the project root:
 
 ```bash
 mkdir -p .mvp
@@ -91,11 +90,10 @@ In a directory with no project, `--help` still lists every operation, and runnin
 
 ```text
 `graph.get` needs a project, and this directory is not one: there is no .mvp/project.json here or in any parent.
-Run `mvp init` in the project root to create one.
 ```
 
-With another marker directory the message names that directory and its last line says what file to
-create instead of naming `mvp init`.
+The message names the marker directory it looked for, so with another marker directory it names that
+one. A last line says how to create the project.
 
 That is deliberate: dropping the operations would turn a setup problem into "unknown operation" and
 send you looking for a typo.
