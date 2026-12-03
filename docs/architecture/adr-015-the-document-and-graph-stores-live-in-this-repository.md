@@ -1,6 +1,6 @@
 ---
 kind: adr
-status: proposed
+status: accepted
 date: 2026-12-02
 decision-owners: [Founder, TypeDBLite maintainers]
 amends: [adr-011]
@@ -8,8 +8,8 @@ amends: [adr-011]
 
 # ADR-015: The document and graph stores live in this repository
 
-- **Status:** Proposed on 2026-12-02. The founder asked on 2026-12-02 for the stores to move here from
-  a private repository; accepting the amendment to ADR-011 D2 below is the founder's decision.
+- **Status:** Accepted on 2026-12-02. The founder asked on 2026-12-02 for the stores to move here from
+  a private repository, and accepted S1 to S3 below as written, including the amendment to ADR-011 D2.
 - **Date:** 2026-12-02
 - **Decision owners:** Founder; TypeDBLite maintainers
 - **Amends:** [ADR-011](adr-011-the-workbench-runs-typeqlite-in-a-separate-engine-host-process.md) D2 (where NestJS
