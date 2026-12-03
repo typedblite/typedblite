@@ -67,7 +67,8 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
 
 ## The document
 
-- [ ] **Title** (Q3): the front matter's `title`, then the H1, then the file name
+- [x] **Title** (Q3): the front matter's `title`, then the H1, then the file name
+      *Evidence:* *Evidence:* 5 specs in `title.spec.ts`: front matter title wins, H1 when none or empty, closing hashes dropped, a `#` inside a code fence is not the title, file name last.
 - [ ] **Kind** (D5): a front-matter `kind` that is one of `DOCUMENT_KINDS` wins; an unknown one is a problem and the path rule is used.
       The path rule, with **every directory check before any filename check**: `docs/memories/` and `docs/memory/` are `memory`,
       `docs/standards/` is `standard`, `docs/content/` is `content`, then `adr-NNN-…` is `adr`, `VISION.md` is `vision`,

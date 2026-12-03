@@ -4,7 +4,7 @@
  * ADR-016 D10 and the feature's invariant 5: a problem is **in the report with its file, and the run goes on**. Nothing here is
  * thrown for a malformed document; only an input that cannot be identified at all (an empty path, a bad namespace) is an error.
  */
-export type ProblemType = 'malformed-front-matter';
+export type ProblemType = 'malformed-front-matter' | 'unknown-kind' | 'invalid-facet-name';
 
 export interface Problem {
   readonly type: ProblemType;
