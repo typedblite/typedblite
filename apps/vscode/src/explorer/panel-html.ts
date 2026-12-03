@@ -34,6 +34,38 @@ export function panelHtml(options: { readonly nonce: string; readonly cspSource:
 </html>`;
 }
 
+/**
+ * The schema graph panel's page: a banner (shown when the schema is out of date), a legend, and the element Cytoscape draws into,
+ * under the same Content Security Policy as the results panel: one script, by nonce. Cytoscape draws on a canvas and sets no inline
+ * script; its labels are drawn as canvas text, so a type name could not be markup.
+ */
+export function schemaPanelHtml(options: { readonly nonce: string; readonly cspSource: string; readonly scriptUri: string }): string {
+  const { nonce, cspSource, scriptUri } = options;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TypeDBLite schema</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); }
+  #banner { padding: 6px 12px; background: var(--vscode-inputValidation-warningBackground); border-bottom: 1px solid var(--vscode-inputValidation-warningBorder); }
+  #legend { padding: 6px 12px; opacity: .8; font-size: 90%; }
+  #graph { flex: 1; min-height: 0; }
+  .empty { padding: 12px; opacity: .8; }
+</style>
+</head>
+<body>
+<div id="banner" hidden>The schema has changed since this was drawn. Refresh the schema view to draw it again.</div>
+<div id="legend">Declared edges only: <b>sub</b> (hollow arrow), <b>owns</b> (to an attribute), <b>relates</b> (to a role), <b>plays</b> (dashed). Nothing inherited is drawn.</div>
+<div id="graph"><p class="empty">Open a store to see its schema.</p></div>
+<script nonce="${nonce}" src="${scriptUri}"></script>
+</body>
+</html>`;
+}
+
 /** A nonce for one page: random, and unguessable by a script that did not get it from the extension. */
 export function newNonce(random: () => number = Math.random): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';

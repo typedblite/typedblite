@@ -6,6 +6,9 @@ packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **The explorer: the schema.** While a store is open, a *TypeDBLite Schema* tree in the Explorer sidebar lists its types with what
+  each declares, and **Explorer: Show the Schema Graph** draws the declared `sub`, `owns`, `relates` and `plays` edges (Cytoscape.js).
+  Read when a store opens and on Refresh only; a `define` marks it out of date.
 - **The explorer: Run, and the results.** *Explorer: Open a Store…*, then Ctrl+Enter or a Run lens on a statement in a `.tql` file:
   the answer opens beside the editor as Log, Table and Raw. The status bar shows the store and its transaction (`auto`, `manual`,
   `manual*` when a transaction holds a write), with Begin, Commit and Rollback. Setting `typedblite.explorer.rowLimit`.

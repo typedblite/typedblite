@@ -230,6 +230,18 @@
         "category": "TypeDBLite"
       },
       {
+        "command": "typedblite.explorer.schema.refresh",
+        "title": "Explorer: Refresh the Schema",
+        "category": "TypeDBLite",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "typedblite.explorer.schema.graph",
+        "title": "Explorer: Show the Schema Graph",
+        "category": "TypeDBLite",
+        "icon": "$(type-hierarchy)"
+      },
+      {
         "command": "typedblite.explorer.state",
         "title": "Explorer: State",
         "category": "TypeDBLite"
@@ -306,6 +318,14 @@
         {
           "command": "typedblite.notebook.rollback",
           "when": "notebookType == 'typeqlite-notebook' || notebookType == 'typeqlite-notebook-markdown' && typedblite.notebook.holdsChanges"
+        },
+        {
+          "command": "typedblite.explorer.schema.refresh",
+          "when": "typedblite.explorer.storeOpen"
+        },
+        {
+          "command": "typedblite.explorer.schema.graph",
+          "when": "typedblite.explorer.storeOpen"
         }
       ],
       "notebook/toolbar": [
@@ -340,6 +360,18 @@
           "command": "typedblite.documentation.ingest",
           "when": "!explorerResourceIsFolder && resourceExtname == .md",
           "group": "typedblite@1"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "typedblite.explorer.schema.refresh",
+          "when": "view == typedblite.explorer.schema",
+          "group": "navigation@1"
+        },
+        {
+          "command": "typedblite.explorer.schema.graph",
+          "when": "view == typedblite.explorer.schema",
+          "group": "navigation@2"
         }
       ]
     },
@@ -403,7 +435,16 @@
         "mac": "cmd+enter",
         "when": "editorTextFocus && editorLangId == typeqlite"
       }
-    ]
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "typedblite.explorer.schema",
+          "name": "TypeDBLite Schema",
+          "when": "typedblite.explorer.storeOpen"
+        }
+      ]
+    }
   },
   "vsce": {
     "dependencies": false
@@ -424,6 +465,7 @@
     "@vscode/debugadapter-testsupport": "1.68.0",
     "@vscode/test-electron": "~3.1.0",
     "@vscode/vsce": "~4.1.1",
+    "cytoscape": "~3.35.0",
     "esbuild": "~0.28.1",
     "markdown-it": "~14.3.3",
     "vscode-jsonrpc": "~9.0.0"

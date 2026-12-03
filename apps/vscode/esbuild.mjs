@@ -37,9 +37,10 @@ const { metafile } = await esbuild.build({
 mkdirSync('dist', { recursive: true });
 writeFileSync('dist/meta.json', JSON.stringify(metafile));
 
-// The results panel's script, run inside a webview: a browser, not Node, as a single file with no `require`.
-await esbuild.build({
-  entryPoints: { panel: 'src/explorer/webview/panel.ts' },
+// The explorer's webview scripts, run inside a webview: a browser, not Node, each a single file with no `require`. The schema graph
+// bundles Cytoscape.js (MIT), so its metafile is read for the third-party notices too (`project.json`, `package`).
+const webview = await esbuild.build({
+  entryPoints: { panel: 'src/explorer/webview/panel.ts', 'schema-graph': 'src/explorer/webview/schema-graph.ts' },
   outdir: 'out/explorer',
   bundle: true,
   format: 'iife',
@@ -48,7 +49,9 @@ await esbuild.build({
   sourcemap: !minify,
   minify,
   logLevel: 'warning',
+  metafile: true,
 });
+writeFileSync('dist/meta-webview.json', JSON.stringify(webview.metafile));
 
 // The TypeQLite Theme Bridge, a second extension that runs where the color themes are (ADR-010 D7).
 await esbuild.build({
