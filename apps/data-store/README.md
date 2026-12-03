@@ -2,7 +2,7 @@
 
 One binary over the **document store** and the **graph store**. It stores documents (with full-text
 search) and graphs (nodes and directed edges) in embedded SQLite files beneath your project, and
-exposes the same thirteen operations over five transports: a one-shot CLI, a REPL, a newline-delimited
+exposes the same fourteen operations over five transports: a one-shot CLI, a REPL, a newline-delimited
 JSON sidecar, an HTTP API and an MCP server for agents.
 
 ```bash
@@ -228,7 +228,7 @@ The client starts it from the project's directory, which is how the marker is fo
 
 **It is read-only unless you ask.** A store holds real documents, so `--mcp` offers the six queries
 (`document.get`, `document.list`, `document.search`, `graph.get`, `graph.node.list`, `graph.edge.list`) and refuses a
-command by name. `--mcp --mcp-write` offers all thirteen. The line is each operation's `kind`, so a
+command by name. `--mcp --mcp-write` offers all fourteen. The line is each operation's `kind`, so a
 command added later is write-tier without anyone remembering to list it. `--mcp-write` alone is
 refused (exit 2): it is a tier, not a mode.
 
@@ -288,6 +288,7 @@ and are replicated.
 | `document.get` | query | `document-id` | the document, or nothing |
 | `document.remove` | command | `document-id` | none |
 | `document.update` | command | `document` | `{ changed, revision }` |
+| `documentation.ingest` | command | `path` | the ingest report |
 | `document.list` | query | none of `kind`, `path-prefix`, `limit`, `offset` required | `{ documents, total, limit, offset }` |
 | `document.search` | query | `criteria` | `{ hits, total, limit }` |
 | `graph.create` | command | `graph` | none |
@@ -408,6 +409,33 @@ data-store document.search --json '{
   Lucene operators people type out of habit, fuzzy or proximity `~` and boost `^`, are refused by name
   instead of being silently misread.
 - Hits carry no body. Fetch the document with `document.get`.
+
+### Documentation ingest
+
+#### `documentation.ingest`
+
+`--path docs` reads the Markdown under a path, **inside the project root**, into the document store, using each file's front
+matter ([ADR-016](../../docs/architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md)). It is a write, so
+the MCP read-only tier does not offer it.
+
+- A new document is **added**, a changed one is **updated** in place, an identical one is **not written**: running the same ingest
+  twice changes no revision.
+- A **file** replaces that document and sweeps nothing. A **folder** also **retires** each stored document under it whose file is
+  gone, and touches nothing outside the folder. A file that exists but could not be read, and anything under an excluded
+  directory, is not retired.
+- Document ids are `<project>:<local id>`, the project being the marker's name.
+- `node_modules`, `.git` and symbolic links are not entered, and the report names them. Nothing outside the project is read, and
+  no file is ever written.
+
+The result is a report: `filesRead`, `added`, `updated`, `unchanged` (and the same three `byKind`), `retired`, `notIngested` (read
+but not stored, with the reason), `unreadable`, `excluded`, and `problems`: `malformedFrontMatter`, `unknownKinds`,
+`invalidFacetNames`, `references` (unresolved or ambiguous) and `links`, each with the file, the line and what was wrong.
+**Problems are data: the run succeeded and exits 0.** It exits non-zero only when it could not run: a path that is not found, not
+Markdown, or outside the project is refused (exit 3), and an unreadable project root fails (exit 1).
+
+```bash
+data-store documentation.ingest --path docs
+```
 
 ### Graphs
 

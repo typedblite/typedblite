@@ -63,14 +63,15 @@ export class FileSystemCorpusReader extends CorpusReader {
       throw new CorpusError(`"${path}" resolves outside the project root, so it is not read.`, 'path-outside-project');
     }
 
-    if (stats.isDirectory()) return this.walk(target);
+    const scope = this.relativePath(target);
+    if (stats.isDirectory()) return this.walk(target, scope);
     if (!/\.md$/i.test(target)) {
       throw new CorpusError(`"${path}" is not a Markdown file (.md), so it is not ingested.`, 'not-markdown');
     }
     const files: CorpusFile[] = [];
     const unreadable: CorpusUnreadable[] = [];
     await this.readInto(target, files, unreadable);
-    return { files, excluded: [], unreadable };
+    return { scope: { path: scope, folder: false }, files, excluded: [], unreadable };
   }
 
   private async realRoot(): Promise<string> {
@@ -85,13 +86,13 @@ export class FileSystemCorpusReader extends CorpusReader {
     return toPosix(relative(resolve(this.root), absolute));
   }
 
-  private async walk(directory: string): Promise<Corpus> {
+  private async walk(directory: string, scope: string): Promise<Corpus> {
     const files: CorpusFile[] = [];
     const excluded: CorpusExclusion[] = [];
     const unreadable: CorpusUnreadable[] = [];
     await this.visit(directory, true, files, excluded, unreadable);
     files.sort((a, b) => byCodeUnits(a.path, b.path));
-    return { files, excluded, unreadable };
+    return { scope: { path: scope, folder: true }, files, excluded, unreadable };
   }
 
   private async visit(

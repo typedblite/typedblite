@@ -62,6 +62,7 @@ describe('reading a folder', () => {
     expect(corpus.files[0]).toEqual({ path: 'docs/a.md', text: '# ' + join(root, 'docs', 'a.md') + '\n' });
     expect(corpus.excluded).toEqual([]);
     expect(corpus.unreadable).toEqual([]);
+    expect(corpus.scope).toEqual({ path: 'docs', folder: true });
   });
 
   it('gives the same answer on a second read', async () => {
@@ -87,7 +88,9 @@ describe('reading a folder', () => {
   it('reads the project root itself with ".", and paths still start at the root', async () => {
     write(join(root, 'README.md'));
     write(join(root, 'docs', 'a.md'));
-    expect((await reader().read('.')).files.map((file) => file.path)).toEqual(['README.md', 'docs/a.md']);
+    const corpus = await reader().read('.');
+    expect(corpus.files.map((file) => file.path)).toEqual(['README.md', 'docs/a.md']);
+    expect(corpus.scope).toEqual({ path: '', folder: true });
   });
 
   it('does not follow a symbolic link met in the walk, and names it', async () => {
@@ -111,7 +114,9 @@ describe('reading one file', () => {
   it('reads exactly that file and sweeps nothing else', async () => {
     write(join(root, 'docs', 'a.md'), 'A');
     write(join(root, 'docs', 'b.md'), 'B');
-    expect((await reader().read('docs/a.md')).files).toEqual([{ path: 'docs/a.md', text: 'A' }]);
+    const corpus = await reader().read('docs/a.md');
+    expect(corpus.files).toEqual([{ path: 'docs/a.md', text: 'A' }]);
+    expect(corpus.scope).toEqual({ path: 'docs/a.md', folder: false });
   });
 
   it('refuses a file that is not .md, by name', async () => {

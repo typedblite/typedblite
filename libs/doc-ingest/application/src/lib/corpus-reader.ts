@@ -22,8 +22,15 @@ export interface CorpusUnreadable {
   readonly reason: string;
 }
 
+/** What was asked for: the path read, project-relative with forward slashes (`''` is the project root), and whether it was a folder. */
+export interface CorpusScope {
+  readonly path: string;
+  readonly folder: boolean;
+}
+
 /** What one read of a path found, in a stable order: files in code-unit order of their relative paths. */
 export interface Corpus {
+  readonly scope: CorpusScope;
   readonly files: readonly CorpusFile[];
   readonly excluded: readonly CorpusExclusion[];
   readonly unreadable: readonly CorpusUnreadable[];

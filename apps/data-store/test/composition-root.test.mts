@@ -69,6 +69,7 @@ describe('the data-store operation surface', () => {
       'document.remove',
       'document.search',
       'document.update',
+      'documentation.ingest',
       'graph.create',
       'graph.get',
       'graph.node.add',
@@ -79,7 +80,7 @@ describe('the data-store operation surface', () => {
     ]) {
       assert.ok(names.has(expected), `${expected} is missing from the root`);
     }
-    assert.equal(names.size, 13);
+    assert.equal(names.size, 14);
   });
 
   // The root concatenates and does not repack, so the descriptor a transport reaches is
@@ -178,6 +179,39 @@ describe('the data-store composition root', () => {
   });
 
   /**
+   * 🔴 The ingest takes its root and its namespace **from the marker**, as every other operation finds its project: the documents are
+   * `<project>:<local id>`, the project being the one the marker names, and nothing outside the root is read.
+   */
+  it('ingests from the marked project, namespaces by its name, and reads nothing outside it', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'data-store-ingest-'));
+    await mkdir(join(root, '.data'), { recursive: true });
+    await writeFile(join(root, '.data', 'project.json'), JSON.stringify({ version: 1, project: 'zeta' }));
+    await mkdir(join(root, 'docs'), { recursive: true });
+    await writeFile(join(root, 'docs', 'a.md'), '# Alpha\n');
+    const outside = await mkdtemp(join(tmpdir(), 'data-store-outside-'));
+    await writeFile(join(outside, 'secret.md'), '# Secret\n');
+
+    const tool = await createDataStoreTool({ cwd: root });
+    try {
+      const ingested = await tool.runtime.dispatch('documentation.ingest', { path: 'docs' });
+      assert.equal(ingested.status, 'success');
+      assert.equal((ingested.data as { added: number }).added, 1);
+
+      const got = await tool.runtime.dispatch('document.get', { 'document-id': 'zeta:a' });
+      assert.equal((got.data as { title: string } | undefined)?.title, 'Alpha');
+
+      const refused = await tool.runtime.dispatch('documentation.ingest', { path: join(outside, 'secret.md') });
+      assert.equal(refused.status, 'error');
+      assert.equal(refused.error?.code, 'path-outside-project');
+      assert.equal(refused.exitCode, 3);
+    } finally {
+      await tool.close();
+      await rm(root, { recursive: true, force: true });
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+
+  /**
    * 🔴 An unmarked directory still **lists** every operation. Omitting them would make `--help` lie
    * and turn a workspace problem into "unknown operation", sending the reader after a typo.
    */
@@ -188,7 +222,7 @@ describe('the data-store composition root', () => {
 
     const tool = await createDataStoreTool();
     try {
-      assert.equal(tool.runtime.listOperations().length, 13);
+      assert.equal(tool.runtime.listOperations().length, 14);
 
       const envelope = await tool.runtime.dispatch('document.get', {
         'document-id': DOCUMENT.documentId,

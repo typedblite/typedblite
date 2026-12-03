@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
 import { After, Before, defineParameterType, setWorldConstructor, type IWorldOptions } from '@cucumber/cucumber';
 import { ActorParameterType, ActorWorld, type Actor } from '@cucumber/screenplay';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
@@ -21,6 +25,8 @@ export class StoresWorld extends ActorWorld {
   /** What the last `attempt` answered, or what it was refused with: see `attempt.ts`. */
   public answer: unknown;
   public refusal: unknown;
+  /** A scratch project directory the documentation ingest reads from, made fresh for each scenario and removed after it. */
+  public projectRoot!: string;
 
   public constructor(options: IWorldOptions) {
     super({ ...options, packageType: 'module' });
@@ -31,9 +37,23 @@ export class StoresWorld extends ActorWorld {
     return this.findOrCreateActor('Observer') as Actor<StoresWorld>;
   }
 
+  /** Put a file in the scratch project, at a project-relative path. */
+  public writeProjectFile(path: string, text: string): void {
+    const full = join(this.projectRoot, path);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, text);
+  }
+
   public async open(): Promise<void> {
+    this.projectRoot = mkdtempSync(join(tmpdir(), 'acceptance-project-'));
     const moduleRef = await Test.createTestingModule({
-      imports: [await DataStoreRuntimeModule.forWorkspace({ documents: { inMemory: true }, graphs: { inMemory: true } })],
+      imports: [
+        await DataStoreRuntimeModule.forWorkspace({
+          documents: { inMemory: true },
+          graphs: { inMemory: true },
+          docIngest: { root: this.projectRoot, namespace: 'acme' },
+        }),
+      ],
     }).compile();
     this.application = moduleRef.createNestApplication();
     await this.application.init();
@@ -43,6 +63,7 @@ export class StoresWorld extends ActorWorld {
 
   public async close(): Promise<void> {
     await this.application?.close();
+    if (this.projectRoot) rmSync(this.projectRoot, { recursive: true, force: true });
   }
 }
 

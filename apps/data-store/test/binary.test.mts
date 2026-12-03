@@ -297,7 +297,7 @@ describe('the data-store binary as an MCP server', () => {
     const client = await connect(['--mcp', '--mcp-write'], project);
     try {
       const { tools } = await client.listTools();
-      assert.equal(tools.length, 13);
+      assert.equal(tools.length, 14);
 
       const created = await client.callTool({
         name: 'graph.create',

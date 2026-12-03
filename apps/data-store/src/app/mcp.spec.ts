@@ -36,6 +36,11 @@ describe('toolsFor', () => {
     expect(toolsFor('write', operations)).toHaveLength(operations.length);
   });
 
+  it('keeps documentation.ingest out of the read tier and in the write tier', () => {
+    expect(toolsFor('read', operations).map((tool) => tool.name)).not.toContain('documentation.ingest');
+    expect(toolsFor('write', operations).map((tool) => tool.name)).toContain('documentation.ingest');
+  });
+
   it('offers a command only in the write tier, whatever its name', () => {
     const commands = operations.filter((operation) => operation.kind === 'command');
     expect(commands.length).toBeGreaterThan(0);
