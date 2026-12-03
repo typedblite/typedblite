@@ -6,6 +6,9 @@ packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **The explorer: exploring from a node.** Right-click a node in the Graph to load its attributes, the relations it plays in or a
+  relation's players, for it or for every node of its type; double-click for a thing's detail. Each is a read with a limit, shown in
+  the Log. **Explorer: Browse the Instances of a Type…** and a search icon on a type in the schema tree.
 - **The explorer: the answer as a graph.** A **Graph** tab in the results panel (Cytoscape.js): things as nodes by kind, the roles
   labelled on `links` edges, zoom, pan, drag, a click highlights a node's neighbourhood and a search finds nodes by iid, value, type
   or label. Setting `typedblite.explorer.nodeLimit`.

@@ -196,6 +196,12 @@ host's answer as JSON). The Graph view comes later.
   of the answer says it**: a relation, a role and its players in one row (`links ($r: $x)`) give `links` edges labelled with the
   role, and one thing with its attributes in a row gives `has` edges. With two things in a row the answer does not say who owns an
   attribute, so none is drawn. At most `typedblite.explorer.nodeLimit` nodes (500) are drawn, and the Log says how many were not.
+- **Exploring from a node.** Right-click a node in the Graph to load more: its attributes, the relations it plays in, a relation's
+  players (**links**), each for that node or for every node of its type. Double-click a node for its detail (what it owns, the
+  relations it plays in with its role, a relation's players) beside the graph. Every expansion is a read, takes at most
+  `typedblite.explorer.rowLimit` rows and says in the Log when more exist, and the Log shows the exact statement it ran, which you
+  can copy. **Explorer: Browse the Instances of a Type…**, or the search icon on a type in the schema tree, runs
+  `match $x isa <type>; select $x; limit N;` like any statement.
 - **The schema, as a tree and a graph.** While a store is open, *TypeDBLite Schema* appears in the Explorer sidebar: entities,
   relations and attributes, a subtype under its parent, and under each type what it **declares** (`owns`, `relates`, `plays`).
   **Show the Schema Graph** draws the same facts with Cytoscape.js. Only declared edges are drawn; a subtype's inherited `owns`
