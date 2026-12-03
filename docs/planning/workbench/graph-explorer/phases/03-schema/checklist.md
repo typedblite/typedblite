@@ -1,6 +1,6 @@
 ---
 kind: checklist
-status: in-progress
+status: complete
 feature: graph-explorer
 phase: 03-schema
 ---
@@ -60,5 +60,6 @@ No host change: `schema.get` already answers the snapshot.
 
 - [x] Docs: `AGENTS.md`, the extension README and CHANGELOG
       *Evidence:* AGENTS.md, apps/vscode README and CHANGELOG.
-- [ ] Exit gate: clean-tree `npm run gate` (without `CI=true`), `npm run check-packages`, coverage floor
-- [ ] `summary.md`; feature-doc Phase Plan row 03 → Complete with link
+- [x] Exit gate: clean-tree `npm run gate` (without `CI=true`), `npm run check-packages`, coverage floor
+      *Evidence:* gate passed, 14 of 14 (test 324s, VS Code e2e 35 cases). Package contents step covers check-packages.
+- [x] `summary.md`; feature-doc Phase Plan row 03 → Complete with link
