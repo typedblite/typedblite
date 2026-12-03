@@ -176,11 +176,13 @@ Against a project **outside this repository**, through the real buses (the data-
 
 ADR-016 sets the bounds; these are inside them.
 
-- [ ] **A link to a file that exists but is not in the corpus** (49 of the 54 resolution problems over this repository's `docs/`,
+- [x] **A link to a file that exists but is not in the corpus** (49 of the 54 resolution problems over this repository's `docs/`,
       from the Phase 01 summary), against a link to a file that is **gone**. The report either separates them or does not. The
       infrastructure can tell them apart (it can look); the application cannot
-- [ ] **The five prose `applies-to` values** (the lifecycle standard's `applies-to: any effort spanning…`): the front matter is
+      *Evidence:* Recorded in summary.md with the measurement: 51 of 51 link problems name a file that exists, 0 a file that is gone; not separated, handed to Phase 04.
+- [x] **The five prose `applies-to` values** (the lifecycle standard's `applies-to: any effort spanning…`): the front matter is
       changed, or `applies-to` is read differently, or the report simply shows them
+      *Evidence:* Recorded in summary.md: there are two prose values, not five; the report shows them as unresolved references, front matter and ADR unchanged.
 - [x] **`document.list`'s shape:** the paging (limit and cursor, or offset), the order, and which filters it takes. Retiring a
       folder needs "documents under this path", so a path-prefix filter is asked for here
       *Evidence:* Recorded in summary.md: limit and offset, id order, kind and path-prefix filters, { documents, total, limit, offset }.
@@ -189,11 +191,14 @@ ADR-016 sets the bounds; these are inside them.
 - [x] **How `revision` appears in the types:** a field on `StoredDocument` that is optional on read and refused on input, or a
       separate type for what the store returns
       *Evidence:* Recorded in summary.md: RevisedDocument as the read type, StoredDocument unchanged, runtime refusal by name in the domain and the descriptor.
-- [ ] **A symbolic link inside the corpus:** skipped silently, or **read and not ingested**, with its reason in the report
-- [ ] **The report's shape,** since Phase 04 shows it and Phase 03 extends it with nodes and edges. And what it says about
+- [x] **A symbolic link inside the corpus:** skipped silently, or **read and not ingested**, with its reason in the report
+      *Evidence:* Recorded in summary.md: not followed, named in excluded as 'symbolic link'; the reader spec covers it.
+- [x] **The report's shape,** since Phase 04 shows it and Phase 03 extends it with nodes and edges. And what it says about
       nodes and edges **before** Phase 03 (omitted, or zero)
-- [ ] **A folder run retires a document that an agent added by hand** with a path under the folder and no file on disk. ADR-016
+      *Evidence:* Recorded in summary.md: flat report; nodes and edges absent (not zero) until Phase 03; a spec pins the key list.
+- [x] **A folder run retires a document that an agent added by hand** with a path under the folder and no file on disk. ADR-016
       says it is retired; the spec says so too, and the report names it, so it is never a surprise
+      *Evidence:* Recorded in summary.md: retired and named; handler specs (retired, and left alone for a file or another folder) and two acceptance scenarios.
 
 ## Exit gate
 

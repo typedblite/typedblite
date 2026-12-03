@@ -231,6 +231,55 @@ describe('documentation.ingest: a file, and a folder', () => {
   });
 });
 
+describe('documentation.ingest: what a folder run retires', () => {
+  const byHand = {
+    documentId: 'acme:handmade',
+    title: 'Added by hand',
+    kind: 'note' as const,
+    path: 'docs/handmade.md',
+    body: 'an agent wrote this through document.add',
+    facets: [],
+    tags: [],
+  };
+
+  // 🔴 ADR-016 D9: the folder is the source of truth for what is under it. A document an agent added by hand with a path under the
+  // folder and no file on disk is retired, and the report names it, so it is never a surprise.
+  it('retires a document added by hand under the folder, and names it', async () => {
+    const { ingest, commands, listing } = await start({ 'docs/a.md': '# A\n' });
+    await commands.execute(new AddDocumentCommand(byHand));
+
+    const report = await ingest('docs');
+
+    expect(report.retired).toEqual([{ documentId: 'acme:handmade', path: 'docs/handmade.md' }]);
+    expect(await listing()).toEqual(['acme:a']);
+  });
+
+  it('leaves it alone when the ingest is of a single file, or of a folder it is not under', async () => {
+    const { ingest, commands, listing } = await start({ 'docs/a.md': '# A\n', 'notes/n.md': '# N\n' });
+    await commands.execute(new AddDocumentCommand(byHand));
+
+    expect((await ingest('docs/a.md')).retired).toEqual([]);
+    expect((await ingest('notes')).retired).toEqual([]);
+    expect(await listing()).toContain('acme:handmade');
+  });
+});
+
+describe('documentation.ingest: the shape of the report', () => {
+  // Phase 03 adds nodes and edges. Until then they are absent, not zero: a zero would say "no edges were drawn" about a run that
+  // never tried to. Adding an optional field later changes no existing reader, and this spec is the one to update with it.
+  it('says nothing about nodes or edges before the graph projection exists', async () => {
+    const { ingest } = await start({ 'docs/a.md': '# A\n[b](./b.md)\n', 'docs/b.md': '# B\n' });
+
+    const report = await ingest('docs');
+
+    expect(Object.keys(report).sort()).toEqual(
+      ['added', 'byKind', 'excluded', 'filesRead', 'notIngested', 'problems', 'retired', 'scope', 'unchanged', 'unreadable', 'updated'],
+    );
+    expect(report).not.toHaveProperty('nodes');
+    expect(report).not.toHaveProperty('edges');
+  });
+});
+
 describe('documentation.ingest: the known set', () => {
   const linking = { 'docs/a.md': '# A\n[b](./b.md)\n', 'docs/b.md': '# B\n' };
 

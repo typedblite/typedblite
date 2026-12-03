@@ -64,6 +64,20 @@ Feature: Ingest documentation
     And there is no stored document "acme:a/two"
     And the stored document "acme:b/other" is at revision generation 1
 
+  Scenario: A folder run retires a document someone added by hand under it, and says so
+    Given Martha has added the document "handmade"
+    And the project has the file "docs/a.md"
+    When Martha ingests "docs"
+    Then the ingest retired "default:handmade"
+    And there is no stored document "default:handmade"
+
+  Scenario: A single-file run leaves a hand-added document alone
+    Given Martha has added the document "handmade"
+    And the project has the file "docs/a.md"
+    When Martha ingests "docs/a.md"
+    Then the ingest retired nothing
+    And the stored document "default:handmade" has the title "handmade"
+
   Scenario: Directories the walk skips are named in the report
     Given the project has the file "docs/kept.md"
     And the project has the file "docs/node_modules/pkg/readme.md"
