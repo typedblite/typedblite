@@ -175,11 +175,16 @@ Generic: the graph learns nothing about documents. Domain specs run with no stor
 
 The standard's gate, with a schema change, a behaviour change to `graph.node.delete` and a new dependency edge, so **from a clean tree**:
 
-- [ ] Delete every `out/` and `*.tsbuildinfo`, then `npm run gate` is green. `npm run check-packages` passes
-- [ ] Every library touched or created meets the floor (80% of lines, statements and functions, enforced in CI), with no file
+- [x] Delete every `out/` and `*.tsbuildinfo`, then `npm run gate` is green. `npm run check-packages` passes
+      *Evidence:* Clean-tree gate: 14 of 14 steps, GATE PASSED, after the last code commit (825899f).
+- [x] Every library touched or created meets the floor (80% of lines, statements and functions, enforced in CI), with no file
       excluded beyond the shared config
-- [ ] 🔴 The conformance run is unchanged at **1742 of 1756**
+      *Evidence:* Lines/functions 87.5% to 100% per library (summary); vitest.shared.ts unchanged.
+- [x] 🔴 The conformance run is unchanged at **1742 of 1756**
+      *Evidence:* baseline.json sums to 1742; the gate's test step (conformance target) passed; no change under conformance, runtime, language, session or node-host.
 - [ ] CI dispatched on the phase branch passes on every required leg, Windows included
-- [ ] `summary.md`: the goal, the scope, what was built, the exit evidence, the decisions, the measurements, the handoff to Phase 04
-- [ ] The feature document's Phase Plan row becomes `Complete` and links the summary; Deferred is updated
+- [x] `summary.md`: the goal, the scope, what was built, the exit evidence, the decisions, the measurements, the handoff to Phase 04
+      *Evidence:* Written: goal, built, exit evidence, decisions, measurements, differences, handoff to Phase 04.
+- [x] The feature document's Phase Plan row becomes `Complete` and links the summary; Deferred is updated
+      *Evidence:* Row is Complete (pending merge), links the summary.
 - [ ] Merged into `feat/doc-ingest`, and the phase branch deleted

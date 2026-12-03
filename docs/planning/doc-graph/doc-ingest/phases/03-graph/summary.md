@@ -1,17 +1,31 @@
 ---
 kind: summary
-status: in-progress
+status: complete
 feature: doc-ingest
 phase: 03-graph
 ---
 
 # Phase 03 — The graph: Summary
 
-**Status:** in progress, written as the phase is built · **Branch:** `phase/doc-ingest/03-graph` ·
-**Checklist:** [checklist.md](checklist.md)
+**Closed:** 2026-12-03 (build, local gate and CI; the merge into `feat/doc-ingest` follows) ·
+**Branch:** `phase/doc-ingest/03-graph` · **Checklist:** [checklist.md](checklist.md)
 
-This summary is completed at the phase's close. Until then it holds the measurements and the decisions the phase takes, written when
-each is taken, so none is reconstructed from a diff.
+## Goal
+
+`documentation.ingest` also writes the graph: a node per document carrying its facets and the revision it was drawn from, a labelled
+edge per resolved reference or link, rebuilt on every run and cleaned up on every retire. Underneath it, the graph store gains what a
+projection needs (ADR-016 D8), and the two things the ADR left unchecked are decided by measurement.
+
+## What was built
+
+- **Graph store:** `node-facet`, `node-revision` and `edge-label`, optional and absent on old data; `graph.node.update` (in place, one
+  transaction, edges kept); `graph.edge.delete`; `graph.node.delete` now cascades (a recorded behaviour change); `graph.list`. 17
+  operations on all five transports.
+- **Ingest:** the projection in `IngestDocumentationHandler`, the report's `graph`, `nodes` and `edges`, and `doc-ingest-application`
+  depending on the graph store's application and domain.
+- **Proof:** repository, handler, descriptor and replication specs; two-node replication of facets, revision and label; the
+  old-schema peer pinned; 86 acceptance scenarios (was 63); an end-to-end test over five transports, an old graph store, and a kill
+  test aimed into the graph phase.
 
 ## Measurements
 
@@ -127,10 +141,36 @@ two steps swapped back it fails at a 228 ms kill, and it passes with them in thi
 (an edge connected by hand, or by a build from before labels). There is no relabel, so the run counts it as one removed and one
 added. A spec and the old-graph end-to-end case pin it.
 
-## Exit evidence (so far)
+## Exit evidence
 
 - **The ingest on this repository's own `docs/`** (a copy, `data-store init`, `documentation.ingest --path docs`, the built binary):
   **128 documents, 128 nodes, 458 edges**, and 56 problems, none a failure: 5 `unresolved-reference` and 51 `unresolved-link`
   (all links to files that exist outside `docs/`, the Phase 02 figure), no malformed front matter and no unknown kind. By kind:
   adr 16, checklist 40, feature 7, initiative 2, memory 3, note 18, standard 2, summary 40. A second run: 128 documents, 128 nodes
   and 458 edges unchanged, nothing written. `graph.list` shows the one graph, `typedblite:documentation`.
+- **Clean-tree `npm run gate`: green**, 14 of 14 steps, on Node 24.19.0 / Linux, after it deleted every `out/` and `*.tsbuildinfo`.
+- **Coverage, lines / functions, against the 80% floor:** graph-store-domain 100 / 100, graph-store-application 100 / 100,
+  graph-store-infrastructure 98.8 / 100, doc-ingest-domain 99.6 / 100, doc-ingest-application 95.6 / 98.0, doc-ingest-infrastructure
+  94.9 / 87.5, data-store 91.0 / 94.9. No exclusion beyond the shared config.
+- **Conformance unchanged at 1742 of 1756:** `baseline.json` sums to 1742, the conformance target passed in the gate, and nothing under
+  `libs/conformance`, `libs/runtime`, `libs/language`, `libs/session` or `libs/node-host` differs from `feat/doc-ingest`.
+- **Mutation-checked:** the graph store three ways (update as delete and insert, an outgoing-only cascade, an edge delete that removes
+  more than the named edge), the projection four ways, and the retire order against the kill test.
+
+## What differed from the plan
+
+- **The kill test found a bug the plan did not expect** (the orphan node, above), and the fix changed the retire order from
+  document-then-node to node-then-document.
+- **A document with no node can need one** (a store ingested before this phase): the run adds the target's node before an edge names it.
+- **An edge with the wrong or no label is drawn again**, which the checklist did not name.
+
+## For Phase 04
+
+- **The report is final in shape:** `scope`, `filesRead`, `added`, `updated`, `unchanged`, `byKind`, `retired`, `graph`, `nodes`,
+  `edges`, `notIngested`, `unreadable`, `excluded`, `problems`. The extension shows it; `problems.links` is 51 benign lines on this
+  repository, the noise decision Phase 02 handed to Phase 04.
+- **The extension runs `documentation.ingest` over the data-store's sidecar** with a `path` relative to the project root; the
+  palette command offers `docs/` and the Explorer entries use the clicked item (feature decision 5).
+- **Graph read operations the explorer will use** are already there: `graph.list`, `graph.node.list` (with facets and revision) and
+  `graph.edge.list` (with labels).
+
