@@ -26,7 +26,10 @@
       "options": {
         "command": "vitest run",
         "cwd": "libs/content-revision"
-      }
+      },
+      "dependsOn": [
+        "typecheck"
+      ]
     },
     "typecheck": {
       "executor": "nx:run-commands",

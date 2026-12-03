@@ -40,6 +40,11 @@ Phase 04.
 9. **The e2e opens an empty in-memory store**, not the workspace's schemas: the e2e workspace holds deliberately invalid `.typeqlite`
    files for the language cases. Applying schema files is proven in `libs/explorer/test/host.test.ts` against the real host.
 
+10. **`nx test` now type-checks the specs first, in every project that can.** The gate failed on a type error in `libs/explorer`'s host
+    spec that vitest (which strips types) had passed. Eight projects' test targets did not depend on `typecheck`; they do now, and
+    `tools/check-test-typechecks.mjs` (run by `npm run typecheck`) fails naming any that stops. `typedblite-runtime` has no
+    `typecheck` target at all, so its specs are type-checked by nothing: exempt in the script, with the reason, and its own change.
+
 ## Results
 
 - `libs/session`: 7 new specs (71 total); two mutations (dropping the iid, dropping an attribute's type) each fail one spec by name.
