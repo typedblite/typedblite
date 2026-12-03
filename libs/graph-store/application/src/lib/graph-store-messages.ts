@@ -1,4 +1,4 @@
-import type { Graph, GraphEdge, GraphNode } from '@typedblite/graph-store-domain';
+import type { Graph, GraphEdge, GraphListCriteria, GraphNode } from '@typedblite/graph-store-domain';
 
 export class CreateGraphCommand {
   public constructor(public readonly graph: Graph) {}
@@ -10,6 +10,14 @@ export class AddNodeCommand {
 
 export class ConnectNodesCommand {
   public constructor(public readonly edge: GraphEdge) {}
+}
+
+export class UpdateNodeCommand {
+  public constructor(public readonly node: GraphNode) {}
+}
+
+export class DeleteEdgeCommand {
+  public constructor(public readonly edgeId: string) {}
 }
 
 export class DeleteNodeCommand {
@@ -26,4 +34,8 @@ export class ListNodesQuery {
 
 export class ListEdgesQuery {
   public constructor(public readonly graphId: string) {}
+}
+
+export class ListGraphsQuery {
+  public constructor(public readonly criteria: GraphListCriteria) {}
 }

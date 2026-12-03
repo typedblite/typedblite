@@ -26,6 +26,15 @@ attribute node-label, value string;
 attribute owning-graph-id, value string;
 # @personal-data: none
 attribute edge-id, value string;
+# One `name:value` string per facet, as a document's `doc-facet` is (ADR-016 D8). Repeated, optional, absent on an old node.
+# @personal-data: none
+attribute node-facet, value string;
+# The revision of whatever the node was projected from. Optional, absent on an old node.
+# @personal-data: none
+attribute node-revision, value string;
+# What the relation is. Optional, absent on an old edge.
+# @personal-data: none
+attribute edge-label, value string;
 
 entity graph,
     owns graph-id @key,
@@ -35,6 +44,8 @@ entity graph-node,
     owns node-id @key,
     owns node-label,
     owns owning-graph-id,
+    owns node-facet,
+    owns node-revision,
     plays graph-edge:source,
     plays graph-edge:target;
 
@@ -43,5 +54,6 @@ entity graph-node,
 # digest would be node-dependent and every replicated revision would differ.
 relation graph-edge,
     owns edge-id @key,
+    owns edge-label,
     relates source,
     relates target;

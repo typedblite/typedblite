@@ -37,7 +37,9 @@
     "@devx-micro/app-runtime": "^0.4.1",
     "@typedblite/doc-ingest-domain": "0.3.4",
     "@typedblite/document-store-application": "0.3.4",
-    "@typedblite/document-store-domain": "0.3.4"
+    "@typedblite/document-store-domain": "0.3.4",
+    "@typedblite/graph-store-application": "0.3.4",
+    "@typedblite/graph-store-domain": "0.3.4"
   },
   "peerDependencies": {
     "@nestjs/common": "^11.0.0",

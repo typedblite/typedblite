@@ -13,6 +13,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import type { INestApplication } from '@nestjs/common';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -21,6 +22,9 @@ import { extractDocument } from '@typedblite/doc-ingest-domain';
 import type { IngestReport } from '@typedblite/doc-ingest-application';
 import type { RevisedDocument, StoredDocument } from '@typedblite/document-store-domain';
 import { TypeDBLiteDocumentRepository } from '@typedblite/document-store-infrastructure';
+import { openGraphStore, TypeDBLiteGraphRepository } from '@typedblite/graph-store-infrastructure';
+import { requiredRowString } from '@typedblite/node-host';
+import { SqliteEngine } from '@typedblite/runtime';
 
 import { createDataStoreTool } from '../src/app/data-store-tool.js';
 import { runApi, runRepl, runSidecar } from '../src/main.js';
@@ -56,13 +60,17 @@ async function put(root: string, files: Record<string, string | null>): Promise<
   }
 }
 
-/** `docs/group-<g>/doc-<i>.md`, with front matter, a facet that varies, and a body that carries a version marker. */
+/**
+ * `docs/group-<g>/doc-<i>.md`, with front matter, a facet that varies, and a body that carries a version marker. From the fourth on,
+ * each links to the previous document of its group, so the corpus has edges: a deleted document has an edge in and an edge out.
+ */
 function corpus(count: number, version = 'v1', groups = 3): Record<string, string> {
   const files: Record<string, string> = {};
   for (let i = 0; i < count; i += 1) {
     const g = i % groups;
     files[`docs/group-${g}/doc-${i}.md`] =
-      `---\nstatus: accepted\nowner: team-${g}\n---\n# Document ${i} of group ${g}\n${`This is ${version} of document ${i}. `.repeat(20)}\n`;
+      `---\nstatus: accepted\nowner: team-${g}\n---\n# Document ${i} of group ${g}\n${`This is ${version} of document ${i}. `.repeat(20)}\n` +
+      (i >= groups ? `\nSee [the previous one](doc-${i - groups}.md).\n` : '');
   }
   return files;
 }
@@ -172,6 +180,55 @@ async function viaMcp(root: string, path: string): Promise<IngestReport> {
   }
 }
 
+// --- The graph, read back ------------------------------------------------------------------------------------------------
+
+interface GraphNodeRead {
+  nodeId: string;
+  label: string;
+  facets?: { name: string; value: string }[];
+  revision?: string;
+}
+interface GraphEdgeRead {
+  edgeId: string;
+  sourceNodeId: string;
+  targetNodeId: string;
+  label?: string;
+}
+
+/** The documentation graph as `graph.node.list` and `graph.edge.list` show it, in id order. */
+async function graphSnapshot(root: string): Promise<{ nodes: GraphNodeRead[]; edges: GraphEdgeRead[] }> {
+  const tool = await createDataStoreTool({ cwd: root });
+  try {
+    const nodes = (await tool.runtime.dispatch('graph.node.list', { 'graph-id': 'e2e:documentation' })).data as GraphNodeRead[];
+    const edges = (await tool.runtime.dispatch('graph.edge.list', { 'graph-id': 'e2e:documentation' })).data as GraphEdgeRead[];
+    const byId = <T extends object>(key: keyof T) => (a: T, b: T) => (String(a[key]) < String(b[key]) ? -1 : 1);
+    return { nodes: [...nodes].sort(byId<GraphNodeRead>('nodeId')), edges: [...edges].sort(byId<GraphEdgeRead>('edgeId')) };
+  } finally {
+    await tool.close();
+  }
+}
+
+/**
+ * Every edge row the graph store holds, read **by its own id**, and so including an edge wired to nothing: `graph.edge.list` walks from
+ * a node and cannot see one. Opened straight on the store's file, so the process that wrote it must have ended.
+ */
+async function edgeRows(root: string): Promise<string[]> {
+  const engine = new SqliteEngine(join(root, '.data', 'graph-store', 'graph-store.db'));
+  const { database } = await openGraphStore({ engine });
+  try {
+    const result = await database.query('match $e isa graph-edge, has edge-id $i; select $i;');
+    return result.rows.map((row) => requiredRowString(row, 'i')).sort();
+  } finally {
+    await database.close();
+  }
+}
+
+/** The edge rows a store holds that **no node can reach**: the ghosts a cascade-less node delete leaves behind. */
+async function ghostEdges(root: string): Promise<string[]> {
+  const walkable = new Set((await graphSnapshot(root)).edges.map((edge) => edge.edgeId));
+  return (await edgeRows(root)).filter((id) => !walkable.has(id));
+}
+
 describe('documentation.ingest on all five transports', () => {
   it.each([
     ['the CLI', viaCli],
@@ -185,9 +242,24 @@ describe('documentation.ingest on all five transports', () => {
     const folder = await ingest(root, 'docs');
     expect(folder).toMatchObject({ filesRead: 9, added: 9, updated: 0, unchanged: 0, scope: { path: 'docs', folder: true } });
     expect(folder.problems.malformedFrontMatter).toEqual([]);
+    // Nine documents, nine nodes; six of them link to the one before, so six edges, each labelled.
+    expect(folder).toMatchObject({ graph: 'e2e:documentation', nodes: { added: 9, updated: 0, unchanged: 0, removed: 0 }, edges: { added: 6, removed: 0, unchanged: 0 } });
+    const drawn = await graphSnapshot(root);
+    expect(drawn.nodes).toHaveLength(9);
+    expect(drawn.edges).toHaveLength(6);
+    expect(drawn.edges.every((edge) => edge.label === 'links-to')).toBe(true);
+    const tool = await createDataStoreTool({ cwd: root });
+    try {
+      const listed = await tool.runtime.dispatch('graph.list', {});
+      expect(listed.data).toEqual({ graphs: [{ graphId: 'e2e:documentation', graphName: 'Documentation' }], total: 1, limit: 100, offset: 0 });
+    } finally {
+      await tool.close();
+    }
 
     const file = await ingest(root, 'docs/group-1/doc-1.md');
     expect(file).toMatchObject({ filesRead: 1, added: 0, updated: 0, unchanged: 1, retired: [], scope: { path: 'docs/group-1/doc-1.md', folder: false } });
+    expect(file).toMatchObject({ nodes: { added: 0, updated: 0, unchanged: 1, removed: 0 }, edges: { added: 0, removed: 0, unchanged: 0 } });
+    expect(await graphSnapshot(root)).toEqual(drawn);
   }, 60_000);
 });
 
@@ -225,11 +297,18 @@ describe('running it again, changing one byte, and deleting a file', () => {
     const root = await project(corpus(30));
     const first = await ingestInProcess(root);
     const before = await snapshot(root);
+    const graphBefore = await graphSnapshot(root);
 
     const writes = [
       vi.spyOn(TypeDBLiteDocumentRepository.prototype, 'add'),
       vi.spyOn(TypeDBLiteDocumentRepository.prototype, 'update'),
       vi.spyOn(TypeDBLiteDocumentRepository.prototype, 'remove'),
+      vi.spyOn(TypeDBLiteGraphRepository.prototype, 'createGraph'),
+      vi.spyOn(TypeDBLiteGraphRepository.prototype, 'addNode'),
+      vi.spyOn(TypeDBLiteGraphRepository.prototype, 'updateNode'),
+      vi.spyOn(TypeDBLiteGraphRepository.prototype, 'deleteNode'),
+      vi.spyOn(TypeDBLiteGraphRepository.prototype, 'connect'),
+      vi.spyOn(TypeDBLiteGraphRepository.prototype, 'deleteEdge'),
     ];
     let second: IngestReport;
     try {
@@ -241,7 +320,10 @@ describe('running it again, changing one byte, and deleting a file', () => {
 
     expect(first).toMatchObject({ added: 30, updated: 0, unchanged: 0 });
     expect(second).toMatchObject({ added: 0, updated: 0, unchanged: 30, retired: [] });
+    expect(first).toMatchObject({ nodes: { added: 30 }, edges: { added: 27 } });
+    expect(second).toMatchObject({ nodes: { added: 0, updated: 0, unchanged: 30, removed: 0 }, edges: { added: 0, removed: 0, unchanged: 27 } });
     expect(await snapshot(root)).toEqual(before);
+    expect(await graphSnapshot(root), 'every node, node revision, edge and label as the first run left them').toEqual(graphBefore);
   }, 60_000);
 
   it('editing one byte moves only that document to the next generation', async () => {
@@ -283,6 +365,111 @@ describe('running it again, changing one byte, and deleting a file', () => {
 
     const wholeRun = await ingestInProcess(root);
     expect(wholeRun.retired.map((entry) => entry.documentId)).toEqual(['e2e:group-1/doc-1']);
+  }, 60_000);
+});
+
+// --- The graph follows the documents -------------------------------------------------------------------------------------
+
+describe('the graph follows the documents', () => {
+  it('a node carries its document’s revision: editing a body moves it, and a stale node is corrected', async () => {
+    const files = corpus(12);
+    const root = await project(files);
+    await ingestInProcess(root);
+    const revisionOf = async (id: string) => (await snapshot(root)).get(id)?.revision;
+    const nodeOf = async (id: string) => (await graphSnapshot(root)).nodes.find((node) => node.nodeId === id);
+
+    const target = 'e2e:group-1/doc-4';
+    expect((await nodeOf(target))?.revision).toBe(await revisionOf(target));
+    expect((await nodeOf(target))?.revision).toMatch(/^1-/);
+
+    await put(root, { 'docs/group-1/doc-4.md': files['docs/group-1/doc-4.md']!.replace('v1', 'v2') });
+    const report = await ingestInProcess(root);
+    expect(report).toMatchObject({ updated: 1, nodes: { updated: 1, unchanged: 11 } });
+    expect((await nodeOf(target))?.revision).toMatch(/^2-/);
+    expect((await nodeOf(target))?.revision, 'equal to its document’s after the ingest').toBe(await revisionOf(target));
+
+    // Tampered to a stale revision, the node differs from its document until the next run corrects it.
+    const tool = await createDataStoreTool({ cwd: root });
+    try {
+      await tool.runtime.dispatch('graph.node.update', { node: { nodeId: target, graphId: 'e2e:documentation', label: 'Tampered', revision: '1-stale' } });
+    } finally {
+      await tool.close();
+    }
+    expect((await nodeOf(target))?.revision).not.toBe(await revisionOf(target));
+    const healed = await ingestInProcess(root);
+    expect(healed).toMatchObject({ updated: 0, unchanged: 12, nodes: { updated: 1, unchanged: 11 } });
+    expect((await nodeOf(target))?.revision).toBe(await revisionOf(target));
+    expect((await nodeOf(target))?.label).toBe('Document 4 of group 1');
+  }, 60_000);
+
+  it('deleting a file and running the folder removes the document, its node and every edge touching it, and no ghost is left', async () => {
+    const root = await project(corpus(12));
+    await ingestInProcess(root);
+    expect((await graphSnapshot(root)).edges).toHaveLength(9);
+
+    // doc-4 links to doc-1 and doc-7 links to doc-4, so deleting doc-4 takes one edge out and one in.
+    await put(root, { 'docs/group-1/doc-4.md': null });
+    const report = await ingestInProcess(root);
+
+    expect(report.retired.map((entry) => entry.documentId)).toEqual(['e2e:group-1/doc-4']);
+    expect(report.nodes).toMatchObject({ removed: 1 });
+    const after = await graphSnapshot(root);
+    expect(after.nodes.map((node) => node.nodeId)).not.toContain('e2e:group-1/doc-4');
+    expect(after.edges.map((edge) => edge.edgeId).filter((id) => id.includes('doc-4'))).toEqual([]);
+    expect(after.edges).toHaveLength(7);
+    expect(await ghostEdges(root), 'read edge by edge, none is wired to nothing').toEqual([]);
+    expect((await edgeRows(root)).length).toBe(7);
+  }, 60_000);
+
+  it('a reference that matches nothing draws no edge and is in the report', async () => {
+    const root = await project({
+      'docs/architecture/adr-001-a.md': '---\nkind: adr\nextends: [adr-404]\n---\n# A\n',
+      'docs/architecture/adr-002-b.md': '---\nkind: adr\nextends: [adr-001]\n---\n# B\n',
+    });
+    const report = await ingestInProcess(root);
+    expect(report.problems.references.map((problem) => problem.type)).toEqual(['unresolved-reference']);
+    expect((await graphSnapshot(root)).edges.map((edge) => edge.edgeId)).toEqual(['e2e:adr-002-b|extends|e2e:adr-001-a']);
+  }, 60_000);
+});
+
+// --- A graph store from before this phase ---------------------------------------------------------------------------------
+
+describe('a graph store written before facets, revisions and labels existed', () => {
+  it('is ingested over: nothing is lost, each node reaches its document’s revision and the edges are labelled', async () => {
+    const files = corpus(6);
+    const root = await project(files);
+    await ingestInProcess(root);
+    const wanted = await graphSnapshot(root);
+    expect(wanted.edges.length).toBeGreaterThan(0);
+
+    // Replace the graph store with one written under the schema as it was: nodes with a label and nothing else, edges without a label.
+    await rm(join(root, '.data', 'graph-store'), { recursive: true, force: true });
+    const { NEW, OLD } = await import(pathToFileURL(join(APP, '..', '..', 'docs', 'planning', 'doc-graph', 'doc-ingest', 'phases', '03-graph', 'measurements', 'schemas.mjs')).href);
+    expect(NEW).toContain('node-facet');
+    expect(OLD).not.toContain('node-facet');
+    const { openSchemaDatabase } = await import('@typedblite/node-host');
+    const storage = join(root, '.data', 'graph-store');
+    await mkdir(storage, { recursive: true });
+    const engine = new SqliteEngine(join(storage, 'graph-store.db'));
+    const { database } = await openSchemaDatabase({ name: 'graph-store', engine }, OLD);
+    const q = (value: string) => JSON.stringify(value);
+    await database.execute('insert $g isa graph, has graph-id "e2e:documentation", has graph-name "Documentation";');
+    for (const node of wanted.nodes) {
+      await database.execute(`insert $n isa graph-node, has node-id ${q(node.nodeId)}, has node-label ${q('Old label')}, has owning-graph-id "e2e:documentation";`);
+    }
+    for (const edge of wanted.edges) {
+      await database.execute(
+        `match $s isa graph-node, has node-id ${q(edge.sourceNodeId)}; $t isa graph-node, has node-id ${q(edge.targetNodeId)}; insert $e isa graph-edge, links (source: $s, target: $t), has edge-id ${q(edge.edgeId)};`,
+      );
+    }
+    await database.close();
+
+    const report = await ingestInProcess(root);
+
+    expect(report).toMatchObject({ added: 0, updated: 0, unchanged: 6, nodes: { added: 0, updated: 6, unchanged: 0 } });
+    expect(report.edges).toEqual({ added: wanted.edges.length, removed: wanted.edges.length, unchanged: 0 });
+    expect(await graphSnapshot(root)).toEqual(wanted);
+    expect(await ghostEdges(root)).toEqual([]);
   }, 60_000);
 });
 
@@ -336,8 +523,19 @@ describe('a document store written before revisions existed', () => {
 const OLD = corpus(60, 'v1');
 const LINGER = 25;
 
-async function readyThenKillAfter(root: string, mode: 'real' | 'naive', killAfterMs: number | undefined): Promise<{ killed: boolean; ms?: number }> {
-  const child = spawn(process.execPath, [CHILD, root, mode, String(LINGER)], {
+/**
+ * Run the child and, when `killAfterMs` is given, SIGKILL it that long after it prints `marker`: `ready` for the start of the run
+ * (the document phase), `graph` for its first write to the graph store. `graphLinger` makes every graph write pause, so the graph
+ * phase is long enough to aim at. Without a kill, it returns how long the run took and how long the graph phase took.
+ */
+async function readyThenKillAfter(
+  root: string,
+  mode: 'real' | 'naive' | 'ghost',
+  killAfterMs: number | undefined,
+  marker: 'ready' | 'graph' = 'ready',
+  graphLinger = 0,
+): Promise<{ killed: boolean; ms?: number; graphMs?: number }> {
+  const child = spawn(process.execPath, [CHILD, root, mode, String(LINGER), String(graphLinger)], {
     cwd: root,
     env: { ...process.env, DATA_STORE_ROOT: root },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -345,9 +543,11 @@ async function readyThenKillAfter(root: string, mode: 'real' | 'naive', killAfte
   let output = '';
   let killed = false;
   let timer: NodeJS.Timeout | undefined;
+  let graphAt: number | undefined;
   child.stdout.on('data', (chunk: Buffer) => {
     output += String(chunk);
-    if (killAfterMs !== undefined && !timer && output.includes('ready')) {
+    if (graphAt === undefined && output.includes('graph')) graphAt = Date.now();
+    if (killAfterMs !== undefined && !timer && output.includes(marker)) {
       timer = setTimeout(() => {
         killed = child.kill('SIGKILL');
       }, killAfterMs);
@@ -361,7 +561,7 @@ async function readyThenKillAfter(root: string, mode: 'real' | 'naive', killAfte
     const done = /done (\d+) (\d+)/.exec(output);
     assert.ok(done, `the child neither finished nor was killed.\n${output}\n${stderr.join('')}`);
     assert.equal(done[1], '0');
-    return { killed: false, ms: Number(done[2]) };
+    return { killed: false, ms: Number(done[2]), ...(graphAt === undefined ? {} : { graphMs: Date.now() - graphAt }) };
   }
   return { killed: true };
 }
@@ -468,14 +668,9 @@ describe('the kill test', () => {
       const recovered = await ingestInProcess(root);
       const revisions = new Map([...(await snapshot(root))].map(([id, document]) => [id, document.revision]));
       expect(revisions, `after recovering from a kill at ${point}ms`).toEqual(referenceRevisions);
-      expect({ ...recovered, added: 0, updated: 0, unchanged: 0, byKind: {}, retired: [] }).toEqual({
-        ...referenceReport,
-        added: 0,
-        updated: 0,
-        unchanged: 0,
-        byKind: {},
-        retired: [],
-      });
+      // What a recovered run *did* depends on where the kill fell, so the counts are left out; what it *found* (files, problems) does not.
+      const found = (report: IngestReport) => ({ ...report, added: 0, updated: 0, unchanged: 0, byKind: {}, retired: [], nodes: {}, edges: {} });
+      expect(found(recovered)).toEqual(found(referenceReport));
       expect(recovered.added + recovered.updated + recovered.unchanged).toBe(referenceReport.added + referenceReport.updated + referenceReport.unchanged);
 
       expect(await ingestInProcess(root), 'and a further run').toMatchObject({ added: 0, updated: 0, retired: [] });
@@ -483,6 +678,65 @@ describe('the kill test', () => {
     // A round that finished before its kill point still checks the invariants; this only guards against a test that kills nothing.
     expect(killed, 'at least half of the runs were actually killed part-way').toBeGreaterThanOrEqual(points.length / 2);
   }, 300_000);
+
+
+  // --- The graph phase ------------------------------------------------------------------------------------------------------
+
+  /** The documentation graph as comparable plain data: ids, labels, facet sets, revisions and edge labels. */
+  const graphState = async (root: string) => {
+    const { nodes, edges } = await graphSnapshot(root);
+    return {
+      nodes: nodes.map((node) => [node.nodeId, node.label, [...(node.facets ?? [])].map((f) => `${f.name}:${f.value}`).sort(), node.revision]),
+      edges: edges.map((edge) => [edge.edgeId, edge.label]),
+    };
+  };
+
+  it('🔴 killed in the graph phase, no edge is left without its node, and the next run finishes the projection as a clean run does', async () => {
+    const reference = await fresh();
+    await ingestInProcess(reference);
+    const referenceGraph = await graphState(reference);
+    expect(referenceGraph.nodes.length).toBe(64);
+
+    // The kill points: staggered across the graph phase of a clean run (every graph write pauses, so it is long enough to aim at).
+    const GRAPH_LINGER = 12;
+    const runs: number[] = [];
+    for (let i = 0; i < 3; i += 1) runs.push((await readyThenKillAfter(await fresh(), 'real', undefined, 'graph', GRAPH_LINGER)).graphMs as number);
+    const graphPhase = Math.min(...runs);
+    assert.ok(graphPhase > 300, `a graph phase too short to kill part-way (${graphPhase}ms)`);
+    const points = Array.from({ length: 8 }, (_, k) => Math.round(graphPhase * (0.05 + (0.55 * k) / 7)));
+
+    let killed = 0;
+    for (const point of points) {
+      const root = await fresh();
+      const outcome = await readyThenKillAfter(root, 'real', point, 'graph', GRAPH_LINGER);
+      if (outcome.killed) killed += 1;
+
+      expect(violations(await snapshot(root)), `documents, killed ${point}ms into the graph phase`).toEqual([]);
+      expect(await ghostEdges(root), `an edge wired to nothing, killed ${point}ms into the graph phase`).toEqual([]);
+
+      await ingestInProcess(root);
+      expect(await graphState(root), `after recovering from a kill ${point}ms into the graph phase`).toEqual(referenceGraph);
+      expect(await ghostEdges(root)).toEqual([]);
+
+      const again = await ingestInProcess(root);
+      expect(again, 'and a further run writes nothing').toMatchObject({
+        added: 0, updated: 0, retired: [], nodes: { added: 0, updated: 0, removed: 0 }, edges: { added: 0, removed: 0 },
+      });
+    }
+    expect(killed, 'at least half of the runs were actually killed in the graph phase').toBeGreaterThanOrEqual(points.length / 2);
+  }, 400_000);
+
+  // 🔴 Checked to fail: a retire that removes the node row only (the behaviour before the cascade) leaves edges wired to nothing, and
+  // the ghost check finds them. Without this, "no ghost edge" could pass because nothing was ever able to leave one.
+  it('would leave edges wired to nothing if retiring a document removed only its node', async () => {
+    const root = await fresh();
+    await readyThenKillAfter(root, 'ghost', undefined);
+    expect((await ghostEdges(root)).length, 'a node-only delete leaves ghost edges').toBeGreaterThan(0);
+
+    const clean = await fresh();
+    await readyThenKillAfter(clean, 'real', undefined);
+    expect(await ghostEdges(clean), 'the shipped delete leaves none').toEqual([]);
+  }, 120_000);
 
   // 🔴 Checked to fail: the same test, with the update as delete-then-insert outside a transaction, loses a document.
   it('would lose a document if the update were not one transaction', async () => {

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * 🔴 The use case **reads no files**: the infrastructure library implements the corpus-reader port (ADR-016, ADR-015 S3). So this
- * layer may import NestJS, the tool runtime, its own domain and the document store's application messages and domain types, and
+ * layer may import NestJS, the tool runtime, its own domain and both stores' application messages and domain types, and
  * **no `node:*` module at all**. The dependencies run one way: infrastructure → application → domain.
  *
  * An allow-list, not a deny-list: every import in `src/` must be relative or one of the specifiers below. A deny-list of
@@ -18,10 +18,12 @@ const ALLOWED = new Set<string>([
   '@typedblite/doc-ingest-domain',
   '@typedblite/document-store-application',
   '@typedblite/document-store-domain',
+  '@typedblite/graph-store-application',
+  '@typedblite/graph-store-domain',
 ]);
 
 /** The `@typedblite/*` packages this library declares as dependencies, each at the bundle version and nothing else. */
-const DECLARED = ['@devx-micro/app-runtime', '@typedblite/doc-ingest-domain', '@typedblite/document-store-application', '@typedblite/document-store-domain'];
+const DECLARED = ['@devx-micro/app-runtime', '@typedblite/doc-ingest-domain', '@typedblite/document-store-application', '@typedblite/document-store-domain', '@typedblite/graph-store-application', '@typedblite/graph-store-domain'];
 
 /** Every module specifier a source text imports, re-exports or `import()`s or `require()`s. */
 export function specifiersOf(text: string): string[] {

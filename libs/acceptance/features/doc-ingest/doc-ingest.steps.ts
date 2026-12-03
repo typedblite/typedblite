@@ -8,6 +8,7 @@ import type { IngestReport } from '@typedblite/doc-ingest-application';
 
 import { attempt } from '../support/attempt.js';
 import { ingestDocumentation, storedDocument } from '../support/doc-ingest.js';
+import { edgesOf, nodesOf } from '../support/graph-store.js';
 import type { StoresWorld } from '../support/world.js';
 
 type Who = Actor<StoresWorld>;
@@ -86,6 +87,13 @@ Then('the ingest reported an ambiguous reference in {string}', function (this: S
   );
 });
 
+Then('the ingest reported an unresolved reference in {string}', function (this: StoresWorld, path: string) {
+  assert.ok(
+    report(this).problems.references.some((problem) => problem.type === 'unresolved-reference' && problem.file === path),
+    `expected an unresolved reference in ${path}`,
+  );
+});
+
 // --- What is stored --------------------------------------------------------------------------------------------------------
 
 Then('the stored document {string} has the title {string}', async function (this: StoresWorld, id: string, title: string) {
@@ -100,4 +108,46 @@ Then('the stored document {string} is at revision generation {int}', async funct
 });
 Then('there is no stored document {string}', async function (this: StoresWorld, id: string) {
   assert.equal(await this.observer.ask(storedDocument(id)), undefined);
+});
+
+// --- The documentation graph (Phase 03) ------------------------------------------------------------------------------------
+
+/** The graph an ingest of the project `acme` writes: `<namespace>:documentation` (ADR-016 D7). */
+const GRAPH = 'acme:documentation';
+const ids = (list: string) => list.split(',').map((id) => id.trim()).filter((id) => id !== '');
+
+Then('the ingest added {int} node(s) and {int} edge(s)', function (this: StoresWorld, nodes: number, edges: number) {
+  const { nodes: n, edges: e } = report(this);
+  assert.deepEqual({ nodes: n.added, edges: e.added }, { nodes, edges });
+});
+Then('the ingest left {int} node(s) and {int} edge(s) unchanged', function (this: StoresWorld, nodes: number, edges: number) {
+  const { nodes: n, edges: e } = report(this);
+  assert.deepEqual({ nodes: n.unchanged, edges: e.unchanged }, { nodes, edges });
+});
+Then('the ingest wrote nothing to the graph', function (this: StoresWorld) {
+  const { nodes: n, edges: e } = report(this);
+  assert.deepEqual([n.added, n.updated, n.removed, e.added, e.removed], [0, 0, 0, 0, 0]);
+});
+Then('the documentation graph has the nodes {string}', async function (this: StoresWorld, list: string) {
+  assert.deepEqual((await this.observer.ask(nodesOf(GRAPH))).map((node) => node.nodeId).sort(), ids(list).sort());
+});
+Then('the documentation graph has the edges {string}', async function (this: StoresWorld, list: string) {
+  assert.deepEqual((await this.observer.ask(edgesOf(GRAPH))).map((edge) => edge.edgeId).sort(), ids(list).sort());
+});
+Then('the documentation graph has no edges', async function (this: StoresWorld) {
+  assert.deepEqual(await this.observer.ask(edgesOf(GRAPH)), []);
+});
+Then('the edge {string} is labelled {string}', async function (this: StoresWorld, edgeId: string, label: string) {
+  const edge = (await this.observer.ask(edgesOf(GRAPH))).find((candidate) => candidate.edgeId === edgeId);
+  assert.ok(edge, `no edge ${edgeId} in the documentation graph`);
+  assert.equal(edge.label, label);
+});
+Then('the node {string} is at the revision of its document', async function (this: StoresWorld, id: string) {
+  const node = (await this.observer.ask(nodesOf(GRAPH))).find((candidate) => candidate.nodeId === id);
+  assert.ok(node, `no node ${id} in the documentation graph`);
+  assert.equal(node.revision, (await this.observer.ask(storedDocument(id)))?.revision);
+});
+Then('the node {string} carries the facet {string} with the value {string}', async function (this: StoresWorld, id: string, name: string, value: string) {
+  const node = (await this.observer.ask(nodesOf(GRAPH))).find((candidate) => candidate.nodeId === id);
+  assert.ok(node?.facets?.some((facet) => facet.name === name && facet.value === value), `${id} has no facet ${name}:${value}`);
 });

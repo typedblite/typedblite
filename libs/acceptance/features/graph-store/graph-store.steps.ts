@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 
 import { Then, When, type DataTable } from '@cucumber/cucumber';
 import type { Actor } from '@cucumber/screenplay';
-import type { Graph } from '@typedblite/graph-store-domain';
+import type { Graph, GraphListResult, GraphNode, NodeFacet } from '@typedblite/graph-store-domain';
 
 import { attempt } from '../support/attempt.js';
-import { addNode, connectNodes, createGraph, deleteNode, edgesOf, graphWithId, nodesOf } from '../support/graph-store.js';
+import { addNode, connectNodes, createGraph, deleteEdge, deleteNode, edgesOf, graphListFor, graphWithId, nodesOf, updateNode } from '../support/graph-store.js';
 import type { StoresWorld } from '../support/world.js';
 
 type Who = Actor<StoresWorld>;
@@ -32,6 +32,97 @@ both('connects', 'has connected', '{string} to {string} as the edge {string}', a
 
 both('deletes', 'has deleted', 'the node {string}', async function (actor: Who, nodeId: string) {
   await actor.attemptsTo(attempt(deleteNode(nodeId)));
+});
+
+const facetsOf = (table: DataTable): NodeFacet[] => table.hashes().map(({ name, value }) => ({ name: name as string, value: value as string }));
+const nodeIn = async (world: StoresWorld, graphId: string, nodeId: string): Promise<GraphNode> => {
+  const node = (await world.observer.ask(nodesOf(graphId))).find((candidate) => candidate.nodeId === nodeId);
+  assert.ok(node, `no node ${nodeId} in the graph ${graphId}`);
+  return node;
+};
+
+// --- Node facets and revision, edge labels --------------------------------------------------------------------------------
+
+both('adds', 'has added', 'the node {string} labelled {string} to the graph {string} with the revision {string}', async function (actor: Who, nodeId: string, label: string, graphId: string, revision: string) {
+  await actor.attemptsTo(attempt(addNode({ nodeId, graphId, label, revision })));
+});
+
+both('adds', 'has added', 'the node {string} labelled {string} to the graph {string} with the facets:', async function (actor: Who, nodeId: string, label: string, graphId: string, table: DataTable) {
+  await actor.attemptsTo(attempt(addNode({ nodeId, graphId, label, facets: facetsOf(table) })));
+});
+
+both('connects', 'has connected', '{string} to {string} as the edge {string} labelled {string}', async function (actor: Who, sourceNodeId: string, targetNodeId: string, edgeId: string, label: string) {
+  await actor.attemptsTo(attempt(connectNodes({ edgeId, sourceNodeId, targetNodeId, label })));
+});
+
+Then('the node {string} of the graph {string} has the revision {string}', async function (this: StoresWorld, nodeId: string, graphId: string, revision: string) {
+  assert.equal((await nodeIn(this, graphId, nodeId)).revision, revision);
+});
+
+Then('the node {string} of the graph {string} has no revision and no facets', async function (this: StoresWorld, nodeId: string, graphId: string) {
+  const node = await nodeIn(this, graphId, nodeId);
+  assert.equal(node.revision, undefined);
+  assert.equal(node.facets, undefined);
+});
+
+Then('the node {string} of the graph {string} has the facets:', async function (this: StoresWorld, nodeId: string, graphId: string, table: DataTable) {
+  assert.deepEqual(sorted((await nodeIn(this, graphId, nodeId)).facets ?? [], 'name'), sorted(facetsOf(table), 'name'));
+});
+
+Then('the node {string} of the graph {string} is labelled {string}', async function (this: StoresWorld, nodeId: string, graphId: string, label: string) {
+  assert.equal((await nodeIn(this, graphId, nodeId)).label, label);
+});
+
+Then('the edge {string} of the graph {string} is labelled {string}', async function (this: StoresWorld, edgeId: string, graphId: string, label: string) {
+  const edge = (await this.observer.ask(edgesOf(graphId))).find((candidate) => candidate.edgeId === edgeId);
+  assert.ok(edge, `no edge ${edgeId} in the graph ${graphId}`);
+  assert.equal(edge.label, label);
+});
+
+Then('the edge {string} of the graph {string} has no label', async function (this: StoresWorld, edgeId: string, graphId: string) {
+  const edge = (await this.observer.ask(edgesOf(graphId))).find((candidate) => candidate.edgeId === edgeId);
+  assert.ok(edge, `no edge ${edgeId} in the graph ${graphId}`);
+  assert.equal(edge.label, undefined);
+});
+
+// --- Update a node, delete an edge, list the graphs -----------------------------------------------------------------------
+
+both('updates', 'has updated', 'the node {string} of the graph {string} to the label {string}', async function (actor: Who, nodeId: string, graphId: string, label: string) {
+  await actor.attemptsTo(attempt(updateNode({ nodeId, graphId, label })));
+});
+
+both('updates', 'has updated', 'the node {string} of the graph {string} to the label {string} with the revision {string}', async function (actor: Who, nodeId: string, graphId: string, label: string, revision: string) {
+  await actor.attemptsTo(attempt(updateNode({ nodeId, graphId, label, revision })));
+});
+
+both('updates', 'has updated', 'the node {string} of the graph {string} to the label {string} with the facets:', async function (actor: Who, nodeId: string, graphId: string, label: string, table: DataTable) {
+  await actor.attemptsTo(attempt(updateNode({ nodeId, graphId, label, facets: facetsOf(table) })));
+});
+
+both('deletes', 'has deleted', 'the edge {string}', async function (actor: Who, edgeId: string) {
+  await actor.attemptsTo(attempt(deleteEdge(edgeId)));
+});
+
+When('{actor} lists the graphs', async function (actor: Who) {
+  await actor.attemptsTo(attempt(graphListFor({})));
+});
+
+When('{actor} lists the graphs with a limit of {int} and an offset of {int}', async function (actor: Who, limit: number, offset: number) {
+  await actor.attemptsTo(attempt(graphListFor({ limit, offset })));
+});
+
+const graphsListed = (world: StoresWorld): GraphListResult => world.answer as GraphListResult;
+
+Then('the graph listing shows, in order: {string}', function (this: StoresWorld, ids: string) {
+  assert.ok(this.refusal === undefined, `the listing was refused: ${String(this.refusal)}`);
+  assert.deepEqual(
+    graphsListed(this).graphs.map((graph) => graph.graphId),
+    ids.split(',').map((id) => id.trim()),
+  );
+});
+
+Then('the graph listing matched {int} graph(s) in all', function (this: StoresWorld, total: number) {
+  assert.equal(graphsListed(this).total, total);
 });
 
 Then('the graph {string} is named {string}', async function (this: StoresWorld, graphId: string, name: string) {

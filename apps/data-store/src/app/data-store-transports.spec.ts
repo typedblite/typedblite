@@ -56,7 +56,7 @@ describe('data-store transports', () => {
 
     const finished = runSidecar(input, output, { cwd: dir });
     input.write(`${JSON.stringify({ operation: 'nope.not.real' })}\n`);
-    input.write(`${JSON.stringify({ operation: 'graph.list' })}\n`);
+    input.write(`${JSON.stringify({ operation: 'graph.not.real' })}\n`);
     input.end();
     await finished;
 

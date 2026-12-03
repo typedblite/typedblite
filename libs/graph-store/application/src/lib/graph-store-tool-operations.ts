@@ -4,16 +4,19 @@ import {
   type OperationInputSchema,
   type ToolOperationDescriptor,
 } from '@devx-micro/app-runtime';
-import type { Graph, GraphEdge, GraphNode } from '@typedblite/graph-store-domain';
+import type { Graph, GraphEdge, GraphNode, NodeFacet } from '@typedblite/graph-store-domain';
 
 import {
   AddNodeCommand,
   ConnectNodesCommand,
   CreateGraphCommand,
+  DeleteEdgeCommand,
   DeleteNodeCommand,
   GetGraphQuery,
   ListEdgesQuery,
+  ListGraphsQuery,
   ListNodesQuery,
+  UpdateNodeCommand,
 } from './graph-store-messages.js';
 
 /**
@@ -84,6 +87,63 @@ function field(
   return value;
 }
 
+/** An optional string field: absent is fine, anything but a non-blank string is refused by the path the caller typed. */
+function optionalField(source: Record<string, unknown>, key: string, path: string, operation: string): string | undefined {
+  const value = source[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || value.trim() === '') {
+    return invalid(`${operation} needs a non-empty string '${path}' when it is given; received ${describe(value)}.`);
+  }
+  return value;
+}
+
+/** The optional `facets` of a node: an array of `{ name, value }`, each a string. */
+function facetsOf(source: Record<string, unknown>, operation: string): readonly NodeFacet[] | undefined {
+  const raw = source['facets'];
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) return invalid(`${operation} needs an array 'node.facets' when it is given; received ${describe(raw)}.`);
+  return raw.map((entry: unknown, index) => {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      return invalid(`${operation} needs an object 'node.facets[${index}]'; received ${describe(entry)}.`);
+    }
+    const facet = entry as Record<string, unknown>;
+    const name = facet['name'];
+    const value = facet['value'];
+    if (typeof name !== 'string' || name.trim() === '') {
+      return invalid(`${operation} needs a non-empty string 'node.facets[${index}].name'; received ${describe(name)}.`);
+    }
+    if (typeof value !== 'string') {
+      return invalid(`${operation} needs a string 'node.facets[${index}].value'; received ${describe(value)}.`);
+    }
+    return { name, value };
+  });
+}
+
+/** The node object both `graph.node.add` and `graph.node.update` take, read once so they agree. */
+function nodeFrom(input: Record<string, unknown>, operation: string): GraphNode {
+  const node = object(input, 'node', operation);
+  const facets = facetsOf(node, operation);
+  const revision = optionalField(node, 'revision', 'node.revision', operation);
+  return {
+    nodeId: field(node, 'nodeId', 'node.nodeId', operation),
+    graphId: field(node, 'graphId', 'node.graphId', operation),
+    label: field(node, 'label', 'node.label', operation),
+    ...(facets === undefined ? {} : { facets }),
+    ...(revision === undefined ? {} : { revision }),
+  };
+}
+
+function wholeNumber(source: Record<string, unknown>, key: string, operation: string): number | undefined {
+  const raw = source[key];
+  if (raw === undefined) return undefined;
+  // A CLI flag (`--limit 5`) arrives as text, so digits are a number too; anything else is still refused.
+  const value = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : raw;
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    return invalid(`${operation} needs a whole number '${key}'; received ${describe(raw)}.`);
+  }
+  return value;
+}
+
 /** Says what arrived without echoing it — an input can carry values worth keeping out of logs. */
 function describe(value: unknown): string {
   if (value === undefined) return 'nothing';
@@ -98,6 +158,26 @@ function describe(value: unknown): string {
  * `graph-store-tool-operations.spec.ts` proves each one agrees with its `validate`, both ways.
  */
 const text: OperationInputSchema = { type: 'string' };
+const nodeInput: OperationInputSchema = {
+  type: 'object',
+  properties: {
+    node: {
+      type: 'object',
+      properties: {
+        nodeId: text,
+        graphId: text,
+        label: text,
+        facets: {
+          type: 'array',
+          items: { type: 'object', properties: { name: text, value: text }, required: ['name', 'value'] },
+        },
+        revision: text,
+      },
+      required: ['nodeId', 'graphId', 'label'],
+    },
+  },
+  required: ['node'],
+};
 const graphIdInput: OperationInputSchema = {
   type: 'object',
   properties: { 'graph-id': text },
@@ -160,34 +240,24 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
     {
       name: 'graph.node.add',
       summary:
-        'Add a node to a graph, publishing what the engine reported while writing it',
+        'Add a node to a graph, with optional facets and the revision it was projected from, publishing what the engine reported while writing it',
       kind: 'command',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          node: {
-            type: 'object',
-            properties: { nodeId: text, graphId: text, label: text },
-            required: ['nodeId', 'graphId', 'label'],
-          },
-        },
-        required: ['node'],
-      },
-      validate: (input) => {
-        const node = object(input, 'node', 'graph.node.add');
-        return {
-          node: {
-            nodeId: field(node, 'nodeId', 'node.nodeId', 'graph.node.add'),
-            graphId: field(node, 'graphId', 'node.graphId', 'graph.node.add'),
-            label: field(node, 'label', 'node.label', 'graph.node.add'),
-          } satisfies GraphNode,
-        };
-      },
+      inputSchema: nodeInput,
+      validate: (input) => ({ node: nodeFrom(input, 'graph.node.add') }),
       createRequest: (input) => new AddNodeCommand(input['node'] as GraphNode),
     },
     {
+      name: 'graph.node.update',
+      summary:
+        "Replace a node's label, facets and revision in one transaction, leaving every edge that touches it alone. Refuses a node that is not stored",
+      kind: 'command',
+      inputSchema: nodeInput,
+      validate: (input) => ({ node: nodeFrom(input, 'graph.node.update') }),
+      createRequest: (input) => new UpdateNodeCommand(input['node'] as GraphNode),
+    },
+    {
       name: 'graph.node.delete',
-      summary: 'Remove a node by id',
+      summary: 'Remove a node by id, and every edge that touches it',
       kind: 'command',
       inputSchema: {
         type: 'object',
@@ -212,7 +282,7 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
     {
       name: 'graph.edge.connect',
       summary:
-        'Connect two nodes with a directed edge — a relation, so role players are exercised',
+        'Connect two nodes with a directed edge, optionally labelled — a relation, so role players are exercised',
       kind: 'command',
       inputSchema: {
         type: 'object',
@@ -223,6 +293,7 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
               edgeId: text,
               sourceNodeId: text,
               targetNodeId: text,
+              label: text,
             },
             required: ['edgeId', 'sourceNodeId', 'targetNodeId'],
           },
@@ -231,8 +302,10 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
       },
       validate: (input) => {
         const edge = object(input, 'edge', 'graph.edge.connect');
+        const label = optionalField(edge, 'label', 'edge.label', 'graph.edge.connect');
         return {
           edge: {
+            ...(label === undefined ? {} : { label }),
             edgeId: field(edge, 'edgeId', 'edge.edgeId', 'graph.edge.connect'),
             sourceNodeId: field(
               edge,
@@ -260,6 +333,44 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
         'graph-id': required(input, 'graph-id', 'graph.edge.list'),
       }),
       createRequest: (input) => new ListEdgesQuery(input['graph-id'] as string),
+    },
+    {
+      name: 'graph.edge.delete',
+      summary: 'Remove one edge by id and nothing else. Refuses an edge that is not stored',
+      kind: 'command',
+      inputSchema: {
+        type: 'object',
+        properties: { 'edge-id': text },
+        required: ['edge-id'],
+      },
+      validate: (input) => ({
+        'edge-id': required(input, 'edge-id', 'graph.edge.delete'),
+      }),
+      createRequest: (input) => new DeleteEdgeCommand(input['edge-id'] as string),
+    },
+    {
+      name: 'graph.list',
+      summary: 'Page through the graphs, in id order',
+      kind: 'query',
+      inputSchema: {
+        type: 'object',
+        properties: { limit: { type: 'number' }, offset: { type: 'number' } },
+      },
+      validate: (input) => {
+        const limit = wholeNumber(input, 'limit', 'graph.list');
+        const offset = wholeNumber(input, 'offset', 'graph.list');
+        if (limit !== undefined && limit <= 0) invalid(`graph.list needs a positive 'limit'; received ${limit}.`);
+        if (offset !== undefined && offset < 0) invalid(`graph.list needs an 'offset' of zero or more; received ${offset}.`);
+        return {
+          ...(limit === undefined ? {} : { limit }),
+          ...(offset === undefined ? {} : { offset }),
+        };
+      },
+      createRequest: (input) =>
+        new ListGraphsQuery({
+          ...(input['limit'] === undefined ? {} : { limit: input['limit'] as number }),
+          ...(input['offset'] === undefined ? {} : { offset: input['offset'] as number }),
+        }),
     },
   ];
 }

@@ -2,7 +2,7 @@
 
 One binary over the **document store** and the **graph store**. It stores documents (with full-text
 search) and graphs (nodes and directed edges) in embedded SQLite files beneath your project, and
-exposes the same fourteen operations over five transports: a one-shot CLI, a REPL, a newline-delimited
+exposes the same seventeen operations over five transports: a one-shot CLI, a REPL, a newline-delimited
 JSON sidecar, an HTTP API and an MCP server for agents.
 
 ```bash
@@ -226,9 +226,9 @@ or, in any client's configuration (from a checkout, use `node apps/data-store/ou
 The client starts it from the project's directory, which is how the marker is found; set
 `DATA_STORE_ROOT` in the entry's `env` if it does not.
 
-**It is read-only unless you ask.** A store holds real documents, so `--mcp` offers the six queries
-(`document.get`, `document.list`, `document.search`, `graph.get`, `graph.node.list`, `graph.edge.list`) and refuses a
-command by name. `--mcp --mcp-write` offers all fourteen. The line is each operation's `kind`, so a
+**It is read-only unless you ask.** A store holds real documents, so `--mcp` offers the seven queries
+(`document.get`, `document.list`, `document.search`, `graph.get`, `graph.list`, `graph.node.list`, `graph.edge.list`) and refuses a
+command by name. `--mcp --mcp-write` offers all seventeen. The line is each operation's `kind`, so a
 command added later is write-tier without anyone remembering to list it. `--mcp-write` alone is
 refused (exit 2): it is a tier, not a mode.
 
@@ -293,10 +293,13 @@ and are replicated.
 | `document.search` | query | `criteria` | `{ hits, total, limit }` |
 | `graph.create` | command | `graph` | none |
 | `graph.get` | query | `graph-id` | the graph, or nothing |
+| `graph.list` | query | none of `limit`, `offset` required | `{ graphs, total, limit, offset }` |
 | `graph.node.add` | command | `node` | none |
+| `graph.node.update` | command | `node` | none |
 | `graph.node.delete` | command | `node-id` | none |
 | `graph.node.list` | query | `graph-id` | array of nodes |
 | `graph.edge.connect` | command | `edge` | none |
+| `graph.edge.delete` | command | `edge-id` | none |
 | `graph.edge.list` | query | `graph-id` | array of edges |
 
 `data-store --help` and the REPL's `help` print the whole list. Over HTTP, `/help/<operation>` returns
@@ -414,8 +417,8 @@ data-store document.search --json '{
 
 #### `documentation.ingest`
 
-`--path docs` reads the Markdown under a path, **inside the project root**, into the document store, using each file's front
-matter ([ADR-016](../../docs/architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md)). It is a write, so
+`--path docs` reads the Markdown under a path, **inside the project root**, into the document store **and projects it into the
+graph store**, using each file's front matter ([ADR-016](../../docs/architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md)). It is a write, so
 the MCP read-only tier does not offer it.
 
 - A new document is **added**, a changed one is **updated** in place, an identical one is **not written**: running the same ingest
@@ -424,10 +427,17 @@ the MCP read-only tier does not offer it.
   gone, and touches nothing outside the folder. A file that exists but could not be read, and anything under an excluded
   directory, is not retired.
 - Document ids are `<project>:<local id>`, the project being the marker's name.
+- **The graph** `<project>:documentation` (named `Documentation`) gets **a node per document**: the document's id, its title, its facets
+  and the revision it was drawn from. A **reference** in the front matter (`extends`, `amends`, `supersedes`, `depends-on` and the rest of
+  ADR-016's closed list) and a **relative Markdown link** each give **an edge**, labelled with the key or `links-to`, with the id
+  `<source>|<label>|<target>`. One that matches no document or several draws no edge and is in the report. A run rebuilds each
+  ingested document's *outgoing* edges and writes only what differs, so a second run writes nothing to either store; retiring a
+  document removes its node and every edge touching it.
 - `node_modules`, `.git` and symbolic links are not entered, and the report names them. Nothing outside the project is read, and
   no file is ever written.
 
-The result is a report: `filesRead`, `added`, `updated`, `unchanged` (and the same three `byKind`), `retired`, `notIngested` (read
+The result is a report: `filesRead`, `added`, `updated`, `unchanged` (and the same three `byKind`), `retired`, `graph` (its id), `nodes`
+(`added`, `updated`, `unchanged`, `removed`), `edges` (`added`, `removed`, `unchanged`), `notIngested` (read
 but not stored, with the reason), `unreadable`, `excluded`, and `problems`: `malformedFrontMatter`, `unknownKinds`,
 `invalidFacetNames`, `references` (unresolved or ambiguous) and `links`, each with the file, the line and what was wrong.
 **Problems are data: the run succeeded and exits 0.** It exits non-zero only when it could not run: a path that is not found, not
@@ -452,28 +462,46 @@ second graph with the same id is refused (exit 3, code `duplicate-graph`).
 `--graph-id deps` returns `{ "graphId", "graphName" }`, or a success with no `data` when there is no
 such graph.
 
-#### `graph.node.add` and `graph.node.delete`
+#### `graph.list`
+
+`--limit 20 --offset 0`, both optional, returns `{ "graphs": [{ "graphId", "graphName" }, …], "total", "limit", "offset" }` in id
+order. `total` is every graph the store holds; the default limit is 100.
+
+#### `graph.node.add`, `graph.node.update` and `graph.node.delete`
 
 ```bash
 data-store graph.node.add --json '{"node":{"nodeId":"a","graphId":"deps","label":"A"}}'
+data-store graph.node.add --json '{"node":{"nodeId":"b","graphId":"deps","label":"B","facets":[{"name":"status","value":"accepted"}],"revision":"1-abc"}}'
+data-store graph.node.update --json '{"node":{"nodeId":"b","graphId":"deps","label":"B, renamed","revision":"2-def"}}'
 data-store graph.node.delete --node-id a
 ```
 
-All three node fields are required. `graph.node.delete` takes only the node id.
+`nodeId`, `graphId` and `label` are required. `facets` (each a `name` and a `value`, normalised to lower case, a name has no `:`) and
+`revision` are optional, and a node stored without them reads without them. The graph attaches no meaning to either: a projection puts a
+document's facets and the revision it was drawn from there.
+
+`graph.node.update` replaces the node's label, facets and revision **in one transaction** and leaves every edge touching the node alone
+(an interruption leaves the old node, never a half-written one). A facet or revision the update leaves out is dropped. A node that is
+not stored is refused (exit 3, code `node-not-found`).
+
+`graph.node.delete` removes the node **and every edge that touches it**, outgoing and incoming, in one transaction. It used to leave
+the edges behind. A node that is not stored is not an error.
 
 #### `graph.node.list`
 
-`--graph-id deps` returns `[{ "nodeId", "graphId", "label" }, …]`.
+`--graph-id deps` returns `[{ "nodeId", "graphId", "label", "facets"?, "revision"? }, …]`.
 
-#### `graph.edge.connect` and `graph.edge.list`
+#### `graph.edge.connect`, `graph.edge.delete` and `graph.edge.list`
 
 ```bash
-data-store graph.edge.connect --json '{"edge":{"edgeId":"e1","sourceNodeId":"a","targetNodeId":"b"}}'
+data-store graph.edge.connect --json '{"edge":{"edgeId":"e1","sourceNodeId":"a","targetNodeId":"b","label":"extends"}}'
+data-store graph.edge.delete --edge-id e1
 data-store graph.edge.list --graph-id deps
 ```
 
-An edge from a node to itself is refused (exit 1, code `graph-store-error`). `graph.edge.list`
-returns `[{ "edgeId", "sourceNodeId", "targetNodeId" }, …]` for the graph.
+`label` is optional: what the relation is. An edge from a node to itself is refused (exit 1, code `graph-store-error`).
+`graph.edge.delete` removes that edge and no other, and refuses an id nothing holds (exit 3, code `edge-not-found`).
+`graph.edge.list` returns `[{ "edgeId", "sourceNodeId", "targetNodeId", "label"? }, …]` for the graph.
 
 ## Results, errors and exit codes
 
@@ -492,7 +520,7 @@ on `error.code`, not on the message.
 | 0 | success (including "not found" on a get) | |
 | 1 | failure: there is no project, or a store's own rule refused the request | `no-workspace`, `document-store-error`, `graph-store-error` |
 | 2 | usage: unknown operation, input of the wrong shape, unknown mode | `UNKNOWN_OPERATION`, `INVALID_INPUT` |
-| 3 | refused: a duplicate id | `duplicate-document`, `duplicate-graph` |
+| 3 | refused: a duplicate id, or an id nothing holds | `duplicate-document`, `duplicate-graph`, `document-not-found`, `node-not-found`, `edge-not-found` |
 
 Two layers check input. The operation's own validation catches the **shape** (a missing or mistyped
 field) and answers `INVALID_INPUT`, exit 2. The store's rules then check the **content**, and answer
