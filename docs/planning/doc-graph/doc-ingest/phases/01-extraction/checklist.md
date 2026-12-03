@@ -46,9 +46,10 @@ either way.
 
 Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names the change that must make a spec red.
 
-- [ ] **Splitting.** Only the *leading* block between two `---` lines is front matter. A file with none, a `---` rule later in the
+- [x] **Splitting.** Only the *leading* block between two `---` lines is front matter. A file with none, a `---` rule later in the
       body, a block that never closes, a leading BOM and **CRLF line endings** are all handled. This repository's checkouts are LF on every platform
       (`.gitattributes`), so the live sweep never sees CRLF; a project the ingest runs on may, so a **fixture** must
+      *Evidence:* *Evidence:* 11 specs in `front-matter.spec.ts`: leading block only, none, blank line first, a rule in the body, `...` close, empty block, unclosed block named, BOM, CRLF and lone CR; the CRLF copy splits identically to the LF original.
 - [ ] **The YAML subset.** Plain, single-quoted and double-quoted scalars; inline lists, including `[]` and items with spaces
       (`[Founder, TypeDBLite maintainers]`); `key:` followed by `- item` lines; `#` comment lines. A date such as `2026-12-02`
       stays a string

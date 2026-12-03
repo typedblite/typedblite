@@ -1,2 +1,6 @@
 // The extraction's output is a `StoredDocument` ready for `document.add`, so these are the document store's types, not copies.
 export type { DocumentFacet, DocumentKind, StoredDocument } from '@typedblite/document-store-domain';
+
+export type { Problem, ProblemType } from './lib/problems.js';
+export { normaliseText, splitFrontMatter } from './lib/front-matter.js';
+export type { FrontMatterBlock, SplitFrontMatter } from './lib/front-matter.js';
