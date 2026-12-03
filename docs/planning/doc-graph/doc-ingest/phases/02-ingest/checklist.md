@@ -169,7 +169,8 @@ Against a project **outside this repository**, through the real buses (the data-
 - [x] **A store from before this phase** (old document schema, documents without a revision) is ingested: nothing is lost, the
       old documents get `1-…` only where their content changed
       *Evidence:* The schema with doc-revision stripped is opened through openSchemaDatabase and six documents are written with no revision, as extractDocument would store them: the data-store reads all six with none, one file changes, and the ingest reports 1 updated, 5 unchanged, 0 retired; all six remain, the changed one is at 1-…, and the five others are equal to what they were.
-- [ ] The extension is **untouched** and the **graph store is untouched**: no graph operation, schema or file changes in this phase
+- [x] The extension is **untouched** and the **graph store is untouched**: no graph operation, schema or file changes in this phase
+      *Evidence:* git diff feat/doc-ingest --name-only shows no path under libs/graph-store or apps/vscode, and no file whose name mentions graph or the editor except the planning checklist and summary. apps/data-store changed only to compose the ingest and count 14 operations.
 
 ## Decisions this phase takes (record each in the summary)
 
