@@ -103,11 +103,12 @@ model for the layout either way.
 - [x] Registered in the four places a published library is (`nx.json`, `tools/publishable.mjs`, `tsconfig.base.json`, root
       `workspaces`) plus `package-lock.json`; `npm run check-packages` passes; listed in the README and AGENTS.md
       *Evidence:* nx.json release.projects, tools/publishable.mjs, tsconfig.base.json paths and (already, via libs/doc-ingest/*) workspaces, plus package-lock.json. npm ci --dry-run passes; npm run check-packages: every package ships what it should (17). Listed in README.md and AGENTS.md.
-- [ ] 🔴 **The layering is enforced by a spec, not described:** the application imports no `node:*`, no file system; only the
+- [x] 🔴 **The layering is enforced by a spec, not described:** the application imports no `node:*`, no file system; only the
       infrastructure reads files; the domain gains **no** dependency; the dependencies run one way (infrastructure → application →
       domain, and the application → the document store's application messages). NestJS is allowed in the application and the
       infrastructure only (ADR-015 S3)
       *Checked to fail:* planting `import 'node:fs'` in the application fails the spec by name
+      *Evidence:* src/architecture.spec.ts in the application (12 specs) and the infrastructure (10): an import allow-list per layer, exact dependency sets at the bundle version, NestJS only as a peer, the application importing no node:* module, the domain's manifest unchanged (document-store-domain only), and no library importing the infrastructure. Planting import 'node:fs' in the application failed 2 specs by name (imports no Node module; imports nothing but relative modules and its declared packages); removed.
 
 ## Reading the corpus (infrastructure)
 
