@@ -3,8 +3,8 @@ import { join, relative, sep } from 'node:path';
 
 import { extractDocument, resolveEdges, type Edge, type Extraction, type Problem } from '../src/index.js';
 
-/** Every Markdown file under `root`, as a project-relative path with forward slashes, sorted. */
-export function markdownFiles(root: string): string[] {
+/** Every Markdown file under `root` (or its `under` folder), as a project-relative path with forward slashes, sorted. */
+export function markdownFiles(root: string, under = ''): string[] {
   const out: string[] = [];
   const walk = (directory: string) => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -13,7 +13,7 @@ export function markdownFiles(root: string): string[] {
       else if (entry.name.endsWith('.md')) out.push(relative(root, full).split(sep).join('/'));
     }
   };
-  walk(root);
+  walk(join(root, under));
   return out.sort();
 }
 
@@ -25,8 +25,13 @@ export interface Swept {
 }
 
 /** Extract every file under `root` and resolve each one's edges against all the others. Reads files; the library never does. */
-export function sweep(root: string, namespace = 'corpus', transform: (markdown: string, path: string) => string = (text) => text): Swept {
-  const extractions = markdownFiles(root).map((path) =>
+export function sweep(
+  root: string,
+  namespace = 'corpus',
+  transform: (markdown: string, path: string) => string = (text) => text,
+  under = '',
+): Swept {
+  const extractions = markdownFiles(root, under).map((path) =>
     extractDocument({ path, markdown: transform(readFileSync(join(root, path), 'utf8'), path), namespace }),
   );
   const known = extractions.map(({ document }) => ({ documentId: document.documentId, path: document.path }));
