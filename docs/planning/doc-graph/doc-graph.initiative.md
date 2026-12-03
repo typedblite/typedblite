@@ -1,6 +1,6 @@
 ---
 kind: initiative
-status: proposed
+status: accepted
 title: Doc-Graph
 initiative: doc-graph
 features: [doc-ingest, doc-graph-explorer, doc-graph-docs]
@@ -8,7 +8,7 @@ features: [doc-ingest, doc-graph-explorer, doc-graph-docs]
 
 # Doc-Graph — Initiative
 
-> **Status:** 📋 Proposed, not started · **Written:** 2026-12-02 · **Branch:** none. An initiative has no
+> **Status:** ✅ Accepted 2026-12-02, not started: the six decisions below are taken · **Written:** 2026-12-02 · **Branch:** none. An initiative has no
 > branch; each feature is cut from `main`
 > ([lifecycle standard](../../standards/governance/multi-phase-lifecycle-standard.md#branches)).
 >
@@ -21,7 +21,7 @@ features: [doc-ingest, doc-graph-explorer, doc-graph-docs]
 > the explorer's default view is empty without it, and the documentation describes what both do.
 
 This document holds what a feature document cannot: **what each feature is, the order, the shared decisions,
-and the questions that are the founder's.** Each feature gets its own feature document when it starts.
+and what the founder decided.** Each feature gets its own feature document when it starts.
 
 ## The model (the founder's, 2026-12-02)
 
@@ -49,7 +49,7 @@ flowchart LR
 | Ingest | **None here.** The stores arrived with `document.add` only. Nothing reads a folder of Markdown |
 | Extension | `apps/vscode` (0.3.4) has the language server, notebook, debugger and an engine-host client. **No webview, no tree view, no data-store client**, and no menu on the Explorer context |
 | Graph UI | The [graph-explorer feature](../workbench/graph-explorer/graph-explorer.feature.md) is proposed, not started. It owns the webview and graph-library questions (the workbench initiative's decision 3) |
-| ADRs | ADR-015 (the stores live here) is still **Proposed**. The next free number is **ADR-016** |
+| ADRs | ADR-015 (the stores live here) is **Accepted** (2026-12-02). The next free number is **ADR-016** |
 
 ### Two gaps in the data-store that the explorer cannot work around
 
@@ -59,9 +59,9 @@ flowchart LR
 2. **A graph store too thin to be indexed by front matter.** A node has only a `label` and an edge has none, so
    the graph cannot carry the metadata the model says indexes it, and cannot tell `supersedes` from `links to`.
    Either the node carries the same metadata as its document, or every graph query joins back to the document
-   store (decision 1).
+   store (decided: D1).
 
-Both are small changes to the data-store, and both are decisions (see *Decisions owed*).
+Both are small changes to the data-store, decided in [D1 and D2](#decisions-the-founders-taken-2026-12-02).
 
 ## The features
 
@@ -96,7 +96,7 @@ does, and what is carried over:
   a relative Markdown link to another ingested file, or a reference in front matter (`amends`, `depends-on`,
   `supersedes`…). The projection is **derived**: re-ingesting a document rebuilds its node and its outgoing
   edges, and removing a document removes both. A link to a file that was not ingested is reported, not drawn.
-  Whether nodes carry the document's metadata and edges a label is the first founder decision below.
+  Nodes carry the document's facets and edges carry a relation `label`, both optional (D1).
 - **The operation lives in the data-store**, not in a client, so the CLI, REPL, sidecar, HTTP and MCP all get it
   and an agent can ingest too. The palette and context-menu commands are thin callers of the sidecar.
 - **The extraction lives in a library the data-store depends on**, not in the document store. The document
@@ -172,37 +172,31 @@ Phases, forward-looking (each is written when it starts):
 
 | # | doc-ingest | doc-graph-explorer |
 | - | ---------- | ------------------ |
-| 00 | Scope, the ADR (016), the founder decisions below | Scope; the webview and library choice |
+| 00 | Scope, ADR-016 (records D1 and D2, builds on ADR-015) | Scope; the webview and library choice |
 | 01 | Extraction: kind, id, front matter and header facets, references; sweep test over `docs/` | Data-store client in the extension (sidecar), and the *open a store* command |
-| 02 | The ingest operation: folder and single file, report, re-run and sweep rules | The documentation graph from the store; render, pan, zoom, filter |
-| 03 | Graph projection: nodes and edges (and the label addition, if decided) | Search, node detail, open the file |
+| 02 | The ingest operation: folder and single file, report, re-run and sweep rules; `graph.list` and `document.list` (D2) | The documentation graph from the store; render, pan, zoom, filter |
+| 03 | Graph projection: nodes and edges, with the node facets and edge label additions (D1) | Search, node detail, open the file |
 | 04 | Palette and Explorer context-menu commands, report shown in the editor | Any graph in the store; the size bound; empty-store offer |
-| 05 | Packaging (how the extension reaches the binary), e2e, docs | Packaging, e2e, docs |
+| 05 | Packaging (the data-store bundled in the `.vsix`, D3), e2e, docs | Packaging, e2e, docs |
 
-## Decisions owed (the founder's)
+## Decisions (the founder's, taken 2026-12-02)
 
-Recommendations first; each changes what gets built.
+All six took the recommendation. Each says what it changes in the build.
 
-1. **How the graph is indexed by front matter.** *Recommend: nodes carry the document's facets and an edge
-   carries a relation `label`, all optional.* That is backward compatible with every existing store, and a
-   graph filter then needs no join. The alternative is to keep the graph store as it is and join to the document
-   store by node id on every filter: no schema change, but the graph store cannot be filtered on its own, so
-   *any* store's graph (not only documentation) would show no metadata. The cost of the recommendation is
-   duplicated metadata, which invariant 4 keeps honest by deriving it from the same extraction.
-2. **Listing.** *Recommend: add `graph.list` and let `document.search` with empty criteria and a `limit` return
-   the first page, or add `document.list`.* Without one of these the explorer cannot open "any" store.
-3. **How the extension reaches `data-store`.** *Recommend: bundle it in the `.vsix`* and spawn it over the
-   sidecar, as the extension already spawns the engine host. The alternative (require `npm i -g`) makes the
-   palette command fail on a fresh install. Cost: the `.vsix` grows by the data-store's bundle, and the
-   extension and data-store versions move in lockstep (they already do).
-4. **Does the Doc-Graph Explorer count as the 1.0.0 "graph explorer"?** The release plan says 1.0.0 is the live
-   data graph explorer. *Recommend: no.* The TypeDBLite graph explorer (a Studio-style view of a TypeDBLite
-   store) keeps that milestone; this ships first as a minor release and shares its webview.
-5. **Is ADR-015 accepted?** It is Proposed. The ingest adds NestJS-side code to the stores' app, which S3
-   already allows, so this is a formality, but an ADR that builds on a Proposed ADR should say so.
-6. **What counts as the corpus beyond `docs/`.** The downstream also ingests code-review artifacts and shipped
-   how-to pages. *Recommend: Markdown under the folder given, nothing else*, so the feature is the same for any
-   project. Extra sources can be a later feature.
+| # | Decision | What it means for the build |
+| - | -------- | --------------------------- |
+| **D1** | **The graph is indexed by front matter through the graph store itself.** A node carries the document's facets and an edge carries a relation `label`, all optional | The graph store gains optional node `facets` and optional edge `label`, backward compatible with every existing store. A graph filter needs no join and works on any store's graph. The metadata is duplicated on purpose, and invariant 4 keeps it honest: both copies come from one extraction. Rejected: leave the graph store as it is and join to the document store by id (a non-documentation graph would show no metadata), and add the edge label alone |
+| **D2** | **Listing is two explicit operations:** `graph.list` and `document.list`, both paged with a limit | Added to the data-store on every transport, the MCP server included. `document.search` keeps refusing empty criteria. Rejected: let `document.search` accept empty criteria (it changes a documented, tested rule and still needs `graph.list`), and one search per kind (misses a kind added later) |
+| **D3** | **The extension bundles `data-store`** in the `.vsix` and spawns it over the sidecar, as it does the engine host | The palette command works on a fresh install. The `.vsix` grows by the data-store's bundle, and the extension and data-store versions move in lockstep (they already do). Rejected: require a global install, and bundle plus an override setting (one more setting to document and test, no reason yet) |
+| **D4** | **The Doc-Graph Explorer is not the 1.0.0 graph explorer** | It ships as a minor release before 1.0.0. The TypeDBLite graph explorer (a Studio-style view of a TypeDBLite store) keeps the 1.0.0 milestone, and the two share one webview. The release plan and the roadmap need a line about the doc-graph release; the 1.0.0 wording stays |
+| **D5** | **ADR-015 is accepted** | Done in [#166](https://github.com/typedblite/typedblite/pull/166). ADR-016 builds on an Accepted ADR |
+| **D6** | **The corpus is Markdown under the folder or file given, and nothing else** | The ingest behaves the same for any project. No review artifacts, no packaged how-to pages. A later feature can add a source |
+
+### Follow-ups these decisions create
+
+- **ADR-016** (doc-ingest Phase 00) records D1 and D2, since both change the data-store's public surface.
+- **The release plan and `docs/development/releasing.md`** say 1.0.0 is the live-data graph explorer. They stay true under D4, but should name the minor release that comes before it.
+- **The webview and graph library** are still the graph explorer's open question (workbench decision 3). Whichever feature starts first decides it; D4 only says the two share it.
 
 ## Out of scope
 
