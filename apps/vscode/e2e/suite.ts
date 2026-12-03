@@ -862,6 +862,93 @@ const cases: Record<string, () => Promise<void>> = {
     await vscode.commands.executeCommand('typedblite.explorer.closeStore');
   },
 
+  async 'the explorer draws an answer as a graph: things as nodes, roles on the links, an attribute once, and a click or a search highlights'() {
+    interface Node {
+      id: string;
+      kind: string;
+      type: string;
+      label: string;
+    }
+    interface Edge {
+      id: string;
+      source: string;
+      target: string;
+      kind: string;
+      label?: string;
+    }
+    interface Focus {
+      reason: string;
+      id?: string;
+      query?: string;
+      nodes: string[];
+      edges: string[];
+    }
+    interface Snapshot {
+      model?: { graph?: { nodes: Node[]; edges: Edge[]; hiddenNodes: number }; log: string[] };
+      focus: Focus | null;
+    }
+    const snapshot = () => vscode.commands.executeCommand<Snapshot>('typedblite.explorer.state');
+    const run = (statement: string) => vscode.commands.executeCommand('typedblite.explorer.run', statement);
+    const graph = async () => (await snapshot()).model?.graph;
+
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    await run(`define
+      attribute name value string;
+      attribute since value integer;
+      entity person, owns name, plays employment:employee;
+      entity company, owns name, plays employment:employer;
+      relation employment, relates employee, relates employer, owns since;`);
+    await run('insert $p isa person, has name "Ada"; $c isa company, has name "Acme"; $e isa employment, links (employee: $p, employer: $c), has since 2020;');
+
+    // The relation, each role and each player: one node for each, a links edge for each role, labelled with it.
+    await run('match $e isa employment, links ($r: $x); select $e, $r, $x;');
+    const relation = (await graph())!;
+    assert.deepEqual(relation.nodes.map((node) => node.kind).sort(), ['entity', 'entity', 'relation']);
+    assert.deepEqual(relation.edges.map((edge) => edge.label).sort(), ['employee', 'employer'], 'the roles label the links');
+    const joint = relation.nodes.find((node) => node.kind === 'relation')!;
+    assert.ok(relation.edges.every((edge) => edge.kind === 'links' && edge.source === joint.id), 'each link runs from the relation to a player');
+    assert.equal(relation.hiddenNodes, 0);
+
+    // An attribute: a node of its own, keyed by its type and value, joined to its owner by a has edge.
+    await run('match $p isa person, has name $n; select $p, $n;');
+    const owned = (await graph())!;
+    assert.deepEqual(owned.nodes.map((node) => `${node.kind}:${node.label}`).sort(), ['attribute:Ada', 'entity:person']);
+    assert.deepEqual(owned.nodes.find((node) => node.kind === 'attribute')!.id, 'attribute:name:Ada');
+    assert.deepEqual(owned.edges.map((edge) => edge.kind), ['has']);
+
+    // A count holds no things, and a refusal draws nothing.
+    await run('match $p isa person; reduce $c = count;');
+    assert.equal(await graph(), undefined);
+    await run('match $x isa nothing; select $x;');
+    assert.equal(await graph(), undefined);
+
+    // A click on a node highlights its neighbourhood, and the background clears it. The panel's messages reach the same handlers.
+    await run('match $e isa employment, links ($r: $x); select $e, $r, $x;');
+    assert.equal((await snapshot()).focus, null, 'a new answer starts with nothing highlighted');
+    await vscode.commands.executeCommand('typedblite.explorer.graph.select', joint.id);
+    const clicked = (await snapshot()).focus!;
+    assert.equal(clicked.reason, 'select');
+    assert.equal(clicked.nodes.length, 3, 'the relation and both its players');
+    assert.equal(clicked.edges.length, 2);
+    const player = (await graph())!.nodes.find((node) => node.type === 'company')!;
+    await vscode.commands.executeCommand('typedblite.explorer.graph.select', player.id);
+    assert.deepEqual((await snapshot()).focus!.nodes.length, 2, 'a player and the relation, not the other player');
+    await vscode.commands.executeCommand('typedblite.explorer.graph.select', null);
+    assert.equal((await snapshot()).focus, null);
+
+    // Search by type, by iid and by nothing.
+    await vscode.commands.executeCommand('typedblite.explorer.graph.search', 'COMPANY');
+    assert.deepEqual((await snapshot()).focus!.nodes, [player.id], 'ignoring case, by type');
+    await vscode.commands.executeCommand('typedblite.explorer.graph.search', joint.id);
+    assert.deepEqual((await snapshot()).focus!.nodes, [joint.id], 'by iid');
+    await vscode.commands.executeCommand('typedblite.explorer.graph.search', 'no such thing');
+    assert.deepEqual((await snapshot()).focus!.nodes, []);
+    await vscode.commands.executeCommand('typedblite.explorer.graph.search', '  ');
+    assert.equal((await snapshot()).focus, null, 'blank text clears it');
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
   async 'the explorer shows the schema of the open store as a tree and a graph of declared edges, and reloads it only when asked'() {
     interface TreeItem {
       id: string;

@@ -171,6 +171,8 @@ describe('the manifest agrees with langium-config.json', () => {
       explorer.MENU_COMMAND,
       explorer.SCHEMA_REFRESH_COMMAND,
       explorer.SCHEMA_GRAPH_COMMAND,
+      explorer.GRAPH_SELECT_COMMAND,
+      explorer.GRAPH_SEARCH_COMMAND,
       explorer.STATE_COMMAND,
       RESTART_COMMAND,
       OPEN_STORE_COMMAND,
@@ -300,7 +302,7 @@ describe('the graph explorer (Phase 02)', () => {
   });
 
   it('never imports the host, the runtime or the session package (invariant 5)', () => {
-    for (const file of ['register.ts', 'panel-html.ts', 'constants.ts', 'schema-view.ts', 'webview/panel.ts', 'webview/schema-graph.ts']) {
+    for (const file of ['register.ts', 'panel-html.ts', 'constants.ts', 'schema-view.ts', 'webview/panel.ts', 'webview/answer-draw.ts', 'webview/schema-graph.ts']) {
       const text = readFileSync(resolve(APP, 'src/explorer', file), 'utf8');
       expect(text).not.toMatch(/from '@typedblite\/(runtime|session|node-host|engine-host)/);
     }
@@ -333,5 +335,24 @@ describe('the graph explorer’s schema view (Phase 03)', () => {
   it('declares Cytoscape, which the bundle carries, so the .vsix needs no node_modules', () => {
     expect(manifest.devDependencies.cytoscape).toMatch(/^~3\./);
     expect(manifest.dependencies?.cytoscape).toBeUndefined();
+  });
+});
+
+describe('the graph explorer’s answer graph (Phase 04)', () => {
+  const palette = manifest.contributes.menus.commandPalette as { command: string; when?: string }[];
+  const properties = manifest.contributes.configuration.properties;
+
+  it('hides the commands a click and a typed search stand for', () => {
+    for (const command of [explorer.GRAPH_SELECT_COMMAND, explorer.GRAPH_SEARCH_COMMAND]) {
+      expect(palette.find((entry) => entry.command === command)?.when).toBe('false');
+    }
+  });
+
+  it('has the node limit setting, with a bound so a large answer cannot freeze the editor', () => {
+    expect(properties[explorer.NODE_LIMIT_SETTING]).toMatchObject({ type: 'integer', default: 500, minimum: 1, maximum: 10000 });
+  });
+
+  it('ships the results panel’s script with Cytoscape inside it', () => {
+    expect(readFileSync(resolve(APP, 'out/explorer/panel.js'), 'utf8')).toContain('cytoscape');
   });
 });

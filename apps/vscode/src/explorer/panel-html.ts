@@ -25,6 +25,10 @@ export function panelHtml(options: { readonly nonce: string; readonly cspSource:
   th, td { border: 1px solid var(--vscode-panel-border); padding: 3px 10px; text-align: left; }
   th { background: var(--vscode-editorWidget-background); }
   .more, .empty { opacity: .8; }
+  .graph-bar { display: flex; gap: 12px; align-items: center; margin: 4px 0 8px; }
+  #graph-search { flex: 0 1 320px; padding: 3px 6px; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); }
+  .graph-count, .legend { opacity: .8; font-size: 90%; }
+  #graph-host { height: 60vh; min-height: 240px; border: 1px solid var(--vscode-panel-border); }
 </style>
 </head>
 <body>

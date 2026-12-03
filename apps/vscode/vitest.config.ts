@@ -46,6 +46,9 @@ export default defineConfig({
         'src/explorer/schema-view.ts',
         // Cytoscape's script inside the schema panel's webview: a browser. It draws the graph it is sent (asserted through the state).
         'src/explorer/webview/schema-graph.ts',
+        // Cytoscape's drawing of an answer inside the results panel's webview: a browser. It draws the graph it is sent and applies a
+        // focus the extension computed; `answerGraph`, `neighbourhood` and `searchGraph` are tested in libs/explorer.
+        'src/explorer/webview/answer-draw.ts',
       ],
     },
   },
