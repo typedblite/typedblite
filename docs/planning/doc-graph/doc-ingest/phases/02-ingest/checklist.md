@@ -158,8 +158,9 @@ Against a project **outside this repository**, through the real buses (the data-
 - [x] **Twice leaves the counts and every revision as the first run did**, and the second run writes nothing (a repository spy
       counts zero writes)
       *Evidence:* 30 documents: run 1 added 30; run 2 added 0, updated 0, unchanged 30, retired none, and spies on TypeDBLiteDocumentRepository.prototype add, update and remove were never called; a before/after snapshot of every document including its revision is equal.
-- [ ] **Edit one byte of a body** and only that document moves to the next generation; **delete a file** and a folder run retires
+- [x] **Edit one byte of a body** and only that document moves to the next generation; **delete a file** and a folder run retires
       it while a file run does not
+      *Evidence:* Editing one document: 1 updated, 29 unchanged, only that document is at 2-… and every other document equals its earlier self. Deleting two files: a file run of a third retires nothing (12 stay), a run of the folder holding one retires exactly it, and the whole-docs run retires the other.
 - [ ] 🔴 **The kill test.** A child process running the ingest over a corpus of many documents is **killed at staggered points**,
       repeatedly. After each, **every document is at its old content or its new one, none is missing, none is half written**, and
       the **next run finishes the job** with a report equal to a clean run's
