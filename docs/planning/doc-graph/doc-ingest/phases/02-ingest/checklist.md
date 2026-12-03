@@ -49,9 +49,10 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
 - [x] `document-store-domain` depends on **`@typedblite/content-revision`**, exact, and on nothing else new: no `@nestjs/*`, no
       I/O. The architecture spec for the library still passes, and `check-packages` does
       *Evidence:* *Evidence:* `architecture.spec.ts` (new: the checklist assumed one existed; the domain had none): imports only relative, `persistence-domain` and `content-revision`; manifest dependencies are exactly those two at the bundle version, pinned; no `@nestjs/*`. Planting `import 'node:fs'` in `src/lib/leak.ts` failed it by name. `npm run check-packages` and `npm ci --dry-run` pass.
-- [ ] **The state that is hashed** is `{ type: 'document', attributes: [doc-title, doc-kind, doc-path, doc-body, one doc-facet
+- [x] **The state that is hashed** is `{ type: 'document', attributes: [doc-title, doc-kind, doc-path, doc-body, one doc-facet
       per facet, one doc-tag per tag], roles: [] }`: everything except the id and the revision. One function,
       `documentRevision(document, parentRevision?)`, in the domain, over `computeRevision`
+      *Evidence:* *Evidence:* `revision.spec.ts` (14 specs): the exact state (title, kind, path, body, facet and tag attributes, no roles), no `doc-id` or `doc-revision`, normalised first, equal to the library's `computeRevision` over it, unchanged by id, a carried revision or reordering, changed by each of title, kind, path, body, a facet and a tag, and the canonical encoding keeps `x`+`y` apart from `xy`+empty.
 - [ ] **Format and generation:** a new document is `1-<digest>`; an update is the **parent's generation plus one**; a document with
       no revision (stored before this) is treated as having no parent, so its next write is `1-…`
 - [ ] **A caller cannot supply a revision.** `document.add` and `document.update` reject an input carrying one, by name, and the
