@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # Replication and search
 
 Every TypeDBLite store keeps a **change log** of what it wrote. Two stores can exchange their change

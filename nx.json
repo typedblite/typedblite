@@ -24,6 +24,7 @@
       "persistence-domain",
       "document-store-domain",
       "graph-store-domain",
+      "doc-ingest-domain",
       "document-store-application",
       "graph-store-application",
       "document-store-infrastructure",

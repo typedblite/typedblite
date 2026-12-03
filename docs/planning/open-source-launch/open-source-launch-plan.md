@@ -1,3 +1,8 @@
+---
+kind: note
+status: in-progress
+---
+
 # TypeDBLite — Open Source Launch Plan
 
 Status: in progress · Written 2026-11-14 · Current as of 2026-11-27, `main` at `77749db` ([where to resume](#where-to-resume))

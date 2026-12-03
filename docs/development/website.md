@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # The website
 
 `apps/website` builds the static site planned for `typedblite.dev`: a landing page, the guides, the five-minute

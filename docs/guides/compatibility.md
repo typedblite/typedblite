@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # Versions and compatibility
 
 What a TypeDBLite version number promises: which changes can break your code or your data, and where

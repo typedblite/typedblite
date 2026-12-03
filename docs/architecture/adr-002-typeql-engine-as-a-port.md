@@ -1,3 +1,11 @@
+---
+kind: adr
+status: accepted
+date: 2026-08-29
+decision-owners: [TypeDBLite maintainers]
+amends: [adr-001]
+---
+
 # ADR-002: A TypeQL Engine Is a Port, and SQLite Is One Adapter
 
 - **Status:** Accepted

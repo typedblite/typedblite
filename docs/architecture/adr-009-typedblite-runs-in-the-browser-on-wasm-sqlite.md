@@ -1,3 +1,11 @@
+---
+kind: adr
+status: accepted
+date: 2026-11-12
+decision-owners: [TypeDBLite maintainers]
+amends: [adr-002]
+---
+
 # ADR-009: TypeDBLite Runs in the Browser on WASM SQLite
 
 - **Status:** Accepted

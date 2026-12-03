@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # Known limitations and what is open
 
 What TypeDBLite does not do, or does differently from TypeDB, and what is still open. Each item says where

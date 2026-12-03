@@ -1,3 +1,11 @@
+---
+kind: adr
+status: accepted
+date: 2026-08-31
+decision-owners: [TypeDBLite maintainers]
+extends: [adr-002]
+---
+
 # ADR-004: TypeDBLite Execution Diagnostics Are a Returned Report, Not an Emitted Event
 
 - **Status:** Accepted

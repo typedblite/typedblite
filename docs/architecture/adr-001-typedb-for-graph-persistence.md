@@ -1,3 +1,11 @@
+---
+kind: adr
+status: accepted
+date: 2026-08-28
+decision-owners: [TypeDBLite maintainers]
+amended-by: [adr-002]
+---
+
 # ADR-001: Embedded TypeDB for Graph Persistence
 
 - **Status:** Accepted

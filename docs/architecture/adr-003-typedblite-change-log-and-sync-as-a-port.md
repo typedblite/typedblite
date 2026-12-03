@@ -1,3 +1,11 @@
+---
+kind: adr
+status: accepted
+date: 2026-08-31
+decision-owners: [TypeDBLite maintainers]
+extends: [adr-002]
+---
+
 # ADR-003: A Change Log Belongs to the Engine, and Sync Is a Port
 
 - **Status:** Accepted
