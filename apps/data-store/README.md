@@ -224,7 +224,9 @@ or, in any client's configuration (from a checkout, use `node apps/data-store/ou
 ```
 
 The client starts it from the project's directory, which is how the marker is found; set
-`DATA_STORE_ROOT` in the entry's `env` if it does not.
+`DATA_STORE_ROOT` in the entry's `env` if it does not, or pass `--root <directory>` (`--mcp --root /path/to/project`), which
+sets `DATA_STORE_ROOT` for that process. `--root` is accepted after `--sidecar`, `--mcp` and `--repl`; a client that starts the
+process and cannot set its working directory or environment (the VS Code extension) uses it.
 
 **It is read-only unless you ask.** A store holds real documents, so `--mcp` offers the seven queries
 (`document.get`, `document.list`, `document.search`, `graph.get`, `graph.list`, `graph.node.list`, `graph.edge.list`) and refuses a
@@ -554,6 +556,7 @@ them: see [Replication and search](../../docs/guides/replication-and-search.md).
 |---|---|---|
 | `DATA_STORE_MARKER_DIR` | the marker directory to look for and keep the stores beneath (one plain name) | `.data` |
 | `DATA_STORE_ROOT` | use this directory as the project root instead of searching upward | search from the working directory |
+| `--root <directory>` | after `--sidecar`, `--mcp` or `--repl`: the same as `DATA_STORE_ROOT` for that process | not set |
 | `DATA_STORE_PORT` | the HTTP transport's port (`0` picks a free one) | `3400` |
 
 There is no configuration file.
