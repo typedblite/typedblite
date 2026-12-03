@@ -42,10 +42,12 @@ it, the engine host answers with structure (ADR-017 D4), which Phase 04's graph 
 
 ## The results model (pure, ADR-017 D7)
 
-- [ ] A library with no `vscode` and no DOM import that turns a run's answer into the **Log** lines (the engine's facts and the
+- [x] A library with no `vscode` and no DOM import that turns a run's answer into the **Log** lines (the engine's facts and the
       statement), the **Table** (columns in the order the statement selected, a row per answer, a `fetch`'s documents), and the **Raw**
       JSON; a refusal is its own state, shown, never thrown
-- [ ] Specs, with fixtures from a real host run, for each view and for a refusal; the row limit's "N more not shown" line
+      *Evidence:* libs/explorer (@typedblite/explorer, private): host-types.ts, results.ts (resultsOf, cellText), protocol.ts (ToPanel, FromPanel, isFromPanel). No vscode or DOM import. Columns follow the host's answer order, recorded as a limitation.
+- [x] Specs, with fixtures from a real host run, for each view and for a refusal; the row limit's "N more not shown" line
+      *Evidence:* results.test.ts and protocol.test.ts, 13 specs over runs.json captured by fixtures/capture.mjs from the built host: every view, a refusal, a fetch, a define, 151 rows against the limit of 100 (51 hidden); coverage floor met.
 
 ## The extension
 
