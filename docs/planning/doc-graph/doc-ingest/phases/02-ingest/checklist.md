@@ -53,8 +53,9 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
       per facet, one doc-tag per tag], roles: [] }`: everything except the id and the revision. One function,
       `documentRevision(document, parentRevision?)`, in the domain, over `computeRevision`
       *Evidence:* *Evidence:* `revision.spec.ts` (14 specs): the exact state (title, kind, path, body, facet and tag attributes, no roles), no `doc-id` or `doc-revision`, normalised first, equal to the library's `computeRevision` over it, unchanged by id, a carried revision or reordering, changed by each of title, kind, path, body, a facet and a tag, and the canonical encoding keeps `x`+`y` apart from `xy`+empty.
-- [ ] **Format and generation:** a new document is `1-<digest>`; an update is the **parent's generation plus one**; a document with
+- [x] **Format and generation:** a new document is `1-<digest>`; an update is the **parent's generation plus one**; a document with
       no revision (stored before this) is treated as having no parent, so its next write is `1-…`
+      *Evidence:* *Evidence:* `revision.spec.ts` 'the format and the generation' (6 specs): `1-` + 32 hex for a new document, parent generation plus one, a different digest on a different parent, a chain 1-2-3, no revision means no parent, a malformed parent is refused.
 - [ ] **A caller cannot supply a revision.** `document.add` and `document.update` reject an input carrying one, by name, and the
       stored revision is always the store's calculation
 - [ ] **Where it is read:** `document.get` and each search hit carry `revision`. It is not a facet and not a search criterion

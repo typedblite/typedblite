@@ -91,3 +91,42 @@ describe('the revision of a document', () => {
     expect(documentRevision(forged)).not.toBe(documentRevision(shifted));
   });
 });
+
+describe('the format and the generation', () => {
+  const generation = (revision: string) => Number(revision.slice(0, revision.indexOf('-')));
+
+  it('is generation-digest: a new document is generation 1, with a 32-character hex digest', () => {
+    expect(documentRevision(document)).toMatch(/^1-[0-9a-f]{32}$/);
+  });
+
+  it('is the parent’s generation plus one for an update, however far along the parent is', () => {
+    expect(generation(documentRevision(document, '1-aaaa'))).toBe(2);
+    expect(generation(documentRevision(document, '41-bbbb'))).toBe(42);
+  });
+
+  it('gives a different digest for the same content on a different parent', () => {
+    const a = documentRevision(document, '1-aaaa');
+    const b = documentRevision(document, '1-bbbb');
+    expect(generation(a)).toBe(generation(b));
+    expect(a).not.toBe(b);
+  });
+
+  it('chains: each write takes the previous revision as its parent', () => {
+    const first = documentRevision(document);
+    const second = documentRevision(withChange({ body: 'two' }), first);
+    const third = documentRevision(withChange({ body: 'three' }), second);
+    expect([first, second, third].map(generation)).toEqual([1, 2, 3]);
+    expect(new Set([first, second, third]).size).toBe(3);
+  });
+
+  it('treats a document with no revision, stored before revisions existed, as having no parent: its next write is 1-…', () => {
+    const legacy: string | undefined = undefined;
+    expect(documentRevision(document, legacy)).toBe(documentRevision(document));
+    expect(documentRevision(document, legacy)).toMatch(/^1-/);
+  });
+
+  it('refuses a parent that is not a revision, rather than counting from nonsense', () => {
+    expect(() => documentRevision(document, 'not-a-revision')).toThrow(/Malformed revision/);
+    expect(() => documentRevision(document, '0-abc')).toThrow(/Malformed revision/);
+  });
+});
