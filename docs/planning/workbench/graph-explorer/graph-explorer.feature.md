@@ -211,7 +211,7 @@ messages, and asserts the model it reports. Pixel tests are not used.
 | 00 | [Scope, the Studio mapping, the shared engine host, and the ADR](phases/00-scope-and-adr/summary.md) | Complete (2026-12-03) | [summary](phases/00-scope-and-adr/summary.md) |
 | 01 | ~~Engine host~~ — now the [engine-host feature](../engine-host/engine-host.feature.md), built first | Moved | |
 | 02 | Run and results: Run on a statement, and the Log, Table and Raw views | Complete (2026-12-03), merged in #181 | [summary](phases/02-run-and-results/summary.md) |
-| 03 | Schema: the type tree and the schema graph | Not started | |
+| 03 | Schema: the type tree and the schema graph | Complete (2026-12-03) | [summary](phases/03-schema/summary.md) |
 | 04 | Answer graph: the graph model, rendering, highlight, search | Not started | |
 | 05 | Exploring: expansions, browse by type, thing detail, size bounds | Not started | |
 | 06 | History, saved queries, export | Not started | |
@@ -254,6 +254,8 @@ Anything a phase defers is recorded here, not only in a commit message.
   (`select $e, $r, $x` came back `x, r, e`), and the explorer shows them as the host sends them: reading the `select` in the
   extension would define TypeQLite there (invariant 5), and changing the engine's order is a runtime change that the conformance
   run must approve. Trigger: a user is confused by the order, or the runtime's order is changed for another reason.
+- **Flat or hierarchical schema tree, Find, and the schema as text**, from Phase 03. The tree is hierarchical and VS Code's own
+  type-to-find searches it. Trigger: a user asks for the flat list or the text.
 
 ## Key Documents
 
