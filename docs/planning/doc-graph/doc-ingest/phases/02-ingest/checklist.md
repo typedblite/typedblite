@@ -130,9 +130,10 @@ model for the layout either way.
 - [x] **The descriptor**, `documentation.ingest` with one `path` (Q1), `validate`d, one operation on every transport. It is a
       **write**, so the MCP read-only tier does not list it
       *Evidence:* createDocIngestToolOperations: kind command, validate refuses a missing, blank or non-string path (INVALID_INPUT, exit 2, not echoed), the schema agrees with validate. data-store lists it on every transport (14 operations); mcp.spec asserts it is in the write tier and not the read tier, and marking it a query turned 5 specs red.
-- [ ] **A new document is added; a changed one is updated in place; an identical one is not written at all.** Identical means
+- [x] **A new document is added; a changed one is updated in place; an identical one is not written at all.** Identical means
       title, kind, path, body, and the **sets** of facets and tags (ADR-016 D12). A second run of the same ingest therefore changes
       **no revision** and the report says `unchanged`
+      *Evidence:* IngestDocumentationHandler decides identical by the document store's own revision digest over title, kind, path, body and the sets of facets and tags, and dispatches nothing for it. Spec: a second run issues zero write commands, reports unchanged, and leaves the revision; a changed file is one UpdateDocumentCommand (generation 2) and its neighbour keeps its revision; a facet change counts as a change. Real binary on a copy of docs/: 126 added, then 0 added 0 updated 126 unchanged.
 - [ ] **A single file** replaces that document and sweeps nothing. **A folder** also **retires** each stored document whose `path`
       is under the folder and which is no longer on disk (`document.remove`), and **touches nothing outside the folder**
 - [ ] **The known set** for resolving references and links is the documents **stored** (`document.list`) joined with those in
