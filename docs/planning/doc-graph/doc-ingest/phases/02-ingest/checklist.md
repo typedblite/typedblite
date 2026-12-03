@@ -137,9 +137,10 @@ model for the layout either way.
 - [x] **A single file** replaces that document and sweeps nothing. **A folder** also **retires** each stored document whose `path`
       is under the folder and which is no longer on disk (`document.remove`), and **touches nothing outside the folder**
       *Evidence:* A file ingest retires nothing, except a stored document at the same path under a different id (a changed kind): two specs. A folder retires stored documents under it that the run did not produce, and nothing outside it, including the look-alike docs/ab next to docs/a. A file that was unreadable and anything under an excluded directory is not retired.
-- [ ] **The known set** for resolving references and links is the documents **stored** (`document.list`) joined with those in
+- [x] **The known set** for resolving references and links is the documents **stored** (`document.list`) joined with those in
       this run, so a single-file ingest can resolve to documents ingested earlier. A reference or link that matches **none or
       several** is in the report and draws no edge (there are no edges yet)
+      *Evidence:* Known set = every stored document (document.list, paged) joined with the run's, less those just retired. Spec: a single-file ingest resolves a link to a document ingested earlier, and the same file in an empty store reports it unresolved (line 2); a reference naming two documents is ambiguous and one naming none is unresolved; none draws an edge (there are none yet). Acceptance scenarios cover the same.
 - [ ] **The report** (D10): documents **added, updated, unchanged**, by kind, **retired**, files **read and not ingested** and why,
       the exclusions, **malformed front matter** by file, **unresolved and ambiguous references and links** (file, line, key or link,
       the token), unknown kinds. **The exit code is 0 unless the ingest could not run**
