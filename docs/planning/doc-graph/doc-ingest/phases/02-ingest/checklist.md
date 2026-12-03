@@ -153,7 +153,8 @@ model for the layout either way.
 
 Against a project **outside this repository**, through the real buses (the data-store's own binary test shape).
 
-- [ ] **All five transports** run `documentation.ingest` on a folder and on a file: CLI, REPL, sidecar, HTTP and MCP
+- [x] **All five transports** run `documentation.ingest` on a folder and on a file: CLI, REPL, sidecar, HTTP and MCP
+      *Evidence:* test/ingest-end-to-end.test.mts: each of the CLI (spawned), REPL, sidecar, HTTP and MCP (spawned, --mcp --mcp-write) ingests a 9-document folder in a project in the OS temp directory (9 added, scope folder), then one file of it (1 unchanged, scope file).
 - [ ] **Twice leaves the counts and every revision as the first run did**, and the second run writes nothing (a repository spy
       counts zero writes)
 - [ ] **Edit one byte of a body** and only that document moves to the next generation; **delete a file** and a folder run retires
