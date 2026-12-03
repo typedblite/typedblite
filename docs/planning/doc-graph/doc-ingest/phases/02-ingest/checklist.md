@@ -1,0 +1,177 @@
+---
+kind: checklist
+status: in-progress
+feature: doc-ingest
+phase: 02-ingest
+---
+
+# Phase 02 — The ingest, documents only
+
+**Branch:** `phase/doc-ingest/02-ingest`, from `feat/doc-ingest` · **Opened:** 2026-12-02 ·
+**Feature:** [Documentation Ingest](../../doc-ingest.feature.md) ·
+**Governed by:** [ADR-016](../../../../../architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md)
+D1, D9 to D12 · **Builds on:** [Phase 01](../01-extraction/summary.md)
+
+**Goal.** `documentation.ingest` works on documents alone, on all five transports: a folder or one file is read, extracted with
+the Phase 01 library, and **added, updated in place or left alone** in the document store, with a **report**. Underneath it, the
+document store gains the **revision** and `document.update`, and `document.list`. Nothing is written to the graph store in this
+phase: the graph is Phase 03. The ingest's own **kill test** lives here.
+
+This phase has two halves that depend on each other in one direction: the revision, `document.update` and `document.list` come
+first (they are the document store's, and generic), and the ingest is built on them. If the first half turns out to be most
+of the phase, it is the natural place to split; decide that at its exit evidence, not before.
+
+## Process
+
+- [x] Cut `phase/doc-ingest/02-ingest` from `feat/doc-ingest`
+- [ ] Write this checklist's decisions (below) into `summary.md` as they are taken, not at the end
+- [ ] 🔴 **Every new command and query ships with a Cucumber/Screenplay feature** (`libs/acceptance`, [its README](../../../../../../libs/acceptance/README.md)):
+      the document update, the document list and the ingest each get `features/<context>/<name>.feature` with a refusal scenario and an
+      action in `features/support/<context>.ts`, and `npm run check-acceptance` passes. The guard fails by name for a command or query without both.
+
+## Measurements first
+
+Both were handed over from Phase 00 as **not measured**, and the design stands on them. Re-run on a scratch store, before any code.
+
+- [ ] 🔴 **A `document.update`-shaped write is one transaction:** replace a document's content inside one
+      `TypeDBLiteDatabase.transaction`, throw before it commits, and the document is at its **old** content; commit, and it is at
+      its new. Record the script and its output as evidence
+- [ ] 🔴 **The document schema takes `doc-revision` on an existing store:** apply the schema with the new optional attribute and
+      its `owns` to a store that already holds documents; it opens, **keeps every row**, reads the old documents as having no
+      revision, and takes a revision on a new write
+
+## The revision (document-store domain, ADR-016 D12)
+
+Generic, and the store learns nothing about ADRs. Specs run in `document-store-domain`, with no store.
+
+- [ ] `document-store-domain` depends on **`@typedblite/content-revision`**, exact, and on nothing else new: no `@nestjs/*`, no
+      I/O. The architecture spec for the library still passes, and `check-packages` does
+- [ ] **The state that is hashed** is `{ type: 'document', attributes: [doc-title, doc-kind, doc-path, doc-body, one doc-facet
+      per facet, one doc-tag per tag], roles: [] }`: everything except the id and the revision. One function,
+      `documentRevision(document, parentRevision?)`, in the domain, over `computeRevision`
+- [ ] **Format and generation:** a new document is `1-<digest>`; an update is the **parent's generation plus one**; a document with
+      no revision (stored before this) is treated as having no parent, so its next write is `1-…`
+- [ ] **A caller cannot supply a revision.** `document.add` and `document.update` reject an input carrying one, by name, and the
+      stored revision is always the store's calculation
+- [ ] **Where it is read:** `document.get` and each search hit carry `revision`. It is not a facet and not a search criterion
+- [ ] 🔴 *Checked to fail:* hashing the **id** into the state, leaving a **tag** out, and sorting nothing (so facet order matters)
+      each turn a named spec red. And these hold: changing the id alone or the revision alone changes nothing; facet and tag order
+      change nothing; **the same content on the same parent gives the same revision on two separate stores**
+
+## `document.update` and `document.list`
+
+- [ ] **The schema:** `doc-revision` as an optional attribute `document` owns, applied on open like every other schema change
+- [ ] **`document.update`** (command, handler, descriptor with `validate`, repository method): replaces a document's title, kind,
+      path, body, facets and tags **in one transaction** and stores the next revision. Never partly
+- [ ] 🔴 *Checked to fail:* a repository whose update **removes then adds** in two steps, with a failure between them, leaves the
+      document **missing**; the spec for the real one does not. Both are written, and the first is shown red
+- [ ] **`document.list`** (query, handler, descriptor): paged, **no body**, in a stable order, carrying id, title, kind, path,
+      revision and facets. `document.search` still refuses empty criteria, unchanged
+- [ ] A document stored **before** revisions: `document.get` and `list` read it as having **no** revision, an unchanged old
+      document is left alone, and its next write gives it `1-…`. Proved on an old-schema store, as the first measurement
+- [ ] Both operations are on **every transport**: in `--help`, the REPL, the sidecar, HTTP and the MCP tool list. The MCP
+      **read-only tier lists `document.list` and not `document.update`**
+- [ ] *Checked to fail:* adding `document.update` to the read-only tier, or leaving `document.list` out of it, fails the MCP spec
+
+## The `doc-ingest` application and infrastructure libraries
+
+CLAUDE.md asks for the `nx-generate` skill when scaffolding. The sibling `libs/graph-store/{application,infrastructure}` is the
+model for the layout either way.
+
+- [ ] `libs/doc-ingest/application` (`doc-ingest-application`, tags `scope:doc-ingest`, `type:application`) and
+      `libs/doc-ingest/infrastructure` (`doc-ingest-infrastructure`, `type:infrastructure`): package files, tsconfigs, vitest
+      config, LICENSE, README, `.gitignore` (so `out/` is not committed again), at the bundle's version
+- [ ] Registered in the four places a published library is (`nx.json`, `tools/publishable.mjs`, `tsconfig.base.json`, root
+      `workspaces`) plus `package-lock.json`; `npm run check-packages` passes; listed in the README and AGENTS.md
+- [ ] 🔴 **The layering is enforced by a spec, not described:** the application imports no `node:*`, no file system; only the
+      infrastructure reads files; the domain gains **no** dependency; the dependencies run one way (infrastructure → application →
+      domain, and the application → the document store's application messages). NestJS is allowed in the application and the
+      infrastructure only (ADR-015 S3)
+      *Checked to fail:* planting `import 'node:fs'` in the application fails the spec by name
+
+## Reading the corpus (infrastructure)
+
+- [ ] **`.md` files under the path, depth-first in a stable order.** `node_modules` and `.git` are excluded and **named in the
+      report**. A file's path is stored **relative to the project root** with forward slashes, on Windows too
+- [ ] 🔴 **Nothing outside the path is read, and no file is ever written.** A path outside the project root is refused (`..`, an
+      absolute path elsewhere, a symlink whose target is outside); **symbolic links are not followed**. A spec runs the ingest on a
+      scratch tree and asserts the tree is byte-for-byte what it was
+- [ ] **A missing path is refused** with "not found" (Q2), an unreadable root is an "ingest could not run" error, and a single
+      file that is not `.md` is refused by name
+- [ ] The project root and the namespace come **from the marker**, as every other operation finds them
+
+## `documentation.ingest` (application)
+
+- [ ] **The descriptor**, `documentation.ingest` with one `path` (Q1), `validate`d, one operation on every transport. It is a
+      **write**, so the MCP read-only tier does not list it
+- [ ] **A new document is added; a changed one is updated in place; an identical one is not written at all.** Identical means
+      title, kind, path, body, and the **sets** of facets and tags (ADR-016 D12). A second run of the same ingest therefore changes
+      **no revision** and the report says `unchanged`
+- [ ] **A single file** replaces that document and sweeps nothing. **A folder** also **retires** each stored document whose `path`
+      is under the folder and which is no longer on disk (`document.remove`), and **touches nothing outside the folder**
+- [ ] **The known set** for resolving references and links is the documents **stored** (`document.list`) joined with those in
+      this run, so a single-file ingest can resolve to documents ingested earlier. A reference or link that matches **none or
+      several** is in the report and draws no edge (there are no edges yet)
+- [ ] **The report** (D10): documents **added, updated, unchanged**, by kind, **retired**, files **read and not ingested** and why,
+      the exclusions, **malformed front matter** by file, **unresolved and ambiguous references and links** (file, line, key or link,
+      the token), unknown kinds. **The exit code is 0 unless the ingest could not run**
+- [ ] *Checked to fail:* a run that **writes an unchanged document**, one that **retires a document outside the folder**, and one that
+      **exits non-zero for a problem** each turn a named spec red
+
+## Proving it end to end
+
+Against a project **outside this repository**, through the real buses (the data-store's own binary test shape).
+
+- [ ] **All five transports** run `documentation.ingest` on a folder and on a file: CLI, REPL, sidecar, HTTP and MCP
+- [ ] **Twice leaves the counts and every revision as the first run did**, and the second run writes nothing (a repository spy
+      counts zero writes)
+- [ ] **Edit one byte of a body** and only that document moves to the next generation; **delete a file** and a folder run retires
+      it while a file run does not
+- [ ] 🔴 **The kill test.** A child process running the ingest over a corpus of many documents is **killed at staggered points**,
+      repeatedly. After each, **every document is at its old content or its new one, none is missing, none is half written**, and
+      the **next run finishes the job** with a report equal to a clean run's
+      *Checked to fail:* the non-transactional update from above, under the same test, loses a document
+- [ ] **A store from before this phase** (old document schema, documents without a revision) is ingested: nothing is lost, the
+      old documents get `1-…` only where their content changed
+- [ ] The extension is **untouched** and the **graph store is untouched**: no graph operation, schema or file changes in this phase
+
+## Decisions this phase takes (record each in the summary)
+
+ADR-016 sets the bounds; these are inside them.
+
+- [ ] **A link to a file that exists but is not in the corpus** (49 of the 54 resolution problems over this repository's `docs/`,
+      from the Phase 01 summary), against a link to a file that is **gone**. The report either separates them or does not. The
+      infrastructure can tell them apart (it can look); the application cannot
+- [ ] **The five prose `applies-to` values** (the lifecycle standard's `applies-to: any effort spanning…`): the front matter is
+      changed, or `applies-to` is read differently, or the report simply shows them
+- [ ] **`document.list`'s shape:** the paging (limit and cursor, or offset), the order, and which filters it takes. Retiring a
+      folder needs "documents under this path", so a path-prefix filter is asked for here
+- [ ] **`document.update` of an id that is not stored:** refused, or treated as an add. And what it returns (the new revision)
+- [ ] **How `revision` appears in the types:** a field on `StoredDocument` that is optional on read and refused on input, or a
+      separate type for what the store returns
+- [ ] **A symbolic link inside the corpus:** skipped silently, or **read and not ingested**, with its reason in the report
+- [ ] **The report's shape,** since Phase 04 shows it and Phase 03 extends it with nodes and edges. And what it says about
+      nodes and edges **before** Phase 03 (omitted, or zero)
+- [ ] **A folder run retires a document that an agent added by hand** with a path under the folder and no file on disk. ADR-016
+      says it is retired; the spec says so too, and the report names it, so it is never a surprise
+
+## Exit gate
+
+The standard's gate, with new libraries, a new dependency edge and a schema change, so **from a clean tree**:
+
+- [ ] Delete every `out/` and `*.tsbuildinfo`, then `npm run gate` is green: build, typecheck, tests with the coverage floor,
+      WASM, browser, e2e. `npm run check-packages` passes with the new libraries
+- [ ] Every library touched or created meets the floor (80% of lines, statements and functions, enforced in CI), with no file
+      excluded beyond the shared config's `index.ts` and spec exclusions
+- [ ] 🔴 The conformance run is unchanged at **1742 of 1756**
+- [ ] CI dispatched on the phase branch passes on every required leg, Windows included
+- [ ] `summary.md`: the goal, the scope, what was built, the exit evidence, the decisions above, the two Phase 00 measurements, the
+      handoff to Phase 03
+- [ ] The feature document's Phase Plan row becomes `Complete` and links the summary; Deferred is updated
+- [ ] Merged into `feat/doc-ingest`, and the phase branch deleted
+
+## Out of scope
+
+- The graph: nodes, edges, `graph.node.update`, `graph.edge.delete`, the cascade, `graph.list`, the projection. **Phase 03**
+- The extension, the palette command and the Explorer menu. **Phase 04**
+- Packaging the data-store in the `.vsix`. **Phase 05**
