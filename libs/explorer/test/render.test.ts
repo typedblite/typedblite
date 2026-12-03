@@ -11,9 +11,9 @@ const model: ResultsModel = {
 };
 
 describe('renderResults', () => {
-  it('marks the view that is showing as the active tab, and offers the three', () => {
+  it('marks the view that is showing as the active tab, and offers the four', () => {
     const html = renderResults(model, 'table');
-    expect(html.match(/data-view="(log|table|raw)"/g)).toEqual(['data-view="log"', 'data-view="table"', 'data-view="raw"']);
+    expect(html.match(/data-view="(log|table|graph|raw)"/g)).toEqual(['data-view="log"', 'data-view="table"', 'data-view="graph"', 'data-view="raw"']);
     expect(html).toContain('class="tab active" data-view="table"');
     expect(html).not.toContain('class="tab active" data-view="log"');
   });
@@ -50,15 +50,33 @@ describe('renderResults', () => {
       table: { columns: [hostile], rows: [[hostile]], documents: [hostile], total: 1, hidden: 0 },
       raw: hostile,
     };
-    for (const view of ['log', 'table', 'raw'] as const) {
+    for (const view of ['log', 'table', 'graph', 'raw'] as const) {
       const html = renderResults(evil, view);
       expect(html).not.toContain('<img');
       expect(html).not.toContain('<script');
-      expect(html).toContain('&lt;');
+      // The Graph tab shows no value from the store: the webview draws the nodes on a canvas.
+      if (view !== 'graph') expect(html).toContain('&lt;');
     }
   });
 
   it('escapes the five characters', () => {
     expect(escapeHtml(`&<>"'`)).toBe('&amp;&lt;&gt;&quot;&#39;');
+  });
+});
+
+describe('the Graph tab', () => {
+  const graph = { nodes: [{ id: '0x1', kind: 'entity' as const, type: 'person', label: 'person', iid: '0x1' }], edges: [], hiddenNodes: 3 };
+
+  it('has a search box, the counts with what was not drawn, the element to draw into, and the legend', () => {
+    const html = renderResults({ ...model, graph }, 'graph');
+    expect(html).toContain('id="graph-search"');
+    expect(html).toContain('1 node(s), 0 edge(s), 3 not drawn');
+    expect(html).toContain('id="graph-host"');
+    expect(html).toContain('drawn only where a row of the answer states it');
+  });
+
+  it('says so when the answer holds nothing to draw', () => {
+    expect(renderResults(model, 'graph')).toContain('This answer holds no things to draw.');
+    expect(renderResults(model, 'graph')).not.toContain('graph-host');
   });
 });

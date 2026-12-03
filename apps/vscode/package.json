@@ -242,6 +242,16 @@
         "icon": "$(type-hierarchy)"
       },
       {
+        "command": "typedblite.explorer.graph.select",
+        "title": "Explorer: Select a Graph Node",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.graph.search",
+        "title": "Explorer: Search the Graph",
+        "category": "TypeDBLite"
+      },
+      {
         "command": "typedblite.explorer.state",
         "title": "Explorer: State",
         "category": "TypeDBLite"
@@ -326,6 +336,14 @@
         {
           "command": "typedblite.explorer.schema.graph",
           "when": "typedblite.explorer.storeOpen"
+        },
+        {
+          "command": "typedblite.explorer.graph.select",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.explorer.graph.search",
+          "when": "false"
         }
       ],
       "notebook/toolbar": [
@@ -403,6 +421,13 @@
           "minimum": 1,
           "maximum": 100000,
           "markdownDescription": "How many rows the explorer's Table shows. A run that answers more says how many it did not show."
+        },
+        "typedblite.explorer.nodeLimit": {
+          "type": "integer",
+          "default": 500,
+          "minimum": 1,
+          "maximum": 10000,
+          "markdownDescription": "The most nodes the explorer's Graph view draws. Nodes past it are counted, not drawn."
         }
       }
     },

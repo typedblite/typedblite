@@ -9,8 +9,13 @@ export const STATE_COMMAND = 'typedblite.explorer.state';
 /** The status bar item's command: a menu of what can be done to the explorer's store now. */
 export const MENU_COMMAND = 'typedblite.explorer.menu';
 
+/** Hidden from the palette: what a click on a graph node, and a typed search, do. For a script or a test. */
+export const GRAPH_SELECT_COMMAND = 'typedblite.explorer.graph.select';
+export const GRAPH_SEARCH_COMMAND = 'typedblite.explorer.graph.search';
+
 export const PANEL_TYPE = 'typedblite.explorer.results';
 export const ROW_LIMIT_SETTING = 'typedblite.explorer.rowLimit';
+export const NODE_LIMIT_SETTING = 'typedblite.explorer.nodeLimit';
 
 export const SCHEMA_VIEW = 'typedblite.explorer.schema';
 export const SCHEMA_REFRESH_COMMAND = 'typedblite.explorer.schema.refresh';

@@ -1,3 +1,4 @@
+import type { GraphFocus } from './answer-graph.js';
 import type { ResultsModel, ResultsView } from './results.js';
 import type { SchemaGraph } from './schema.js';
 
@@ -7,19 +8,29 @@ import type { SchemaGraph } from './schema.js';
  */
 export type ToPanel =
   | { readonly type: 'results'; readonly model: ResultsModel }
-  | { readonly type: 'view'; readonly view: ResultsView };
+  | { readonly type: 'view'; readonly view: ResultsView }
+  /** What the Graph highlights; `null` clears it. The extension decides it (`neighbourhood`, `searchGraph`), the panel only applies it. */
+  | { readonly type: 'focus'; readonly focus: GraphFocus | null };
 
 export type FromPanel =
   | { readonly type: 'ready' }
-  | { readonly type: 'view'; readonly view: ResultsView };
+  | { readonly type: 'view'; readonly view: ResultsView }
+  /** A node was clicked (`null`: the background, which clears the highlight). */
+  | { readonly type: 'select'; readonly id: string | null }
+  | { readonly type: 'search'; readonly text: string };
 
-const VIEWS: readonly ResultsView[] = ['log', 'table', 'raw'];
+/** The longest search text accepted: a webview is outside the extension's trust. */
+export const MAX_SEARCH_LENGTH = 200;
+
+const VIEWS: readonly ResultsView[] = ['log', 'table', 'graph', 'raw'];
 
 /** Whether something the panel posted is one of its messages. A webview is outside the extension's trust, so this is checked. */
 export function isFromPanel(message: unknown): message is FromPanel {
   if (typeof message !== 'object' || message === null) return false;
-  const { type, view } = message as { type?: unknown; view?: unknown };
+  const { type, view, id, text } = message as { type?: unknown; view?: unknown; id?: unknown; text?: unknown };
   if (type === 'ready') return true;
+  if (type === 'select') return id === null || (typeof id === 'string' && id.length <= MAX_SEARCH_LENGTH);
+  if (type === 'search') return typeof text === 'string' && text.length <= MAX_SEARCH_LENGTH;
   return type === 'view' && typeof view === 'string' && (VIEWS as readonly string[]).includes(view);
 }
 

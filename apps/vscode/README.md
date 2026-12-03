@@ -190,6 +190,12 @@ host's answer as JSON). The Graph view comes later.
 - **The Table shows up to 100 rows** (`typedblite.explorer.rowLimit`, 1 to 100,000) and says how many it did not show.
 - **Columns follow the order the engine answers them**, which is not always the order of the `select`.
 - It runs on the engine host (above), one session for the explorer's store.
+- **The answer, as a graph.** The results panel has a **Graph** tab beside Log, Table and Raw: each entity (rounded rectangle),
+  relation (diamond) and attribute (ellipse) the answer holds is one node, however many rows it is in. Zoom, pan and drag. Click a
+  node to highlight what it is joined to; the search box finds nodes by iid, value, type or label. **An edge is drawn only where a row
+  of the answer says it**: a relation, a role and its players in one row (`links ($r: $x)`) give `links` edges labelled with the
+  role, and one thing with its attributes in a row gives `has` edges. With two things in a row the answer does not say who owns an
+  attribute, so none is drawn. At most `typedblite.explorer.nodeLimit` nodes (500) are drawn, and the Log says how many were not.
 - **The schema, as a tree and a graph.** While a store is open, *TypeDBLite Schema* appears in the Explorer sidebar: entities,
   relations and attributes, a subtype under its parent, and under each type what it **declares** (`owns`, `relates`, `plays`).
   **Show the Schema Graph** draws the same facts with Cytoscape.js. Only declared edges are drawn; a subtype's inherited `owns`

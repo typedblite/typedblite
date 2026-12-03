@@ -3,9 +3,12 @@ import * as vscode from 'vscode';
 import {
   ExplorerSession,
   isFromPanel,
+  neighbourhood,
   NoStoreError,
+  searchGraph,
   statementAt,
   type ExplorerState,
+  type GraphFocus,
   type LocatedStatement,
   type ResultsModel,
   type ResultsView,
@@ -21,6 +24,9 @@ import {
   MENU_COMMAND,
   OPEN_STORE_COMMAND,
   PANEL_TYPE,
+  GRAPH_SEARCH_COMMAND,
+  GRAPH_SELECT_COMMAND,
+  NODE_LIMIT_SETTING,
   ROLLBACK_COMMAND,
   ROW_LIMIT_SETTING,
   RUN_COMMAND,
@@ -34,6 +40,8 @@ export interface ExplorerSnapshot {
   readonly state: ExplorerState;
   readonly model: ResultsModel | undefined;
   readonly view: ResultsView;
+  /** What the Graph view highlights now: a clicked node's neighbourhood, or a search's matches. */
+  readonly focus: GraphFocus | null;
   readonly panelOpen: boolean;
   readonly schema: SchemaSnapshotState;
 }
@@ -60,16 +68,35 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
     get rowLimit() {
       return vscode.workspace.getConfiguration().get<number>(ROW_LIMIT_SETTING) ?? undefined;
     },
+    get nodeLimit() {
+      return vscode.workspace.getConfiguration().get<number>(NODE_LIMIT_SETTING) ?? undefined;
+    },
   });
 
   // --- The results panel ---------------------------------------------------------------------------------------------------------
   let panel: vscode.WebviewPanel | undefined;
   let model: ResultsModel | undefined;
   let view: ResultsView = 'log';
+  let focus: GraphFocus | null = null;
   const post = (message: ToPanel) => void panel?.webview.postMessage(message);
+
+  /** The Graph view's highlight is decided here, from the pure functions, and the panel only applies it. */
+  function setFocus(next: GraphFocus | null): void {
+    focus = next;
+    post({ type: 'focus', focus });
+  }
+  function select(id: string | null): void {
+    const graph = model?.graph;
+    setFocus(id === null || graph === undefined ? null : neighbourhood(graph, id));
+  }
+  function search(text: string): void {
+    const graph = model?.graph;
+    setFocus(text.trim() === '' || graph === undefined ? null : searchGraph(graph, text));
+  }
 
   function showResults(next: ResultsModel): void {
     model = next;
+    focus = null;
     if (panel === undefined) {
       panel = vscode.window.createWebviewPanel(PANEL_TYPE, 'TypeDBLite results', { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true }, {
         enableScripts: true,
@@ -81,6 +108,8 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
         // A webview is outside the extension's trust: only the messages the protocol names are read.
         if (!isFromPanel(message)) return;
         if (message.type === 'view') view = message.view;
+        else if (message.type === 'select') select(message.id);
+        else if (message.type === 'search') search(message.text);
         else if (model !== undefined) post({ type: 'results', model });
       });
       panel.onDidDispose(() => {
@@ -218,7 +247,10 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
     vscode.commands.registerCommand(COMMIT_COMMAND, () => control('commit')),
     vscode.commands.registerCommand(ROLLBACK_COMMAND, () => control('rollback')),
     vscode.commands.registerCommand(MENU_COMMAND, menu),
-    vscode.commands.registerCommand(STATE_COMMAND, (): ExplorerSnapshot => ({ state: session.state, model, view, panelOpen: panel !== undefined, schema: schemaState() })),
+    // What a click on a node and a typed search do, for a script or a test: the same handlers the panel's messages reach.
+    vscode.commands.registerCommand(GRAPH_SELECT_COMMAND, (id: string | null) => select(typeof id === 'string' ? id : null)),
+    vscode.commands.registerCommand(GRAPH_SEARCH_COMMAND, (text: string) => search(typeof text === 'string' ? text : '')),
+    vscode.commands.registerCommand(STATE_COMMAND, (): ExplorerSnapshot => ({ state: session.state, model, view, focus, panelOpen: panel !== undefined, schema: schemaState() })),
   );
   return session;
 }

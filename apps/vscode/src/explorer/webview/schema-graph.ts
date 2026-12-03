@@ -35,11 +35,14 @@ function draw(graph: SchemaGraph): void {
   cy = cytoscape({
     container: host,
     elements: [
-      ...graph.nodes.map((node) => ({ data: { id: node.id, label: node.valueType === undefined ? node.label : `${node.label}: ${node.valueType}`, kind: node.kind } })),
+      ...graph.nodes.map((node) => {
+        const label = node.valueType === undefined ? node.label : `${node.label}: ${node.valueType}`;
+        return { data: { id: node.id, label, w: Math.max(48, label.length * 7 + 24), kind: node.kind } };
+      }),
       ...graph.edges.map((edge) => ({ data: { id: edge.id, source: edge.source, target: edge.target, kind: edge.kind, label: edge.annotations.length > 0 ? `${edge.kind} ${edge.annotations.join(' ')}` : edge.kind } })),
     ],
     style: [
-      { selector: 'node', style: { label: 'data(label)', color: text, 'font-size': 11, 'text-valign': 'center', 'text-halign': 'center', 'background-color': fill, 'border-width': 1, 'border-color': line, width: 'label', height: 'label', padding: '8px' } },
+      { selector: 'node', style: { label: 'data(label)', color: text, 'font-size': 11, 'text-valign': 'center', 'text-halign': 'center', 'background-color': fill, 'border-width': 1, 'border-color': line, width: 'data(w)', height: 28, padding: '8px' } },
       ...(Object.keys(SHAPES) as SchemaNodeKind[]).map((kind) => ({ selector: `node[kind = "${kind}"]`, style: { shape: SHAPES[kind], ...(kind === 'relation' ? { 'border-color': accent, 'border-width': 2 } : {}) } })),
       { selector: 'node[kind = "role"]', style: { 'font-size': 9, padding: '4px' } },
       { selector: 'edge', style: { 'curve-style': 'bezier', 'line-color': line, 'target-arrow-color': line, 'target-arrow-shape': 'triangle', width: 1, label: 'data(label)', color: text, 'font-size': 9, 'text-rotation': 'autorotate', 'text-background-color': fill, 'text-background-opacity': 0.8 } },
@@ -47,7 +50,6 @@ function draw(graph: SchemaGraph): void {
       { selector: 'edge[kind = "plays"]', style: { 'line-style': 'dashed' } },
     ],
     layout: { name: 'cose', animate: false, randomize: false, nodeDimensionsIncludeLabels: true },
-    wheelSensitivity: 0.3,
   });
 }
 

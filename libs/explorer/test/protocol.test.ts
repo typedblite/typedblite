@@ -1,15 +1,28 @@
 import { describe, expect, it } from 'vitest';
 
-import { isFromPanel, isFromSchemaPanel } from '../src/index.js';
+import { isFromPanel, isFromSchemaPanel, MAX_SEARCH_LENGTH } from '../src/index.js';
 
 describe('what the panel may post', () => {
   it('accepts ready, and a view of the three it has', () => {
     expect(isFromPanel({ type: 'ready' })).toBe(true);
-    for (const view of ['log', 'table', 'raw']) expect(isFromPanel({ type: 'view', view })).toBe(true);
+    for (const view of ['log', 'table', 'graph', 'raw']) expect(isFromPanel({ type: 'view', view })).toBe(true);
+  });
+
+  it('accepts a node clicked, the background clicked, and a search', () => {
+    expect(isFromPanel({ type: 'select', id: '0x1e01' })).toBe(true);
+    expect(isFromPanel({ type: 'select', id: null })).toBe(true);
+    expect(isFromPanel({ type: 'search', text: 'ada' })).toBe(true);
+    expect(isFromPanel({ type: 'search', text: '' })).toBe(true);
+  });
+
+  it('refuses a selection or a search that is not text, or is too long', () => {
+    for (const message of [{ type: 'select' }, { type: 'select', id: 7 }, { type: 'search' }, { type: 'search', text: 7 }, { type: 'search', text: 'x'.repeat(MAX_SEARCH_LENGTH + 1) }, { type: 'select', id: 'x'.repeat(MAX_SEARCH_LENGTH + 1) }]) {
+      expect(isFromPanel(message)).toBe(false);
+    }
   });
 
   it('refuses anything else, because a webview is outside the extension’s trust', () => {
-    for (const message of [undefined, null, 'ready', 1, {}, { type: 'view' }, { type: 'view', view: 'graph' }, { type: 'run', statement: 'x' }, { type: 'view', view: 7 }]) {
+    for (const message of [undefined, null, 'ready', 1, {}, { type: 'view' }, { type: 'view', view: 'chart' }, { type: 'run', statement: 'x' }, { type: 'view', view: 7 }]) {
       expect(isFromPanel(message)).toBe(false);
     }
   });
