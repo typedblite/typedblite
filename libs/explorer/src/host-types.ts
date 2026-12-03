@@ -28,3 +28,27 @@ export type RunResult =
   | { readonly kind: 'rows'; readonly rows: readonly Row[]; readonly cells?: readonly CellRow[]; readonly documents?: readonly unknown[]; readonly diagnostics: readonly Diagnostic[] }
   | { readonly kind: 'ok'; readonly statement: 'define' | 'write'; readonly rows: readonly Row[]; readonly cells?: readonly CellRow[]; readonly documents?: readonly unknown[]; readonly diagnostics: readonly Diagnostic[] }
   | { readonly kind: 'refused'; readonly reason: string; readonly message: string; readonly diagnostics: readonly Diagnostic[] };
+
+/** What the explorer needs of the host: one operation, answered with its data, or thrown with the host's `code`. */
+export interface HostCaller {
+  call<T = unknown>(operation: string, input?: Record<string, unknown>): Promise<T>;
+}
+
+/** A statement of a source and where it starts (`statement.locate`): the line and the character, both from 0. */
+export interface LocatedStatement {
+  readonly text: string;
+  readonly line: number;
+  readonly character: number;
+}
+
+/** The host's `session.get`: `manual` while a transaction is open. */
+export interface SessionInfo {
+  readonly id: string;
+  readonly location: string;
+  readonly mode: 'auto' | 'manual';
+  readonly hasSchema: boolean;
+  readonly closed: boolean;
+}
+
+/** What `session.begin`, `session.commit` and `session.rollback` answer. */
+export type ControlResult = { readonly kind: 'ok' } | { readonly kind: 'refused'; readonly reason: string; readonly message: string };

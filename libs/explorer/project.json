@@ -24,7 +24,8 @@
     "test": {
       "executor": "nx:run-commands",
       "dependsOn": [
-        "^build"
+        "^build",
+        "engine-host:bundle"
       ],
       "outputs": [
         "{workspaceRoot}/coverage/{projectRoot}"
