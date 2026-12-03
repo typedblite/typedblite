@@ -1,6 +1,6 @@
 ---
 kind: checklist
-status: in-progress
+status: complete
 feature: graph-explorer
 phase: 00-scope-and-adr
 ---
@@ -45,7 +45,7 @@ and get an ADR accepted, so Phase 02 has nothing to decide. This phase writes no
 ## Outputs
 
 - [x] ADR-017 drafted ([ADR-017](../../../../../architecture/adr-017-the-graph-explorer-reads-through-the-engine-host-and-draws-with-cytoscape.md), Proposed)
-- [ ] ADR-017 accepted by the founder
-- [ ] The feature document updated: status, the "what exists" table, the Phase Plan, the Phase intent (including what the measurements add: structured answers and a schema operation on the host)
-- [ ] `summary.md`
+- [x] ADR-017 accepted by the founder (2026-12-03, as written)
+- [x] The feature document updated: status, the "what exists" table, the Phase Plan, the Phase intent (including what the measurements add: structured answers and a schema operation on the host)
+- [x] `summary.md`
 - [ ] Merged into `feat/graph-explorer`

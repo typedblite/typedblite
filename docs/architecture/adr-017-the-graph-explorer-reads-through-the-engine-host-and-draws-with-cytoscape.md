@@ -1,6 +1,6 @@
 ---
 kind: adr
-status: proposed
+status: accepted
 date: 2026-12-03
 decision-owners: [Founder, TypeDBLite maintainers]
 extends: [adr-011]
@@ -8,8 +8,8 @@ extends: [adr-011]
 
 # ADR-017: The graph explorer reads through the engine host and draws with Cytoscape.js
 
-- **Status:** Proposed on 2026-12-03. D2 and D3 were decided by the founder the same day (Cytoscape.js with plain DOM; live refresh
-  only when asked); D1 and D4 to D8 are for the founder to accept as written.
+- **Status:** Accepted on 2026-12-03. D2 and D3 were decided by the founder (Cytoscape.js with plain DOM; live refresh only when
+  asked), and the founder accepted D1 and D4 to D8 as written the same day.
 - **Date:** 2026-12-03
 - **Decision owners:** Founder; TypeDBLite maintainers
 - **Extends:** [ADR-011](adr-011-the-workbench-runs-typeqlite-in-a-separate-engine-host-process.md) (the workbench runs TypeQLite in a

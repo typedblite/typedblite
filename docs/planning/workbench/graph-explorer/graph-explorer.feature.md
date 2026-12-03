@@ -11,9 +11,9 @@ depends-on: [editor, engine-host]
 
 # TypeQLite Graph Explorer — Feature Doc
 
-> **Status:** 🚧 Phase 00 in progress, [ADR-017](../../../architecture/adr-017-the-graph-explorer-reads-through-the-engine-host-and-draws-with-cytoscape.md) proposed · **Written:** 2026-11-12 · **Branch:** `feat/graph-explorer`,
+> **Status:** 🚧 Phase 00 complete, [ADR-017](../../../architecture/adr-017-the-graph-explorer-reads-through-the-engine-host-and-draws-with-cytoscape.md) accepted · **Written:** 2026-11-12 · **Branch:** `feat/graph-explorer`,
 > from `main` (cut 2026-12-03 at `5c77e33`) · **Depends on:** [TypeQLite Editor](../../editor/editor.feature.md)
-> (complete) · **Governed by:** [ADR-017](../../../architecture/adr-017-the-graph-explorer-reads-through-the-engine-host-and-draws-with-cytoscape.md) (proposed)
+> (complete) · **Governed by:** [ADR-017](../../../architecture/adr-017-the-graph-explorer-reads-through-the-engine-host-and-draws-with-cytoscape.md) (accepted)
 >
 > Request, 2026-11-12: *a graph explorer, modelled after TypeDB Studio.*
 >
@@ -208,7 +208,7 @@ messages, and asserts the model it reports. Pixel tests are not used.
 
 | # | Phase | Status | Summary |
 | - | ----- | ------ | ------- |
-| 00 | [Scope, the Studio mapping, the shared engine host, and the ADR](phases/00-scope-and-adr/summary.md) | In progress: ADR-017 awaits acceptance | [summary](phases/00-scope-and-adr/summary.md) |
+| 00 | [Scope, the Studio mapping, the shared engine host, and the ADR](phases/00-scope-and-adr/summary.md) | Complete (2026-12-03) | [summary](phases/00-scope-and-adr/summary.md) |
 | 01 | ~~Engine host~~ — now the [engine-host feature](../engine-host/engine-host.feature.md), built first | Moved | |
 | 02 | Run and results: Run on a statement, and the Log, Table and Raw views | Not started | |
 | 03 | Schema: the type tree and the schema graph | Not started | |

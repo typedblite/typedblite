@@ -1,15 +1,14 @@
 ---
 kind: summary
-status: in-progress
+status: complete
 feature: graph-explorer
 phase: 00-scope-and-adr
 ---
 
 # Phase 00 — Summary
 
-**Result so far.** The feature's three open questions are answered, the "what exists" table is re-checked against `main`, and
-[ADR-017](../../../../../architecture/adr-017-the-graph-explorer-reads-through-the-engine-host-and-draws-with-cytoscape.md) is drafted.
-**ADR-017 awaits the founder's acceptance**; this phase is not complete until then.
+**Result.** The feature's three open questions are answered, the "what exists" table is re-checked against `main`, and
+[ADR-017](../../../../../architecture/adr-017-the-graph-explorer-reads-through-the-engine-host-and-draws-with-cytoscape.md) is **accepted** (2026-12-03, D1 and D4 to D8 as written).
 
 ## Decisions (founder, 2026-12-03)
 
@@ -40,4 +39,4 @@ phase: 00-scope-and-adr
 
 ## Left
 
-- ADR-017 accepted by the founder, then merge this branch into `feat/graph-explorer`.
+- Merge this branch into `feat/graph-explorer`.
