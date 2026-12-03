@@ -92,9 +92,10 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
       `implements`, `depends-on`, `decided-by`, `operationalises`, `operationalised-by`, `constrained-by`, `applies-to`, `feature`,
       `features`. A reference key's values are also facets (the raw token)
       *Evidence:* *Evidence:* `references.spec.ts` pins the thirteen names in order, rejects `related-to`, and shows a reference value is both an edge candidate and a facet.
-- [ ] **Resolution against a set of known documents** (the function takes the set; it reads no store): a token resolves to the one
+- [x] **Resolution against a set of known documents** (the function takes the set; it reads no store): a token resolves to the one
       document whose local id equals it, or starts with it and a `-`, or whose file name without its kind suffix equals it.
       **Zero or several matches is a named problem and draws no edge.** A document referring to itself draws none
+      *Evidence:* *Evidence:* `resolve-reference.spec.ts` (11 specs): prefix+hyphen, equals, kind-suffix stem, case-insensitive, `adr-00` does not match `adr-008-…`, none = unresolved, two = ambiguous with candidates, self = no edge and no problem.
 - [ ] **Link extraction**: inline `[text](target.md#fragment)` links to `.md` files, fragment dropped, an optional `"title"` after
       the target, an angle-bracketed target, `%20` decoded. **Not** links: external URLs, an anchor alone, images, anything inside
       a fenced code block, anything inside an inline code span (this repository's ADR-016 has such an example)
