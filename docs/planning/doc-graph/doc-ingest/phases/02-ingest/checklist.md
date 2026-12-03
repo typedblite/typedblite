@@ -88,7 +88,8 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
 - [x] Both operations are on **every transport**: in `--help`, the REPL, the sidecar, HTTP and the MCP tool list. The MCP
       **read-only tier lists `document.list` and not `document.update`**
       *Evidence:* Built binary, in a scratch project: --help lists document.update and document.list; the CLI ran add, update (changed, then unchanged), refused an absent id (exit 3) and a supplied revision (exit 2), and listed; the sidecar answered document.list; --mcp lists document.get, document.list, document.search and no update. The REPL, HTTP and write-tier MCP are the same descriptors, covered by the data-store suites (13 operations).
-- [ ] *Checked to fail:* adding `document.update` to the read-only tier, or leaving `document.list` out of it, fails the MCP spec
+- [x] *Checked to fail:* adding `document.update` to the read-only tier, or leaving `document.list` out of it, fails the MCP spec
+      *Evidence:* Marking document.update a query turned 4 data-store specs red, and marking document.list a command turned the same 4 red (mcp.spec.ts x2, binary.test.mts, transports.test.mts). Both restored.
 
 ## The `doc-ingest` application and infrastructure libraries
 
