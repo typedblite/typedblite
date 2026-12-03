@@ -26,7 +26,7 @@ Nothing is written to a store in this phase; the ingest command, the corpus read
 CLAUDE.md asks for the `nx-generate` skill when scaffolding. The sibling `libs/document-store/domain` is the model for the layout
 either way.
 
-- [ ] `libs/doc-ingest/domain`: `package.json` (`@typedblite/doc-ingest-domain`, at the bundle's version, `files`/`exports`/`main` as
+- [x] `libs/doc-ingest/domain`: `package.json` (`@typedblite/doc-ingest-domain`, at the bundle's version, `files`/`exports`/`main` as
       the sibling's), `project.json` (Nx project **`doc-ingest-domain`**, tags `scope:doc-ingest` and `type:domain`, the sibling's
       `build`, `typecheck` and `test` targets), the three tsconfigs, `vitest.config.ts`, `LICENSE` (MPL-2.0), `README.md`
 - [ ] Its only dependency is **`@typedblite/document-store-domain`**, exact, for `StoredDocument`, `DocumentFacet`,
