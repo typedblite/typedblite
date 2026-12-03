@@ -190,6 +190,11 @@ host's answer as JSON). The Graph view comes later.
 - **The Table shows up to 100 rows** (`typedblite.explorer.rowLimit`, 1 to 100,000) and says how many it did not show.
 - **Columns follow the order the engine answers them**, which is not always the order of the `select`.
 - It runs on the engine host (above), one session for the explorer's store.
+- **The schema, as a tree and a graph.** While a store is open, *TypeDBLite Schema* appears in the Explorer sidebar: entities,
+  relations and attributes, a subtype under its parent, and under each type what it **declares** (`owns`, `relates`, `plays`).
+  **Show the Schema Graph** draws the same facts with Cytoscape.js. Only declared edges are drawn; a subtype's inherited `owns`
+  is not. The schema is read when you open a store and when you press **Refresh**, never by itself: after a `define` (or a
+  Rollback that undoes one) the view says *out of date: refresh*.
 
 ## Ingest Documentation
 
