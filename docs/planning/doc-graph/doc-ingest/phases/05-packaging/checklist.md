@@ -27,4 +27,5 @@ against the installed package, and the READMEs and `AGENTS.md` say so.
       *Evidence:* AGENTS.md (diagram edge, vscode and data-store entries), data-store README, extension README and CHANGELOG updated.
 - [x] 🔴 The conformance run is never touched
       *Evidence:* git diff: nothing under conformance/runtime/language/session/node-host.
-- [ ] Exit gate: clean-tree `npm run gate` (without `CI=true`), `npm run check-packages`
+- [x] Exit gate: clean-tree `npm run gate` (without `CI=true`), `npm run check-packages`
+      *Evidence:* npm run gate: 14 of 14 pass on a clean tree; check-packages ok.
