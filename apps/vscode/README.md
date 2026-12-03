@@ -192,7 +192,7 @@ right-click menu for a folder and for a `.md` file.
   is gone read the same, and the first kind is most of them.
 - **It runs the data store as a second process** (`--sidecar --root <project>`), one per project, started on the first ingest, with
   the same `node` as the engine host (`typedblite.host.node`). The extension never imports it.
-- **`typedblite.dataStore.path`** names a `data-store` `main.js` to run instead of the bundled one: a path, for a checkout.
+- **`typedblite.dataStore.path`** names a `data-store` binary to run instead of the one bundled in the extension (`out/data-store/main.mjs`): the path of an `out/main.js` from a checkout.
 
 ## Install
 

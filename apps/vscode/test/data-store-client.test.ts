@@ -25,7 +25,7 @@ function make(options: { configured?: string; probe?: (command: string) => Promi
   const created: { command: string; args: readonly string[] }[] = [];
   const probe = vi.fn(options.probe ?? (async () => ({ ok: true, version: '24.0.0' }) as NodeProbe));
   const store = new DataStoreClient({
-    binaryPath: () => '/ext/out/data-store/main.js',
+    binaryPath: () => '/ext/out/data-store/main.mjs',
     configuredNode: () => options.configured,
     probe,
     createClient: (clientOptions) => {
@@ -51,7 +51,7 @@ describe('starting', () => {
     const { store, created, probe } = make();
     await store.request('/work/a', 'graph.list');
     expect(probe).toHaveBeenCalledWith('node');
-    expect(created[0]).toEqual({ command: 'node', args: ['/ext/out/data-store/main.js', '--sidecar', '--root', '/work/a'] });
+    expect(created[0]).toEqual({ command: 'node', args: ['/ext/out/data-store/main.mjs', '--sidecar', '--root', '/work/a'] });
   });
 
   it('runs it with the configured node', async () => {

@@ -47,7 +47,21 @@
       "dependsOn": [
         "typecheck",
         "build",
+        "bundle",
         "^build"
+      ]
+    },
+    "bundle": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        "^build"
+      ],
+      "options": {
+        "command": "node esbuild.mjs",
+        "cwd": "apps/data-store"
+      },
+      "outputs": [
+        "{projectRoot}/dist"
       ]
     }
   }

@@ -17,7 +17,7 @@ const run = promisify(execFile);
  */
 export function registerDataStore(context: vscode.ExtensionContext): DataStoreClient {
   const configuration = () => vscode.workspace.getConfiguration();
-  const binaryPath = () => configuration().get<string>(DATA_STORE_PATH_SETTING)?.trim() || context.asAbsolutePath(join('out', 'data-store', 'main.js'));
+  const binaryPath = () => configuration().get<string>(DATA_STORE_PATH_SETTING)?.trim() || context.asAbsolutePath(join('out', 'data-store', 'main.mjs'));
   const configuredNode = () => configuration().get<string>(HOST_NODE_SETTING) || undefined;
   const client = new DataStoreClient({ binaryPath, configuredNode });
   const output = vscode.window.createOutputChannel('TypeDBLite documentation');

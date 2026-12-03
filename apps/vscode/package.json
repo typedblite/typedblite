@@ -315,7 +315,7 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "markdownDescription": "The `data-store` binary (`main.js`) that *Ingest Documentation* runs: a path, or empty for the one bundled in the extension. For development and for a checkout."
+          "markdownDescription": "The `data-store` binary (`main.mjs`) that *Ingest Documentation* runs: a path, or empty for the one bundled in the extension. For development and for a checkout."
         }
       }
     },
