@@ -122,7 +122,8 @@ model for the layout either way.
 - [x] **A missing path is refused** with "not found" (Q2), an unreadable root is an "ingest could not run" error, and a single
       file that is not `.md` is refused by name
       *Evidence:* path-not-found ('was not found', exit 3), a non-.md file refused by name (not-markdown, exit 3), a missing project root and an unlistable folder are ingest-could-not-run (exit 1); an unreadable file is listed in unreadable and the rest is read (the two chmod specs skip when run as root or on Windows).
-- [ ] The project root and the namespace come **from the marker**, as every other operation finds them
+- [x] The project root and the namespace come **from the marker**, as every other operation finds them
+      *Evidence:* DocIngestRuntimeModule.forProject({ root, namespace }) is fed by resolveProject in data-store: the root as every operation finds it, the namespace the marker's project name (the marker package's synthetic 'override' for an unmarked override). composition-root.test.mts: a project marked 'zeta' ingests docs/a.md as zeta:a, and a path outside the root is refused at exit 3.
 
 ## `documentation.ingest` (application)
 
