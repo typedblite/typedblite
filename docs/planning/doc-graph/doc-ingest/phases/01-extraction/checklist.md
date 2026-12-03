@@ -1,0 +1,134 @@
+---
+kind: checklist
+status: in-progress
+feature: doc-ingest
+phase: 01-extraction
+---
+
+# Phase 01 — Extraction
+
+**Branch:** `phase/doc-ingest/01-extraction`, from `feat/doc-ingest` · **Opened:** 2026-12-02 ·
+**Feature:** [Documentation Ingest](../../doc-ingest.feature.md) ·
+**Governed by:** [ADR-016](../../../../../architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md)
+D2 to D7
+
+**Goal.** A new library, `libs/doc-ingest/domain`, that turns a file's path and text into a document, its facets, its references
+and its links, with **no I/O, no framework and no store**, and a sweep over this repository's own `docs/` that fails by name.
+Nothing is written to a store in this phase; the ingest command, the corpus reader and the report are Phase 02.
+
+## Process
+
+- [x] Cut `phase/doc-ingest/01-extraction` from `feat/doc-ingest`
+- [ ] Write this checklist's decisions (below) into the summary as they are taken, not at the end
+
+## The library exists
+
+CLAUDE.md asks for the `nx-generate` skill when scaffolding. The sibling `libs/document-store/domain` is the model for the layout
+either way.
+
+- [ ] `libs/doc-ingest/domain`: `package.json` (`@typedblite/doc-ingest-domain`, at the bundle's version, `files`/`exports`/`main` as
+      the sibling's), `project.json` (Nx project **`doc-ingest-domain`**, tags `scope:doc-ingest` and `type:domain`, the sibling's
+      `build`, `typecheck` and `test` targets), the three tsconfigs, `vitest.config.ts`, `LICENSE` (MPL-2.0), `README.md`
+- [ ] Its only dependency is **`@typedblite/document-store-domain`**, exact, for `StoredDocument`, `DocumentFacet`,
+      `DocumentKind`, `DOCUMENT_KINDS`, `namespacedId`, `assertNamespace` and `normaliseFacet`. The output is a `StoredDocument`
+      ready for `document.add`, and the dependency runs one way: **the document store never imports the ingest**
+- [ ] 🔴 No `@nestjs/*` anywhere in its dependencies or imports, and no `node:fs`, `node:path` or any other I/O in `src/` (a spec
+      or script asserts both, so it cannot drift)
+- [ ] Registered in the four places a published library is: `nx.json` (`release.projects`), `tools/publishable.mjs` (after
+      `document-store-domain`, before its dependants), `tsconfig.base.json` (`paths`), and the root `package.json`
+      `workspaces` (`libs/doc-ingest/*`, which `npm install` then links)
+- [ ] `npm run check-packages` passes after a build: the tarball ships `out` and `src`, no specs, no tsconfig
+- [ ] It is listed where the other store libraries are: the README's package table, AGENTS.md's layout diagram and project list
+
+## Front matter
+
+Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names the change that must make a spec red.
+
+- [ ] **Splitting.** Only the *leading* block between two `---` lines is front matter. A file with none, a `---` rule later in the
+      body, a block that never closes, a leading BOM and **CRLF line endings** are all handled. This repository's checkouts are LF on every platform
+      (`.gitattributes`), so the live sweep never sees CRLF; a project the ingest runs on may, so a **fixture** must
+- [ ] **The YAML subset.** Plain, single-quoted and double-quoted scalars; inline lists, including `[]` and items with spaces
+      (`[Founder, TypeDBLite maintainers]`); `key:` followed by `- item` lines; `#` comment lines. A date such as `2026-12-02`
+      stays a string
+- [ ] **Malformed is named, never thrown.** A nested map, an anchor or alias, a `|` or `>` block scalar, a tab for indentation, an
+      unterminated bracket or quote, and an unclosed block each give no facets and **one named problem** with the file, the line
+      and the reason. The document is still extracted from the rest of the file
+- [ ] **The header-block fallback**, only when there is no front matter: the H1 and the `- **Label:** value` lines up to the first
+      `##` or rule, with a wrapped value joined, and nothing lower in the file ever read as a claim
+- [ ] *Checked to fail:* a `status:` placed below the first heading is not read; a closing `---` removed gives the unclosed-block
+      problem; a CRLF copy of a fixture extracts to exactly what the LF copy does
+
+## The document
+
+- [ ] **Title** (Q3): the front matter's `title`, then the H1, then the file name
+- [ ] **Kind** (D5): a front-matter `kind` that is one of `DOCUMENT_KINDS` wins; an unknown one is a problem and the path rule is used.
+      The path rule, with **every directory check before any filename check**: `docs/memories/` and `docs/memory/` are `memory`,
+      `docs/standards/` is `standard`, `docs/content/` is `content`, then `adr-NNN-…` is `adr`, `VISION.md` is `vision`,
+      `*.initiative.md`, `*.feature.md`, `checklist.md`, `summary.md`, else `note`
+- [ ] **Id and path** (D6): `namespacedId(local, namespace)`; an ADR's local id is its file name without `.md`, every other
+      document's is its project-relative path without a leading `docs/` and without `.md`; the path is project-relative with
+      **forward slashes on every platform** (a Windows path in, the same document out)
+- [ ] **Facets** (D4): a key becomes the facet name, lower-cased; a scalar gives one facet and a list **one per item**; every value
+      goes through `normaliseFacet`; a key that cannot be a facet name (it contains `:`, or is empty) is a named problem, not a
+      throw
+- [ ] *Checked to fail:* a memory file named `adr-052-…` is `memory` and not `adr`; a front-matter `kind: nonsense` is a problem and
+      falls back to the path; a list of three gives three facets and not one
+
+## References and links
+
+- [ ] **The closed list of reference keys** (D7) is a constant in the library: `extends`, `amends`, `supersedes`, `superseded-by`,
+      `implements`, `depends-on`, `decided-by`, `operationalises`, `operationalised-by`, `constrained-by`, `applies-to`, `feature`,
+      `features`. A reference key's values are also facets (the raw token)
+- [ ] **Resolution against a set of known documents** (the function takes the set; it reads no store): a token resolves to the one
+      document whose local id equals it, or starts with it and a `-`, or whose file name without its kind suffix equals it.
+      **Zero or several matches is a named problem and draws no edge.** A document referring to itself draws none
+- [ ] **Link extraction**: inline `[text](target.md#fragment)` links to `.md` files, fragment dropped, an optional `"title"` after
+      the target, an angle-bracketed target, `%20` decoded. **Not** links: external URLs, an anchor alone, images, anything inside
+      a fenced code block, anything inside an inline code span (this repository's ADR-016 has such an example)
+- [ ] **Link resolution** by normalising the target against the file's own path; a target that leaves the project root, or matches no
+      known document, is a named problem and draws no edge
+- [ ] *Checked to fail:* `extends: [adr-008]` resolves to the ADR whose file starts `adr-008-`; two matches give the ambiguity problem;
+      a link inside backticks gives no edge
+
+## The sweep
+
+Two sweeps, because a count asserted over a corpus that grows every week would fail for no reason.
+
+- [ ] **A frozen fixture corpus** (a committed copy of representative documents, including each trap above and one of every kind) with
+      **exact** expected counts: documents by kind, references, links, edges that resolve, and problems by type
+- [ ] **A live sweep over this repository's own `docs/`**, asserting invariants and no counts: every `.md` file extracts and none
+      throws; every `kind` is one of the store's; **every `status` is in the vocabulary the test owns** (starting from `complete`,
+      `accepted`, `active`, `in-progress`, `proposed`); no malformed front matter; the number extracted equals the number of files
+- [ ] 🔴 *Checked to fail, each by name:* a fixture with a status outside the vocabulary; a fixture with an unknown `kind`; a
+      reference key outside the closed list that the sweep is told to expect; a deleted file that a fixture still links to
+
+## Decisions this phase takes (record each in the summary)
+
+ADR-016 sets the bounds; these are inside them.
+
+- [ ] An **empty scalar** (`key:` with nothing after it and no list under it): no facet, or a facet with an empty value
+- [ ] A **duplicate key** in one block: the last wins, or a named problem
+- [ ] A **comma inside a quoted item** of an inline list: supported, or malformed
+- [ ] The **shape of the output** (`extractDocument`'s result: the document, the references, the links, the problems) and of a problem
+      (its type, file, line and detail), since Phase 02's report is built from it
+- [ ] The **reference-style link** (`[text][ref]`): out of this phase and recorded under Deferred, or in
+
+## Exit gate
+
+The standard's gate, with a new library and a new dependency edge, so **from a clean tree**:
+
+- [ ] Delete every `out/` and `*.tsbuildinfo`, then `npm run gate` is green: build, typecheck, tests with the coverage floor,
+      WASM, browser, e2e
+- [ ] The library's own coverage meets the floor (80% of lines, statements and functions, enforced in CI), with no file excluded to
+      get there beyond the shared config's `index.ts` and spec exclusions
+- [ ] 🔴 The conformance run is unchanged at **1742 of 1756**
+- [ ] CI dispatched on the phase branch passes on every required leg, Windows included
+- [ ] `summary.md`: the goal, the scope, what was built, the exit evidence, the decisions above, the handoff to Phase 02
+- [ ] The feature document's Phase Plan row becomes `Complete` and links the summary; Deferred is updated
+- [ ] Merged into `feat/doc-ingest`, and the phase branch deleted
+
+## Out of scope
+
+- Any file or store access: the corpus reader, the ingest command, the report, `document.update`, the revision. **Phase 02**
+- The graph: edges are *resolved* here and **written** in Phase 03
+- The extension
