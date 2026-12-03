@@ -145,8 +145,9 @@ model for the layout either way.
       the exclusions, **malformed front matter** by file, **unresolved and ambiguous references and links** (file, line, key or link,
       the token), unknown kinds. **The exit code is 0 unless the ingest could not run**
       *Evidence:* IngestReport: scope, filesRead, added/updated/unchanged and the same by kind, retired, notIngested (with reason), unreadable, excluded (named), and problems grouped as malformedFrontMatter, unknownKinds, invalidFacetNames, references and links, each with file, line and detail. A file the store or identity refuses goes in notIngested and the run continues. Exit 0 unless the reader refuses or fails (CorpusError: 3 for not found, not markdown and outside the project; 1 for could not run).
-- [ ] *Checked to fail:* a run that **writes an unchanged document**, one that **retires a document outside the folder**, and one that
+- [x] *Checked to fail:* a run that **writes an unchanged document**, one that **retires a document outside the folder**, and one that
       **exits non-zero for a problem** each turn a named spec red
+      *Evidence:* Disabling the identical check turned 4 specs red (the second-run spec among them); removing the in-scope check from the retire filter turned 'a folder touches nothing outside the folder' red; throwing when a problem was found turned 3 red ('problems are data' and the two known-set specs). All restored.
 
 ## Proving it end to end
 
