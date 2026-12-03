@@ -282,7 +282,7 @@ describe('the data-store binary as an MCP server', () => {
       const { tools } = await client.listTools();
       assert.deepEqual(
         tools.map((tool) => tool.name).sort(),
-        ['document.get', 'document.list', 'document.search', 'graph.edge.list', 'graph.get', 'graph.node.list'],
+        ['document.get', 'document.list', 'document.search', 'graph.edge.list', 'graph.get', 'graph.list', 'graph.node.list'],
       );
 
       const refused = await client.callTool({ name: 'graph.create', arguments: {} });
@@ -297,7 +297,7 @@ describe('the data-store binary as an MCP server', () => {
     const client = await connect(['--mcp', '--mcp-write'], project);
     try {
       const { tools } = await client.listTools();
-      assert.equal(tools.length, 14);
+      assert.equal(tools.length, 17);
 
       const created = await client.callTool({
         name: 'graph.create',

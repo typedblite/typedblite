@@ -7,6 +7,8 @@ import { GraphNodeAddedEvent } from '@typedblite/graph-store-domain';
 import type {
   Graph,
   GraphEdge,
+  GraphListCriteria,
+  GraphListResult,
   GraphNode,
   GraphRepository,
   WriteOutcome,
@@ -19,10 +21,13 @@ import {
   AddNodeCommand,
   ConnectNodesCommand,
   CreateGraphCommand,
+  DeleteEdgeCommand,
   DeleteNodeCommand,
   GetGraphQuery,
   ListEdgesQuery,
+  ListGraphsQuery,
   ListNodesQuery,
+  UpdateNodeCommand,
 } from './graph-store-messages.js';
 
 /**
@@ -64,6 +69,19 @@ class FakeGraphRepository implements GraphRepository {
   }
   async deleteNode(nodeId: string): Promise<void> {
     this.deleted.push(nodeId);
+  }
+  public readonly updated: GraphNode[] = [];
+  public readonly edgesDeleted: string[] = [];
+  public listed: GraphListCriteria[] = [];
+  async updateNode(node: GraphNode): Promise<void> {
+    this.updated.push(node);
+  }
+  async deleteEdge(edgeId: string): Promise<void> {
+    this.edgesDeleted.push(edgeId);
+  }
+  async listGraphs(criteria: GraphListCriteria): Promise<GraphListResult> {
+    this.listed.push(criteria);
+    return { graphs: this.graphs, total: this.graphs.length, limit: criteria.limit ?? 100, offset: criteria.offset ?? 0 };
   }
 }
 
@@ -118,6 +136,28 @@ describe('GraphStoreApplicationModule.withRepository', () => {
     expect(repository.nodes).toHaveLength(1);
     expect(repository.edges).toHaveLength(1);
     expect(repository.deleted).toEqual(['n-1']);
+  });
+
+  it('resolves it for the three additions: update a node, delete an edge, list the graphs', async () => {
+    const node = { nodeId: 'n-1', graphId: 'g-1', label: 'Domain', revision: '2-a' };
+    await commands.execute(new UpdateNodeCommand(node));
+    await commands.execute(new DeleteEdgeCommand('e-1'));
+    await commands.execute(new CreateGraphCommand({ graphId: 'g-1', graphName: 'Architecture' }));
+    const page = await queries.execute(new ListGraphsQuery({ limit: 5 }));
+
+    expect(repository.updated).toEqual([node]);
+    expect(repository.edgesDeleted).toEqual(['e-1']);
+    expect(repository.listed).toEqual([{ limit: 5 }]);
+    expect(page).toEqual({ graphs: [{ graphId: 'g-1', graphName: 'Architecture' }], total: 1, limit: 5, offset: 0 });
+  });
+
+  it('publishes no node-added event for an update: the engine reports nothing an update could carry', async () => {
+    const events = context.get(EventBus);
+    const seen: unknown[] = [];
+    const subscription = events.subscribe((event) => seen.push(event));
+    await commands.execute(new UpdateNodeCommand({ nodeId: 'n-1', graphId: 'g-1', label: 'Domain' }));
+    subscription.unsubscribe();
+    expect(seen).toEqual([]);
   });
 
   it('resolves it on the query bus too, which is registered separately', async () => {

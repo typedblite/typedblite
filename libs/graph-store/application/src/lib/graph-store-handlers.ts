@@ -1,16 +1,19 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, EventBus, ICommandHandler, IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { GraphNodeAddedEvent } from '@typedblite/graph-store-domain';
-import type { Graph, GraphEdge, GraphNode, GraphRepository } from '@typedblite/graph-store-domain';
+import type { Graph, GraphEdge, GraphListResult, GraphNode, GraphRepository } from '@typedblite/graph-store-domain';
 
 import {
   AddNodeCommand,
   ConnectNodesCommand,
   CreateGraphCommand,
+  DeleteEdgeCommand,
   DeleteNodeCommand,
   GetGraphQuery,
   ListEdgesQuery,
+  ListGraphsQuery,
   ListNodesQuery,
+  UpdateNodeCommand,
 } from './graph-store-messages.js';
 import { GRAPH_REPOSITORY } from './graph-repository.token.js';
 
@@ -69,6 +72,28 @@ export class ConnectNodesHandler implements ICommandHandler<ConnectNodesCommand>
   }
 }
 
+@CommandHandler(UpdateNodeCommand)
+export class UpdateNodeHandler implements ICommandHandler<UpdateNodeCommand> {
+  public constructor(
+    @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
+  ) {}
+
+  public async execute({ node }: UpdateNodeCommand): Promise<void> {
+    await this.repository.updateNode(node);
+  }
+}
+
+@CommandHandler(DeleteEdgeCommand)
+export class DeleteEdgeHandler implements ICommandHandler<DeleteEdgeCommand> {
+  public constructor(
+    @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
+  ) {}
+
+  public async execute({ edgeId }: DeleteEdgeCommand): Promise<void> {
+    await this.repository.deleteEdge(edgeId);
+  }
+}
+
 @CommandHandler(DeleteNodeCommand)
 export class DeleteNodeHandler implements ICommandHandler<DeleteNodeCommand> {
   public constructor(
@@ -88,6 +113,17 @@ export class GetGraphHandler implements IQueryHandler<GetGraphQuery> {
 
   public async execute({ graphId }: GetGraphQuery): Promise<Graph | undefined> {
     return this.repository.findGraph(graphId);
+  }
+}
+
+@QueryHandler(ListGraphsQuery)
+export class ListGraphsHandler implements IQueryHandler<ListGraphsQuery> {
+  public constructor(
+    @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
+  ) {}
+
+  public async execute({ criteria }: ListGraphsQuery): Promise<GraphListResult> {
+    return this.repository.listGraphs(criteria);
   }
 }
 
@@ -117,8 +153,11 @@ export const GRAPH_STORE_HANDLERS = [
   CreateGraphHandler,
   AddNodeHandler,
   ConnectNodesHandler,
+  UpdateNodeHandler,
+  DeleteEdgeHandler,
   DeleteNodeHandler,
   GetGraphHandler,
+  ListGraphsHandler,
   ListNodesHandler,
   ListEdgesHandler,
 ];

@@ -2,9 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   assertEdgeIsWellFormed,
   assertGraphIsWellFormed,
+  assertNodeIsWellFormed,
   DuplicateGraphError,
+  EdgeNotFoundError,
   GraphNodeAddedEvent,
   GraphStoreError,
+  NodeNotFoundError,
+  nodeFacetFromAttribute,
+  nodeFacetToAttribute,
+  normaliseNodeFacet,
+  normalisedNode,
 } from './graph.js';
 
 /**
@@ -95,5 +102,59 @@ describe('GraphNodeAddedEvent', () => {
     expect(event.nodeId).toBe('n-1');
     expect(event.graphId).toBe('g-1');
     expect(event.diagnostics).toEqual([]);
+  });
+});
+
+describe('node facets (ADR-016 D8)', () => {
+  it('normalises name and value to lower case and trims them, as a document facet is', () => {
+    expect(normaliseNodeFacet({ name: ' Status ', value: ' Accepted ' })).toEqual({ name: 'status', value: 'accepted' });
+  });
+
+  it('refuses a blank name and a name carrying the separator', () => {
+    expect(() => normaliseNodeFacet({ name: ' ', value: 'x' })).toThrow('needs a name');
+    expect(() => normaliseNodeFacet({ name: 'a:b', value: 'x' })).toThrow("contains ':'");
+  });
+
+  it('is stored as name:value and read back, splitting at the first colon only', () => {
+    expect(nodeFacetToAttribute({ name: 'Status', value: 'Accepted' })).toBe('status:accepted');
+    expect(nodeFacetFromAttribute('link:http://x')).toEqual({ name: 'link', value: 'http://x' });
+    expect(() => nodeFacetFromAttribute('nocolon')).toThrow('no \':\'');
+  });
+
+  it('a node is normalised, de-duplicated and ordered, and a node with no facets keeps none', () => {
+    const node = { nodeId: 'a', graphId: 'g', label: 'A' };
+    expect(normalisedNode(node)).toEqual(node);
+    expect('facets' in normalisedNode(node)).toBe(false);
+    expect(
+      normalisedNode({ ...node, facets: [{ name: 'Z', value: '1' }, { name: 'a', value: '2' }, { name: 'z', value: '1' }] }).facets,
+    ).toEqual([{ name: 'a', value: '2' }, { name: 'z', value: '1' }]);
+  });
+
+  it('an empty facet list stays an empty list, which is a node that has none', () => {
+    expect(normalisedNode({ nodeId: 'a', graphId: 'g', label: 'A', facets: [] }).facets).toEqual([]);
+  });
+});
+
+describe('node and edge input', () => {
+  it('refuses a node with no id and a blank revision, and accepts one with neither revision nor facets', () => {
+    expect(() => assertNodeIsWellFormed({ nodeId: ' ', graphId: 'g', label: 'A' })).toThrow('needs a node-id');
+    expect(() => assertNodeIsWellFormed({ nodeId: 'a', graphId: 'g', label: 'A', revision: ' ' })).toThrow('blank revision');
+    expect(() => assertNodeIsWellFormed({ nodeId: 'a', graphId: 'g', label: 'A' })).not.toThrow();
+  });
+
+  it('refuses a blank edge label and a self edge, and accepts an edge with no label', () => {
+    expect(() => assertEdgeIsWellFormed({ edgeId: 'e', sourceNodeId: 'a', targetNodeId: 'b', label: ' ' })).toThrow('blank label');
+    expect(() => assertEdgeIsWellFormed({ edgeId: 'e', sourceNodeId: 'a', targetNodeId: 'a' })).toThrow('to itself');
+    expect(() => assertEdgeIsWellFormed({ edgeId: 'e', sourceNodeId: 'a', targetNodeId: 'b' })).not.toThrow();
+  });
+});
+
+describe('refusals a caller can branch on', () => {
+  it('a missing node and a missing edge carry a code and the refused exit code', () => {
+    const node = new NodeNotFoundError('n-1');
+    expect([node.code, node.exitCode]).toEqual(['node-not-found', 3]);
+    expect(node.message).toContain('n-1');
+    const edge = new EdgeNotFoundError('e-1');
+    expect([edge.code, edge.exitCode]).toEqual(['edge-not-found', 3]);
   });
 });

@@ -14,11 +14,25 @@ export interface Graph {
   readonly graphName: string;
 }
 
-/** A node within a graph. Its own `@key`, because nodes replicate independently of their graph. */
+/** One piece of optional metadata on a node, stored as `name:value`. The same shape a document's facet has, owned here so this context depends on no other. */
+export interface NodeFacet {
+  readonly name: string;
+  readonly value: string;
+}
+
+/**
+ * A node within a graph. Its own `@key`, because nodes replicate independently of their graph.
+ *
+ * `facets` and `revision` are **optional on input and absent on a node stored before they existed** (ADR-016 D8), so an old node reads
+ * exactly as it always did. The graph learns nothing about what they mean: a projection puts a document's facets and the revision it
+ * was drawn from here, and anything else may use them for something else.
+ */
 export interface GraphNode {
   readonly nodeId: string;
   readonly graphId: string;
   readonly label: string;
+  readonly facets?: readonly NodeFacet[];
+  readonly revision?: string;
 }
 
 /**
@@ -32,6 +46,28 @@ export interface GraphEdge {
   readonly edgeId: string;
   readonly sourceNodeId: string;
   readonly targetNodeId: string;
+  /** What the relation is (`extends`, `links-to`). Optional, and absent on an edge stored before labels existed. */
+  readonly label?: string;
+}
+
+/** A graph as the listing shows it. */
+export type GraphSummary = Graph;
+
+export const DEFAULT_GRAPH_LIST_LIMIT = 100;
+
+export interface GraphListCriteria {
+  /** A positive whole number. Default {@link DEFAULT_GRAPH_LIST_LIMIT}. */
+  readonly limit?: number;
+  /** Zero or a positive whole number. Default 0. */
+  readonly offset?: number;
+}
+
+/** A page of graphs in id order, with `total` the number of graphs the store holds. */
+export interface GraphListResult {
+  readonly graphs: readonly GraphSummary[];
+  readonly total: number;
+  readonly limit: number;
+  readonly offset: number;
 }
 
 /**
@@ -55,6 +91,26 @@ export class GraphStoreError extends Error {
   ) {
     super(message);
     this.name = 'GraphStoreError';
+  }
+}
+
+/** `graph.node.update` names a node nothing holds. Refused rather than treated as an add: a caller that meant to change a node and mistyped its id must hear it. */
+export class NodeNotFoundError extends GraphStoreError {
+  public constructor(nodeId: string) {
+    super(
+      `No node with id "${nodeId}" is stored, so there is nothing to update. Use graph.node.add to create it.`,
+      'node-not-found',
+      REFUSED,
+    );
+    this.name = 'NodeNotFoundError';
+  }
+}
+
+/** `graph.edge.delete` names an edge nothing holds. */
+export class EdgeNotFoundError extends GraphStoreError {
+  public constructor(edgeId: string) {
+    super(`No edge with id "${edgeId}" is stored, so there is nothing to delete.`, 'edge-not-found', REFUSED);
+    this.name = 'EdgeNotFoundError';
   }
 }
 
@@ -97,9 +153,24 @@ export abstract class GraphRepository {
   abstract addNode(node: GraphNode): Promise<WriteOutcome>;
   abstract connect(edge: GraphEdge): Promise<void>;
   abstract findGraph(graphId: string): Promise<Graph | undefined>;
+  /**
+   * Replace a stored node's label, facets and revision in **one transaction**, leaving every edge that touches it alone. Never
+   * partly: a failure leaves the old node, and so does a process killed part-way (measured, Phase 03). Refuses an id nothing holds
+   * with `NodeNotFoundError`.
+   */
+  abstract updateNode(node: GraphNode): Promise<void>;
   abstract nodesOf(graphId: string): Promise<readonly GraphNode[]>;
   abstract edgesOf(graphId: string): Promise<readonly GraphEdge[]>;
+  /** Page through the graphs, in id order. */
+  abstract listGraphs(criteria: GraphListCriteria): Promise<GraphListResult>;
+  /**
+   * Remove a node **and every edge that touches it**, outgoing and incoming, in one transaction. (Until Phase 03 it left the edges
+   * behind: a plain delete of the node row leaves the edge rows stored, readable by id and wired to nothing.) A node nothing holds is
+   * not an error.
+   */
   abstract deleteNode(nodeId: string): Promise<void>;
+  /** Remove one edge by id and nothing else. Refuses an id nothing holds with `EdgeNotFoundError`. */
+  abstract deleteEdge(edgeId: string): Promise<void>;
 }
 
 export function assertGraphIsWellFormed(graph: Graph): void {
@@ -111,7 +182,58 @@ export function assertGraphIsWellFormed(graph: Graph): void {
   }
 }
 
+/**
+ * Lower-cased and trimmed, name and value both, as a document's facets are: a facet is read by exact match, so a case that differs would
+ * make a value unqueryable rather than wrong. A name has no `:`, which separates it from the value in storage.
+ */
+export function normaliseNodeFacet(facet: NodeFacet): NodeFacet {
+  const name = facet.name.trim().toLowerCase();
+  const value = facet.value.trim().toLowerCase();
+  if (!name) throw new GraphStoreError('A facet needs a name.');
+  if (name.includes(':')) {
+    throw new GraphStoreError(`Facet name "${facet.name}" contains ':', which separates name from value in storage.`);
+  }
+  return { name, value };
+}
+
+/** `name:value`, the single string a `node-facet` attribute holds. */
+export function nodeFacetToAttribute(facet: NodeFacet): string {
+  const { name, value } = normaliseNodeFacet(facet);
+  return `${name}:${value}`;
+}
+
+export function nodeFacetFromAttribute(attribute: string): NodeFacet {
+  const separator = attribute.indexOf(':');
+  if (separator < 0) throw new GraphStoreError(`Stored facet "${attribute}" has no ':' separating name from value.`);
+  return { name: attribute.slice(0, separator), value: attribute.slice(separator + 1) };
+}
+
+/** The node with its facets normalised and de-duplicated, in a stable order, so what is stored and what is compared are one form. */
+export function normalisedNode(node: GraphNode): GraphNode {
+  const seen = new Set<string>();
+  const facets: NodeFacet[] = [];
+  for (const facet of node.facets ?? []) {
+    const clean = normaliseNodeFacet(facet);
+    const attribute = `${clean.name}:${clean.value}`;
+    if (seen.has(attribute)) continue;
+    seen.add(attribute);
+    facets.push(clean);
+  }
+  facets.sort((a, b) => (nodeFacetToAttribute(a) < nodeFacetToAttribute(b) ? -1 : 1));
+  return { ...node, ...(node.facets ? { facets } : {}) };
+}
+
+export function assertNodeIsWellFormed(node: GraphNode): void {
+  if (!node.nodeId.trim()) throw new GraphStoreError('A node needs a node-id — it is the key replication agrees on.');
+  if (node.revision !== undefined && !node.revision.trim()) {
+    throw new GraphStoreError(`Node "${node.nodeId}" has a blank revision: leave it out instead.`);
+  }
+}
+
 export function assertEdgeIsWellFormed(edge: GraphEdge): void {
+  if (edge.label !== undefined && !edge.label.trim()) {
+    throw new GraphStoreError(`Edge "${edge.edgeId}" has a blank label: leave it out instead.`);
+  }
   if (edge.sourceNodeId === edge.targetNodeId) {
     throw new GraphStoreError(
       `Edge "${edge.edgeId}" connects node "${edge.sourceNodeId}" to itself.`,
