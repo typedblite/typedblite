@@ -70,8 +70,9 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
 
 - [x] **The schema:** `doc-revision` as an optional attribute `document` owns, applied on open like every other schema change
       *Evidence:* doc-revision is an optional attribute document owns in document-store.schema.typeqlite (added with the read side); an old-schema store takes it (measurements/revision-schema.mjs) and the infrastructure tests read an unrevised document as having none.
-- [ ] **`document.update`** (command, handler, descriptor with `validate`, repository method): replaces a document's title, kind,
+- [x] **`document.update`** (command, handler, descriptor with `validate`, repository method): replaces a document's title, kind,
       path, body, facets and tags **in one transaction** and stores the next revision. Never partly
+      *Evidence:* UpdateDocumentCommand, handler, descriptor with validate, and TypeDBLiteDocumentRepository.update: delete and insert inside one database.transaction. test/update-and-list.test.mts replaces every field and gives generation 2 then 3, writes nothing for identical content, refuses an absent id, and leaves the old content when the insert fails after the delete. Disabling the transaction turned that spec red. Acceptance feature update-document.feature (6 scenarios).
 - [ ] 🔴 *Checked to fail:* a repository whose update **removes then adds** in two steps, with a failure between them, leaves the
       document **missing**; the spec for the real one does not. Both are written, and the first is shown red
 - [ ] **`document.update` refuses a supplied revision, by name**, as `document.add` does (the domain guard is shared; the descriptor
