@@ -87,6 +87,7 @@ Nx project names (not the npm package names):
 - `typedblite-runtime` — `@typedblite/runtime` (no `typecheck` target; `build` type-checks). Also `bench`, the load test: timings on real schemas and data, never part of `test` ([docs/development/performance.md](docs/development/performance.md))
 - `content-revision` — `@typedblite/content-revision`
 - `typedblite-conformance` — also has `report`
+- `acceptance` — `@typedblite/acceptance` (private), the Cucumber/Screenplay features for every store command and query; `test` runs the guard (`tools/check-acceptance.mjs`) and then the features, and depends on `data-store:build`
 - `typedblite` — the CLI, npm package `typedblite` (it was `typedblite-cli`; `npx typedblite` needs the unscoped name)
 - `typedblite-notebook` — `@typedblite/notebook` (private), the notebook's pure logic shared by the extension and the browser page (ADR-012, ADR-013): the Markdown file format, the cell runner (it runs a cell through anything that answers the host's operations), the output model, the per-notebook session bookkeeping and the export. No VS Code, no host, no engine
 - `typedblite-session` — `@typedblite/session`, a session over the engine (transactions, restart) and the statement classifier, shared by the CLI and the host; no NestJS
@@ -219,6 +220,7 @@ npm exec nx -- run typedblite-conformance:report   # the full card and a failure
 
 ## Testing conventions
 
+- 🔴 **Every domain command and query has a Cucumber feature, written as Screenplay** (`libs/acceptance`, project `acceptance`, private). A new `*Command` or `*Query` class in an application library's `*-messages.ts` ships with `features/<context>/<name>.feature` and an action in `features/support/<context>.ts`, and `tools/check-acceptance.mjs` (`npm run check-acceptance`, the first step of `acceptance:test`) fails by name when either is missing. Scenarios run the real buses over in-memory stores. See [libs/acceptance/README.md](libs/acceptance/README.md).
 - Test files for `libs/language` live in `libs/language/test/` with `.spec.ts` extension.
 - Test files for `libs/runtime` live in `libs/runtime/test/` with `.test.ts` extension.
 - Test files for `apps/cli` live in `apps/cli/test/` with `.test.mts` extension.
