@@ -77,3 +77,32 @@ describe('the block', () => {
     expect(parsed.problem).toEqual({ type: 'malformed-front-matter', file: 'docs/a.md', line: 3, detail: expect.any(String) });
   });
 });
+
+describe('malformed front matter is named, never thrown', () => {
+  const cases: [string, string[], number, RegExp][] = [
+    ['a nested map', ['a: 1', 'parent:', '  child: 2'], 4, /nested map/],
+    ['a nested map in a list', ['a:', '  - b: c'], 3, /nested map/],
+    ['an anchor', ['a: &x one'], 2, /anchor/],
+    ['an alias', ['a: *x'], 2, /alias/],
+    ['a literal block scalar', ['a: |', '  text'], 2, /block scalar/],
+    ['a folded block scalar', ['a: >-', '  text'], 2, /block scalar/],
+    ['a tab for indentation', ['a:', '\t- b'], 3, /tab/],
+    ['an unterminated bracket', ['a: [one, two'], 2, /never closed/],
+    ['an unterminated double quote', ['a: "oops'], 2, /never closed/],
+    ['an unterminated single quote', ["a: 'oops"], 2, /never closed/],
+    ['text after a closing quote', ['a: "x" y'], 2, /closing quote/],
+    ['an empty list item', ['a: [x, , y]'], 2, /empty/],
+  ];
+
+  it.each(cases)('%s gives no entries and one problem with the file, the line and the reason', (_name, lines, line, reason) => {
+    const parsed = parseFrontMatter(lines, 2, 'docs/a.md');
+    expect(parsed.entries).toEqual([]);
+    expect(parsed.problem).toMatchObject({ type: 'malformed-front-matter', file: 'docs/a.md', line });
+    expect(parsed.problem?.detail).toMatch(reason);
+  });
+
+  it('reports only the first thing wrong', () => {
+    const parsed = parseFrontMatter(['a: |', 'b: &x', 'c: [oops'], 2, 'docs/a.md');
+    expect(parsed.problem?.line).toBe(2);
+  });
+});

@@ -25,6 +25,7 @@ class Malformed extends Error {
 }
 
 const KEY_LINE = /^([A-Za-z0-9_][A-Za-z0-9_.-]*)[ \t]*:(?:[ \t]+(.*)|[ \t]*)$/;
+const TAB = 'a tab is used for indentation: YAML allows only spaces';
 const LIST_ITEM = /^[ \t]*-[ \t]+(.*)$/;
 
 /**
@@ -51,8 +52,14 @@ function readEntries(lines: readonly string[], firstLine: number): FrontMatterEn
     const line = firstLine + index;
     if (text.trim() === '' || text.trimStart().startsWith('#')) continue;
 
+    if (/^ *\t/.test(text)) throw new Malformed(line, TAB);
     const match = KEY_LINE.exec(text);
-    if (!match) throw new Malformed(line, 'this line is not a `key: value` pair');
+    if (!match) {
+      if (/^[ ]+[A-Za-z0-9_][A-Za-z0-9_.-]*[ \t]*:(\s|$)/.test(text)) {
+        throw new Malformed(line, 'a nested map: only flat `key: value` pairs and lists are supported');
+      }
+      throw new Malformed(line, 'this line is not a `key: value` pair');
+    }
     const key = match[1] as string;
     const rest = (match[2] ?? '').trim();
 
@@ -62,9 +69,18 @@ function readEntries(lines: readonly string[], firstLine: number): FrontMatterEn
         const item = LIST_ITEM.exec(lines[index + 1] ?? '');
         if (!item) break;
         index++;
-        items.push(readScalar((item[1] as string).trim(), firstLine + index));
+        if (/^ *\t/.test(lines[index] ?? '')) throw new Malformed(firstLine + index, TAB);
+        const itemText = (item[1] as string).trim();
+        if (/^[A-Za-z0-9_][A-Za-z0-9_.-]*:(\s|$)/.test(itemText)) {
+          throw new Malformed(firstLine + index, 'a nested map inside a list: only flat items are supported');
+        }
+        items.push(readScalar(itemText, firstLine + index));
       }
       entries.push({ key, values: items, line });
+    } else if (/^[&*!]/.test(rest)) {
+      throw new Malformed(line, 'an anchor, alias or tag (& * !) is not supported');
+    } else if (/^[|>][+-]?[0-9]?$/.test(rest)) {
+      throw new Malformed(line, 'a block scalar (| or >) is not supported: write the value on one line');
     } else if (rest.startsWith('[')) {
       entries.push({ key, values: readInlineList(rest, line), line });
     } else {
@@ -134,6 +150,7 @@ function readInlineList(text: string, line: number): string[] {
       at = end;
     }
     while (text[at] === ' ' || text[at] === '\t') at++;
+    if (at >= text.length) throw new Malformed(line, 'the [ list is never closed');
     if (text[at] === ',') at++;
     else if (text[at] !== ']') throw new Malformed(line, 'a list item is not followed by a comma or ]');
   }
