@@ -46,8 +46,9 @@ Both were handed over from Phase 00 as **not measured**, and the design stands o
 
 Generic, and the store learns nothing about ADRs. Specs run in `document-store-domain`, with no store.
 
-- [ ] `document-store-domain` depends on **`@typedblite/content-revision`**, exact, and on nothing else new: no `@nestjs/*`, no
+- [x] `document-store-domain` depends on **`@typedblite/content-revision`**, exact, and on nothing else new: no `@nestjs/*`, no
       I/O. The architecture spec for the library still passes, and `check-packages` does
+      *Evidence:* *Evidence:* `architecture.spec.ts` (new: the checklist assumed one existed; the domain had none): imports only relative, `persistence-domain` and `content-revision`; manifest dependencies are exactly those two at the bundle version, pinned; no `@nestjs/*`. Planting `import 'node:fs'` in `src/lib/leak.ts` failed it by name. `npm run check-packages` and `npm ci --dry-run` pass.
 - [ ] **The state that is hashed** is `{ type: 'document', attributes: [doc-title, doc-kind, doc-path, doc-body, one doc-facet
       per facet, one doc-tag per tag], roles: [] }`: everything except the id and the revision. One function,
       `documentRevision(document, parentRevision?)`, in the domain, over `computeRevision`
