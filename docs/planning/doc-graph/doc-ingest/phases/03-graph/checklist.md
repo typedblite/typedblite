@@ -130,21 +130,29 @@ Generic: the graph learns nothing about documents. Domain specs run with no stor
 
 ## Proving it end to end
 
-- [ ] **All five transports** run `documentation.ingest` and the graph shows the nodes and edges (`graph.list`, `graph.node.list`,
+- [x] **All five transports** run `documentation.ingest` and the graph shows the nodes and edges (`graph.list`, `graph.node.list`,
       `graph.edge.list`), against a project outside this repository
-- [ ] **Twice leaves the document and graph counts, every revision and every node revision as the first run did**, and the second
+      *Evidence:* ingest-end-to-end.test.mts: CLI, REPL, sidecar, HTTP and MCP each ingest a 9-document project outside this repo; the report says 9 nodes and 6 edges added and graph.list, graph.node.list and graph.edge.list read them back, labelled.
+- [x] **Twice leaves the document and graph counts, every revision and every node revision as the first run did**, and the second
       run writes nothing to either store (a repository spy on both)
-- [ ] 🔴 **A node's revision equals its document's after an ingest and differs from it before**: edit a body, ingest, and the node moves
+      *Evidence:* A second run over 30 documents: 0 documents, 0 nodes, 0 edges written; repository spies on add, update, remove and all six graph writes are never called; the graph snapshot (nodes, node revisions, edges, labels) is equal.
+- [x] 🔴 **A node's revision equals its document's after an ingest and differs from it before**: edit a body, ingest, and the node moves
       to the document's new revision; a node tampered to a stale revision is corrected by the next run
-- [ ] **A reference that matches nothing, or several documents, draws no edge** and is in the report (re-proved against the graph)
-- [ ] **Delete a file** and a folder run removes the document, the node and every edge touching it, with no ghost left when the
+      *Evidence:* e2e: edit a body, the node moves 1-… to 2-… and equals the document's; a node tampered to 1-stale with a wrong label is corrected by the next run (nodes.updated 1, documents unchanged 12).
+- [x] **A reference that matches nothing, or several documents, draws no edge** and is in the report (re-proved against the graph)
+      *Evidence:* e2e: an unresolved reference draws no edge and is an unresolved-reference in the report; the handler spec covers an ambiguous one.
+- [x] **Delete a file** and a folder run removes the document, the node and every edge touching it, with no ghost left when the
       graph is read edge by edge
-- [ ] 🔴 **The kill test now covers the graph:** a child process killed at staggered points leaves every document at its old or new
+      *Evidence:* e2e: deleting doc-4 (one edge in, one out) leaves 7 of 9 edges, no node, and no ghost edge read by its own id (edge rows 7, none unreachable).
+- [x] 🔴 **The kill test now covers the graph:** a child process killed at staggered points leaves every document at its old or new
       content, no edge whose node is missing, and the next run finishes the projection to exactly what a clean run produces
-- [ ] **A graph from before this phase** (nodes without facets or revision, edges without labels) is ingested over: nothing is lost,
+      *Evidence:* e2e: killed at 8 staggered points inside the graph phase (every graph write lingers 12 ms), no edge row is wired to nothing and documents are old or new; the next run gives exactly a clean run's graph and a further run writes nothing. It first FAILED and found the orphan-node bug (summary). Checked to fail: retire in the old order fails at a 228 ms kill; a node-only delete leaves ghost edges the check finds.
+- [x] **A graph from before this phase** (nodes without facets or revision, edges without labels) is ingested over: nothing is lost,
       each node is brought to its document's revision and the edges are labelled
-- [ ] **The ingest is run on this repository's own `docs/`** and the counts are recorded in the summary (documents, nodes, edges,
+      *Evidence:* e2e: a graph store rebuilt under the old schema (label-only nodes, unlabelled edges) is ingested over: 6 nodes updated to their documents' revisions, every edge removed and drawn again with its label, graph equal to a clean one, no ghost.
+- [x] **The ingest is run on this repository's own `docs/`** and the counts are recorded in the summary (documents, nodes, edges,
       problems), the worked example the documentation will use
+      *Evidence:* 128 documents, 128 nodes, 458 edges, 5 unresolved references and 51 unresolved links; a second run writes nothing. In the summary.
 
 ## Decisions this phase takes (record each in the summary)
 

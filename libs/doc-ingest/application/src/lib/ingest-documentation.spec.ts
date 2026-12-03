@@ -581,6 +581,24 @@ describe('documentation.ingest: the graph', () => {
     expect(report.nodes.removed).toBe(0);
   });
 
+  it('draws an edge again with its label when the graph holds it without one (an edge from before labels)', async () => {
+    const { ingest, commands, edges } = await start({
+      'docs/architecture/adr-001-a.md': adr('A'),
+      'docs/architecture/adr-002-b.md': withRefs('B', 'extends: [adr-001]\n'),
+    });
+    await ingest('docs');
+    await commands.execute(new DeleteEdgeCommand('acme:adr-002-b|extends|acme:adr-001-a'));
+    await commands.execute(
+      new ConnectNodesCommand({ edgeId: 'acme:adr-002-b|extends|acme:adr-001-a', sourceNodeId: 'acme:adr-002-b', targetNodeId: 'acme:adr-001-a' }),
+    );
+    expect((await edges())[0]?.label).toBeUndefined();
+
+    const report = await ingest('docs');
+
+    expect((await edges())[0]?.label).toBe('extends');
+    expect(report.edges).toEqual({ added: 1, removed: 1, unchanged: 0 });
+  });
+
   it('creates the graph once and leaves it alone after', async () => {
     const { ingest, graphWritten } = await start({ 'docs/architecture/adr-001-a.md': adr('A') });
     await ingest('docs');

@@ -151,3 +151,111 @@ Feature: Ingest documentation
     Given the project has the file "docs/notes.txt"
     When Martha ingests "docs/notes.txt"
     Then the store refuses it, saying "docs/notes.txt"
+
+  Scenario: Each document becomes a node carrying its facets and revision, and each reference an edge with a label
+    Given the project has the file "docs/architecture/adr-001-first.md" with:
+      """
+      ---
+      kind: adr
+      status: accepted
+      ---
+      # First
+      """
+    And the project has the file "docs/architecture/adr-002-second.md" with:
+      """
+      ---
+      kind: adr
+      status: proposed
+      extends: [adr-001]
+      ---
+      # Second
+
+      See [the first](adr-001-first.md).
+      """
+    When Martha ingests "docs"
+    Then the ingest added 2 nodes and 2 edges
+    And the documentation graph has the nodes "acme:adr-001-first, acme:adr-002-second"
+    And the node "acme:adr-001-first" carries the facet "status" with the value "accepted"
+    And the node "acme:adr-001-first" is at the revision of its document
+    And the documentation graph has the edges "acme:adr-002-second|extends|acme:adr-001-first, acme:adr-002-second|links-to|acme:adr-001-first"
+    And the edge "acme:adr-002-second|extends|acme:adr-001-first" is labelled "extends"
+    And the edge "acme:adr-002-second|links-to|acme:adr-001-first" is labelled "links-to"
+
+  Scenario: Ingesting the same folder again writes nothing to the graph either
+    Given the project has the file "docs/a.md"
+    And the project has the file "docs/b.md" with:
+      """
+      # B
+      [a](a.md)
+      """
+    And Martha has ingested "docs"
+    When Martha ingests "docs"
+    Then the ingest wrote nothing to the graph
+    And the ingest left 2 nodes and 1 edge unchanged
+
+  Scenario: A node follows its document's revision, and its edges stay
+    Given the project has the file "docs/a.md" with:
+      """
+      # A
+      """
+    And the project has the file "docs/b.md" with:
+      """
+      # B
+      [a](a.md)
+      """
+    And Martha has ingested "docs"
+    When the file "docs/a.md" now says:
+      """
+      # A, edited
+      """
+    And Martha ingests "docs"
+    Then the node "acme:a" is at the revision of its document
+    And the stored document "acme:a" is at revision generation 2
+    And the documentation graph has the edges "acme:b|links-to|acme:a"
+
+  Scenario: An edge the text no longer draws is deleted
+    Given the project has the file "docs/a.md"
+    And the project has the file "docs/b.md" with:
+      """
+      # B
+      [a](a.md)
+      """
+    And Martha has ingested "docs"
+    When the file "docs/b.md" now says:
+      """
+      # B, with no link
+      """
+    And Martha ingests "docs"
+    Then the documentation graph has no edges
+    And the documentation graph has the nodes "acme:a, acme:b"
+
+  Scenario: A folder that retires a document removes its node and every edge touching it
+    Given the project has the file "docs/a.md"
+    And the project has the file "docs/b.md" with:
+      """
+      # B
+      [a](a.md)
+      """
+    And the project has the file "docs/c.md" with:
+      """
+      # C
+      [b](b.md)
+      """
+    And Martha has ingested "docs"
+    And the file "docs/b.md" is removed from the project
+    When Martha ingests "docs"
+    Then the documentation graph has the nodes "acme:a, acme:c"
+    And the documentation graph has no edges
+
+  Scenario: A reference that matches nothing draws no edge
+    Given the project has the file "docs/a.md" with:
+      """
+      ---
+      kind: adr
+      extends: [adr-404]
+      ---
+      # A
+      """
+    When Martha ingests "docs"
+    Then the documentation graph has no edges
+    And the ingest reported an unresolved reference in "docs/a.md"

@@ -42,6 +42,14 @@ const PAGE = 500;
 const facetKey = (facets: readonly DocumentFacet[] | undefined): string =>
   [...new Set((facets ?? []).map((facet) => `${facet.name}:${facet.value}`))].sort().join('\n');
 
+/** What the run knows of the graph: its id, the nodes and edges it holds (kept in step with the run's writes) and the node counts so far. */
+interface GraphView {
+  readonly graphId: string;
+  readonly heldNodes: Map<string, GraphNode>;
+  heldEdges: GraphEdge[];
+  readonly nodes: { added: number; updated: number; unchanged: number; removed: number };
+}
+
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /**
@@ -102,7 +110,8 @@ export class IngestDocumentationHandler implements ICommandHandler<IngestDocumen
       }
     }
 
-    const retired = await this.retire(corpus, extractions, ingestedIds, stored, notIngested);
+    const view = await this.openGraph();
+    const retired = await this.retire(corpus, extractions, ingestedIds, stored, notIngested, view);
 
     const known: KnownDocument[] = [
       ...new Map<string, KnownDocument>([
@@ -114,7 +123,7 @@ export class IngestDocumentationHandler implements ICommandHandler<IngestDocumen
     // Resolved once, and used for the edges and for the report's problems, so the two cannot disagree.
     const resolved = new Map<string, ResolvedEdges>(extractions.map((extraction) => [extraction.document.documentId, resolveEdges(extraction, known)]));
 
-    const graph = await this.project(extractions.filter(({ document }) => ingestedIds.has(document.documentId)), resolved, retired, notIngested);
+    const graph = await this.project(extractions.filter(({ document }) => ingestedIds.has(document.documentId)), resolved, notIngested, view);
 
     return this.report(corpus, extractions, resolved, counts, retired, notIngested, graph);
   }
@@ -124,7 +133,8 @@ export class IngestDocumentationHandler implements ICommandHandler<IngestDocumen
    * before an edge names it. Everything is compared with what the graph already holds and **only a difference is written**, so a
    * second run writes nothing, and a run killed part-way is finished by the next one (every step is idempotent).
    *
-   * - A retired document's node goes, and with it every edge touching it (`graph.node.delete` cascades).
+   * - A retired document's node goes **before its document does** (see `retire`), and with it every edge touching it
+   *   (`graph.node.delete` cascades).
    * - A node is added, or updated in place when its label, facets or revision differ from its document's, or left alone.
    * - A document's **outgoing** edges are rebuilt: the ones its text draws and the graph lacks are connected, the ones the graph has
    *   and the text no longer draws are deleted. Incoming edges belong to the other documents and are not touched.
@@ -134,31 +144,12 @@ export class IngestDocumentationHandler implements ICommandHandler<IngestDocumen
   private async project(
     ingested: readonly Extraction[],
     resolved: ReadonlyMap<string, ResolvedEdges>,
-    retired: readonly RetiredDocument[],
     notIngested: NotIngested[],
+    view: GraphView,
   ): Promise<{ graph: string; nodes: NodeCounts; edges: EdgeCounts }> {
-    const graphId = `${this.reader.namespace}:documentation`;
-    const nodes = { added: 0, updated: 0, unchanged: 0, removed: 0 };
+    const { graphId, nodes, heldNodes } = view;
+    let { heldEdges } = view;
     const edges = { added: 0, removed: 0, unchanged: 0 };
-
-    const existingGraph = (await this.queries.execute(new GetGraphQuery(graphId))) as Graph | undefined;
-    if (!existingGraph) await this.commands.execute(new CreateGraphCommand({ graphId, graphName: 'Documentation' }));
-
-    const heldNodes = new Map(((await this.queries.execute(new ListNodesQuery(graphId))) as readonly GraphNode[]).map((node) => [node.nodeId, node]));
-    let heldEdges = [...((await this.queries.execute(new ListEdgesQuery(graphId))) as readonly GraphEdge[])];
-
-    for (const { documentId, path } of retired) {
-      try {
-        if (heldNodes.has(documentId)) {
-          await this.commands.execute(new DeleteNodeCommand(documentId));
-          nodes.removed += 1;
-          heldNodes.delete(documentId);
-          heldEdges = heldEdges.filter((edge) => edge.sourceNodeId !== documentId && edge.targetNodeId !== documentId);
-        }
-      } catch (error) {
-        notIngested.push({ path, reason: `its node could not be removed: ${reasonOf(error)}` });
-      }
-    }
 
     // The revisions as the store now holds them, read once after every document write.
     const stored = new Map((await this.listStored()).map((document) => [document.documentId, document]));
@@ -205,15 +196,17 @@ export class IngestDocumentationHandler implements ICommandHandler<IngestDocumen
       if (!projected.has(document.documentId)) continue;
       const wanted: readonly Edge[] = resolved.get(document.documentId)?.edges ?? [];
       const outgoing = heldEdges.filter((edge) => edge.sourceNodeId === document.documentId);
-      const wantedIds = new Set(wanted.map((edge) => edge.id));
+      const wantedLabels = new Map(wanted.map((edge) => [edge.id, edge.label]));
       try {
+        // An outgoing edge goes when the text no longer draws it, **or when its label is not the one the text gives it** (an edge
+        // connected by hand without one): there is no relabel, so it is deleted and drawn again below.
         for (const edge of outgoing) {
-          if (wantedIds.has(edge.edgeId)) continue;
+          if (wantedLabels.has(edge.edgeId) && wantedLabels.get(edge.edgeId) === edge.label) continue;
           await this.commands.execute(new DeleteEdgeCommand(edge.edgeId));
           edges.removed += 1;
           heldEdges = heldEdges.filter((held) => held.edgeId !== edge.edgeId);
         }
-        const heldIds = new Set(outgoing.map((edge) => edge.edgeId));
+        const heldIds = new Set(heldEdges.filter((edge) => edge.sourceNodeId === document.documentId).map((edge) => edge.edgeId));
         for (const edge of wanted) {
           if (heldIds.has(edge.id)) {
             edges.unchanged += 1;
@@ -229,6 +222,16 @@ export class IngestDocumentationHandler implements ICommandHandler<IngestDocumen
       }
     }
     return { graph: graphId, nodes, edges };
+  }
+
+  /** The documentation graph, created if it is not there, and what it holds now: read once, and kept in step as the run writes. */
+  private async openGraph(): Promise<GraphView> {
+    const graphId = `${this.reader.namespace}:documentation`;
+    const existing = (await this.queries.execute(new GetGraphQuery(graphId))) as Graph | undefined;
+    if (!existing) await this.commands.execute(new CreateGraphCommand({ graphId, graphName: 'Documentation' }));
+    const heldNodes = new Map(((await this.queries.execute(new ListNodesQuery(graphId))) as readonly GraphNode[]).map((node) => [node.nodeId, node]));
+    const heldEdges = [...((await this.queries.execute(new ListEdgesQuery(graphId))) as readonly GraphEdge[])];
+    return { graphId, heldNodes, heldEdges, nodes: { added: 0, updated: 0, unchanged: 0, removed: 0 } };
   }
 
   private extract(corpus: Corpus, notIngested: NotIngested[]): Extraction[] {
@@ -272,6 +275,7 @@ export class IngestDocumentationHandler implements ICommandHandler<IngestDocumen
     ingestedIds: ReadonlySet<string>,
     stored: readonly DocumentSummary[],
     notIngested: NotIngested[],
+    view: GraphView,
   ): Promise<RetiredDocument[]> {
     const scope = corpus.scope;
     const producedPaths = new Set(extractions.map(({ document }) => document.path));
@@ -293,6 +297,15 @@ export class IngestDocumentationHandler implements ICommandHandler<IngestDocumen
     const retired: RetiredDocument[] = [];
     for (const document of doomed) {
       try {
+        // 🔴 The node goes **first**, then the document. A run killed between the two leaves a document with no node (the next run
+        // retires it again and finds nothing to delete); the other order would leave a node whose document is gone, which no later
+        // run would ever look for, because it only retires what the document store still holds.
+        if (view.heldNodes.has(document.documentId)) {
+          await this.commands.execute(new DeleteNodeCommand(document.documentId));
+          view.nodes.removed += 1;
+          view.heldNodes.delete(document.documentId);
+          view.heldEdges = view.heldEdges.filter((edge) => edge.sourceNodeId !== document.documentId && edge.targetNodeId !== document.documentId);
+        }
         await this.commands.execute(new RemoveDocumentCommand(document.documentId));
         retired.push({ documentId: document.documentId, path: document.path });
       } catch (error) {

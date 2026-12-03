@@ -111,3 +111,26 @@ names a node the graph does not have.
 **The measurement says it is safe, so the schema addition is not gated.** The old peer applies the replicated attributes, keeps them
 unread until it opens the store under the new schema, and then reads all of it (measurement 3, pinned by
 `old-schema-peer.test.mts`). The ingest does nothing about it, because there is nothing to protect.
+
+### A node goes before its document does (found by the kill test)
+
+The first version of the graph kill test **failed**: killed 49 ms into the graph phase, the next run left 3 more nodes than a clean run.
+The retire removed a document and then its node, so a kill between the two left a node whose document was gone, and the next run
+only retires what the document store still holds, so it never looked for it. **The order is now node first (with its edges, by the
+cascade), then document.** A kill between the two leaves a document with no node, and the next run retires it again and finds
+nothing to delete; every other step in a run is idempotent the same way, so any kill converges. The kill test is the proof: with the
+two steps swapped back it fails at a 228 ms kill, and it passes with them in this order.
+
+### An edge whose label is not the one its text gives it
+
+**Deleted and drawn again.** An edge id has no label in it for a hand-connected edge to be wrong about, but its label can be missing
+(an edge connected by hand, or by a build from before labels). There is no relabel, so the run counts it as one removed and one
+added. A spec and the old-graph end-to-end case pin it.
+
+## Exit evidence (so far)
+
+- **The ingest on this repository's own `docs/`** (a copy, `data-store init`, `documentation.ingest --path docs`, the built binary):
+  **128 documents, 128 nodes, 458 edges**, and 56 problems, none a failure: 5 `unresolved-reference` and 51 `unresolved-link`
+  (all links to files that exist outside `docs/`, the Phase 02 figure), no malformed front matter and no unknown kind. By kind:
+  adr 16, checklist 40, feature 7, initiative 2, memory 3, note 18, standard 2, summary 40. A second run: 128 documents, 128 nodes
+  and 458 edges unchanged, nothing written. `graph.list` shows the one graph, `typedblite:documentation`.
