@@ -300,7 +300,7 @@ describe('data-store MCP transport', () => {
 
     assert.deepEqual(
       listed['result'].tools.map((tool: { name: string }) => tool.name).sort(),
-      ['document.get', 'document.search', 'graph.edge.list', 'graph.get', 'graph.node.list'],
+      ['document.get', 'document.list', 'document.search', 'graph.edge.list', 'graph.get', 'graph.node.list'],
     );
   });
 

@@ -8,6 +8,8 @@ import {
 
 import {
   AddDocumentCommand,
+  ListDocumentsQuery,
+  UpdateDocumentCommand,
   GetDocumentQuery,
   RemoveDocumentCommand,
   SearchDocumentsQuery,
@@ -37,6 +39,8 @@ const VALID_INPUT: Record<string, Record<string, unknown>> = {
   'document.get': { 'document-id': DOCUMENT.documentId },
   'document.remove': { 'document-id': DOCUMENT.documentId },
   'document.search': { criteria: { text: 'replication', kind: 'adr' } },
+  'document.update': { document: DOCUMENT },
+  'document.list': { kind: 'adr', 'path-prefix': 'docs/', limit: 10, offset: 5 },
 };
 
 describe('createDocumentStoreToolOperations', () => {
@@ -66,6 +70,8 @@ describe('createDocumentStoreToolOperations', () => {
         GetDocumentQuery.name,
         RemoveDocumentCommand.name,
         SearchDocumentsQuery.name,
+        UpdateDocumentCommand.name,
+        ListDocumentsQuery.name,
       ].sort(),
     );
   });
@@ -94,6 +100,8 @@ describe('createDocumentStoreToolOperations', () => {
       'document.get': { 'document-id': 'demo:a' },
       'document.remove': { 'document-id': 'demo:a' },
       'document.search': { criteria: { text: 'a' } },
+      'document.update': { document },
+      'document.list': { kind: 'adr', 'path-prefix': 'docs/', limit: 10, offset: 5 },
     };
 
     for (const operation of operations) {
@@ -110,6 +118,8 @@ describe('createDocumentStoreToolOperations', () => {
       ['document.get', 'query', GetDocumentQuery],
       ['document.remove', 'command', RemoveDocumentCommand],
       ['document.search', 'query', SearchDocumentsQuery],
+      ['document.update', 'command', UpdateDocumentCommand],
+      ['document.list', 'query', ListDocumentsQuery],
     ] as const)('dispatches %s on the %s bus', async (name, kind, Message) => {
       const { commandBus, queryBus, tool } = runtime();
 
@@ -123,15 +133,15 @@ describe('createDocumentStoreToolOperations', () => {
       expect(other.received).toHaveLength(0);
     });
 
-    it('dispatches all four, two on the command bus and two on the query bus', async () => {
+    it('dispatches all six, three on the command bus and three on the query bus', async () => {
       const { commandBus, queryBus, tool } = runtime();
 
       for (const operation of operations) {
         await tool.dispatch(operation.name, VALID_INPUT[operation.name]);
       }
 
-      expect(commandBus.received).toHaveLength(2);
-      expect(queryBus.received).toHaveLength(2);
+      expect(commandBus.received).toHaveLength(3);
+      expect(queryBus.received).toHaveLength(3);
     });
   });
 
@@ -139,7 +149,8 @@ describe('createDocumentStoreToolOperations', () => {
     const errorFor = (name: string, input: Record<string, unknown>) =>
       runtime().tool.dispatch(name, input);
 
-    it.each(Object.keys(VALID_INPUT))(
+    // `document.list` is the one operation whose empty payload is valid (the whole corpus, paged): its own spec is below.
+    it.each(Object.keys(VALID_INPUT).filter((name) => name !== 'document.list'))(
       'rejects an empty payload for %s with a usable message',
       async (name) => {
         const envelope = await errorFor(name, {});
@@ -170,6 +181,53 @@ describe('createDocumentStoreToolOperations', () => {
 
       expect(envelope.error?.message).toContain('document.revision');
       expect(envelope.error?.message).toContain('calculates it');
+    });
+
+    it('document.update refuses a supplied revision, naming it, as add does', async () => {
+      const envelope = await errorFor('document.update', {
+        document: { ...DOCUMENT, revision: '1-0123456789abcdef0123456789abcdef' },
+      });
+
+      expect(envelope.error?.message).toContain('document.update');
+      expect(envelope.error?.message).toContain('document.revision');
+      expect(envelope.error?.message).toContain('calculates it');
+    });
+
+    it('document.update names a missing nested field like add does', async () => {
+      const envelope = await errorFor('document.update', { document: { ...DOCUMENT, title: undefined } });
+
+      expect(envelope.error?.message).toContain("'document.title'");
+    });
+
+    it.each([
+      [{ limit: 0 }, "positive 'limit'"],
+      [{ limit: 1.5 }, "whole number 'limit'"],
+      [{ limit: 'many' }, "whole number 'limit'"],
+      [{ offset: -1 }, "'offset' of zero or more"],
+      [{ kind: 3 }, "string 'kind'"],
+      [{ 'path-prefix': 3 }, "string 'path-prefix'"],
+    ])('document.list refuses %j', async (input, expected) => {
+      const envelope = await errorFor('document.list', input);
+
+      expect(envelope.error?.code).toBe('INVALID_INPUT');
+      expect(envelope.error?.message).toContain(expected);
+    });
+
+    it('document.list reads a limit and an offset given as digits, as a CLI flag gives them', async () => {
+      const { queryBus, tool } = runtime();
+
+      await tool.dispatch('document.list', { limit: '5', offset: '2' });
+
+      expect(queryBus.received[0]).toEqual(new ListDocumentsQuery({ limit: 5, offset: 2 }));
+    });
+
+    it('document.list takes no input at all, which is the whole corpus', async () => {
+      const { queryBus, tool } = runtime();
+
+      const envelope = await tool.dispatch('document.list', {});
+
+      expect(envelope.status).toBe('success');
+      expect(queryBus.received[0]).toEqual(new ListDocumentsQuery({}));
     });
 
     it('accepts an empty body but refuses an absent one', async () => {

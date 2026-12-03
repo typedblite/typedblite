@@ -65,8 +65,10 @@ describe('the data-store operation surface', () => {
     for (const expected of [
       'document.add',
       'document.get',
+      'document.list',
       'document.remove',
       'document.search',
+      'document.update',
       'graph.create',
       'graph.get',
       'graph.node.add',
@@ -77,7 +79,7 @@ describe('the data-store operation surface', () => {
     ]) {
       assert.ok(names.has(expected), `${expected} is missing from the root`);
     }
-    assert.equal(names.size, 11);
+    assert.equal(names.size, 13);
   });
 
   // The root concatenates and does not repack, so the descriptor a transport reaches is
@@ -186,7 +188,7 @@ describe('the data-store composition root', () => {
 
     const tool = await createDataStoreTool();
     try {
-      assert.equal(tool.runtime.listOperations().length, 11);
+      assert.equal(tool.runtime.listOperations().length, 13);
 
       const envelope = await tool.runtime.dispatch('document.get', {
         'document-id': DOCUMENT.documentId,

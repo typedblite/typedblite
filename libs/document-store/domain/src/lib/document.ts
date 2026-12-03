@@ -66,6 +66,43 @@ export interface RevisedDocument extends StoredDocument {
   readonly revision?: string;
 }
 
+/** What `update` answers: the revision the document now has (none if an old, unrevised document was left alone), and whether the write changed anything. */
+export interface DocumentUpdateOutcome {
+  readonly revision?: string;
+  /** `false` when the content was identical, so nothing was written and the revision is the existing one. */
+  readonly changed: boolean;
+}
+
+/** One row of a listing: everything but the body, which is what makes a listing cheap enough to page. */
+export interface DocumentSummary {
+  readonly documentId: string;
+  readonly title: string;
+  readonly kind: DocumentKind;
+  readonly path: string;
+  readonly revision?: string;
+  readonly facets: readonly DocumentFacet[];
+}
+
+/** Every field is optional: unlike `search`, listing with nothing set is the whole corpus, paged. */
+export interface DocumentListCriteria {
+  readonly kind?: DocumentKind;
+  /** Documents whose path starts with this, e.g. `docs/planning/` to retire a folder. */
+  readonly pathPrefix?: string;
+  readonly limit?: number;
+  /** How many documents to skip, in id order. */
+  readonly offset?: number;
+}
+
+export const DEFAULT_LIST_LIMIT = 100;
+
+export interface DocumentListResult {
+  readonly documents: readonly DocumentSummary[];
+  /** Everything the criteria matched, before `limit` and `offset`. */
+  readonly total: number;
+  readonly limit: number;
+  readonly offset: number;
+}
+
 export interface DocumentWriteOutcome {
   readonly diagnostics: readonly ExecutionDiagnostic[];
 }
@@ -196,6 +233,14 @@ export function assertNoLuceneSyntax(text: string | undefined): void {
 export abstract class DocumentRepository {
   abstract add(document: StoredDocument): Promise<DocumentWriteOutcome>;
   abstract get(documentId: string): Promise<RevisedDocument | undefined>;
+  /**
+   * Replace a stored document's content in **one transaction** and store its next revision. Never partly: a failure leaves the
+   * old content, and so does a process killed part-way (measured, Phase 02). Identical content writes nothing. Refuses an id
+   * nothing holds with `DocumentNotFoundError`.
+   */
+  abstract update(document: StoredDocument): Promise<DocumentUpdateOutcome>;
+  /** Page through documents without their bodies, in id order. */
+  abstract list(criteria: DocumentListCriteria): Promise<DocumentListResult>;
   abstract search(
     criteria: DocumentSearchCriteria,
   ): Promise<DocumentSearchResult>;
@@ -259,6 +304,18 @@ export class DocumentStoreError extends Error {
   ) {
     super(message);
     this.name = 'DocumentStoreError';
+  }
+}
+
+/** `update` names an id nothing holds. Refused rather than treated as an add: a caller that meant to change something and typed the wrong id must hear it. */
+export class DocumentNotFoundError extends DocumentStoreError {
+  public constructor(documentId: string) {
+    super(
+      `No document with id "${documentId}" is stored, so there is nothing to update. Use document.add to create it.`,
+      'document-not-found',
+      REFUSED,
+    );
+    this.name = 'DocumentNotFoundError';
   }
 }
 

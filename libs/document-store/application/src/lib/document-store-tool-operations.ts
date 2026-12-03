@@ -14,8 +14,10 @@ import type {
 import {
   AddDocumentCommand,
   GetDocumentQuery,
+  ListDocumentsQuery,
   RemoveDocumentCommand,
   SearchDocumentsQuery,
+  UpdateDocumentCommand,
 } from './document-store-messages.js';
 
 /**
@@ -139,6 +141,56 @@ const facetList: OperationInputSchema = {
 };
 const tagList: OperationInputSchema = { type: 'array', items: text };
 
+/** The `document` a write carries, checked field by field and refused if it names a revision (the store calculates it). */
+function documentFrom(input: Record<string, unknown>, operation: string): StoredDocument {
+  const document = object(input, 'document', operation);
+  if ('revision' in document) {
+    invalid(
+      `${operation} cannot take a \`document.revision\`: the store calculates it from the content. ` +
+        'Remove it from the input.',
+    );
+  }
+  const body = document['body'];
+  if (typeof body !== 'string') {
+    invalid(
+      `${operation} needs a string 'document.body'; received ${describe(body)}. ` +
+        'An empty string is valid; absent is not.',
+    );
+  }
+  return {
+    documentId: requiredString(document, 'documentId', 'document.documentId', operation),
+    title: requiredString(document, 'title', 'document.title', operation),
+    kind: requiredString(document, 'kind', 'document.kind', operation) as DocumentKind,
+    path: requiredString(document, 'path', 'document.path', operation),
+    body: body as string,
+    facets: facets(document, 'document.facets', operation),
+    tags: tags(document, 'document.tags', operation),
+  } satisfies StoredDocument;
+}
+
+const documentInput: OperationInputSchema = {
+  type: 'object',
+  properties: {
+    document: {
+      type: 'object',
+      properties: { documentId: text, title: text, kind: text, path: text, body: text, facets: facetList, tags: tagList },
+      required: ['documentId', 'title', 'kind', 'path', 'body'],
+    },
+  },
+  required: ['document'],
+};
+
+function wholeNumber(source: Record<string, unknown>, key: string, operation: string): number | undefined {
+  const raw = source[key];
+  if (raw === undefined) return undefined;
+  // A CLI flag (`--limit 5`) arrives as text, so digits are a number too; anything else is still refused.
+  const value = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : raw;
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    return invalid(`${operation} needs a whole number '${key}'; received ${describe(raw)}.`);
+  }
+  return value;
+}
+
 /**
  * The `document-store` tool surface, in the shape `graph-store` established.
  *
@@ -178,45 +230,55 @@ export function createDocumentStoreToolOperations(): readonly ToolOperationDescr
         },
         required: ['document'],
       },
+      validate: (input) => ({ document: documentFrom(input, 'document.add') }),
+      createRequest: (input) =>
+        new AddDocumentCommand(input['document'] as StoredDocument),
+    },
+    {
+      name: 'document.update',
+      summary:
+        'Replace a stored document\'s content in one transaction and store its next revision. Refuses an id nothing holds; identical content writes nothing',
+      kind: 'command',
+      inputSchema: documentInput,
+      validate: (input) => ({ document: documentFrom(input, 'document.update') }),
+      createRequest: (input) => new UpdateDocumentCommand(input['document'] as StoredDocument),
+    },
+    {
+      name: 'document.list',
+      summary:
+        'Page through documents, in id order, without their bodies. Filter by kind or path prefix; carries revision and facets',
+      kind: 'query',
+      inputSchema: {
+        type: 'object',
+        properties: { kind: text, 'path-prefix': text, limit: { type: 'number' }, offset: { type: 'number' } },
+      },
       validate: (input) => {
-        const document = object(input, 'document', 'document.add');
-        if ('revision' in document) {
-          invalid(
-            'document.add cannot take a `document.revision`: the store calculates it from the content. ' +
-              'Remove it from the input.',
-          );
+        const kind = input['kind'];
+        if (kind !== undefined && typeof kind !== 'string') {
+          invalid(`document.list needs a string 'kind'; received ${describe(kind)}.`);
         }
-        const body = document['body'];
-        if (typeof body !== 'string') {
-          invalid(
-            `document.add needs a string 'document.body'; received ${describe(body)}. ` +
-              'An empty string is valid; absent is not.',
-          );
+        const prefix = input['path-prefix'];
+        if (prefix !== undefined && typeof prefix !== 'string') {
+          invalid(`document.list needs a string 'path-prefix'; received ${describe(prefix)}.`);
         }
+        const limit = wholeNumber(input, 'limit', 'document.list');
+        const offset = wholeNumber(input, 'offset', 'document.list');
+        if (limit !== undefined && limit <= 0) invalid(`document.list needs a positive 'limit'; received ${limit}.`);
+        if (offset !== undefined && offset < 0) invalid(`document.list needs a 'offset' of zero or more; received ${offset}.`);
         return {
-          document: {
-            documentId: requiredString(
-              document,
-              'documentId',
-              'document.documentId',
-              'document.add',
-            ),
-            title: requiredString(document, 'title', 'document.title', 'document.add'),
-            kind: requiredString(
-              document,
-              'kind',
-              'document.kind',
-              'document.add',
-            ) as DocumentKind,
-            path: requiredString(document, 'path', 'document.path', 'document.add'),
-            body: body as string,
-            facets: facets(document, 'document.facets', 'document.add'),
-            tags: tags(document, 'document.tags', 'document.add'),
-          } satisfies StoredDocument,
+          ...(kind === undefined ? {} : { kind }),
+          ...(prefix === undefined ? {} : { 'path-prefix': prefix }),
+          ...(limit === undefined ? {} : { limit }),
+          ...(offset === undefined ? {} : { offset }),
         };
       },
       createRequest: (input) =>
-        new AddDocumentCommand(input['document'] as StoredDocument),
+        new ListDocumentsQuery({
+          ...(input['kind'] === undefined ? {} : { kind: input['kind'] as DocumentKind }),
+          ...(input['path-prefix'] === undefined ? {} : { pathPrefix: input['path-prefix'] as string }),
+          ...(input['limit'] === undefined ? {} : { limit: input['limit'] as number }),
+          ...(input['offset'] === undefined ? {} : { offset: input['offset'] as number }),
+        }),
     },
     {
       name: 'document.get',

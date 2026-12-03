@@ -2,7 +2,7 @@
 
 One binary over the **document store** and the **graph store**. It stores documents (with full-text
 search) and graphs (nodes and directed edges) in embedded SQLite files beneath your project, and
-exposes the same eleven operations over five transports: a one-shot CLI, a REPL, a newline-delimited
+exposes the same thirteen operations over five transports: a one-shot CLI, a REPL, a newline-delimited
 JSON sidecar, an HTTP API and an MCP server for agents.
 
 ```bash
@@ -226,9 +226,9 @@ or, in any client's configuration (from a checkout, use `node apps/data-store/ou
 The client starts it from the project's directory, which is how the marker is found; set
 `DATA_STORE_ROOT` in the entry's `env` if it does not.
 
-**It is read-only unless you ask.** A store holds real documents, so `--mcp` offers the five queries
-(`document.get`, `document.search`, `graph.get`, `graph.node.list`, `graph.edge.list`) and refuses a
-command by name. `--mcp --mcp-write` offers all eleven. The line is each operation's `kind`, so a
+**It is read-only unless you ask.** A store holds real documents, so `--mcp` offers the six queries
+(`document.get`, `document.list`, `document.search`, `graph.get`, `graph.node.list`, `graph.edge.list`) and refuses a
+command by name. `--mcp --mcp-write` offers all thirteen. The line is each operation's `kind`, so a
 command added later is write-tier without anyone remembering to list it. `--mcp-write` alone is
 refused (exit 2): it is a tier, not a mode.
 
@@ -287,6 +287,8 @@ and are replicated.
 | `document.add` | command | `document` | none |
 | `document.get` | query | `document-id` | the document, or nothing |
 | `document.remove` | command | `document-id` | none |
+| `document.update` | command | `document` | `{ changed, revision }` |
+| `document.list` | query | none of `kind`, `path-prefix`, `limit`, `offset` required | `{ documents, total, limit, offset }` |
 | `document.search` | query | `criteria` | `{ hits, total, limit }` |
 | `graph.create` | command | `graph` | none |
 | `graph.get` | query | `graph-id` | the graph, or nothing |
@@ -333,7 +335,7 @@ data-store document.add --json '{
 ```
 
 `add` **refuses a duplicate id** (exit 3, code `duplicate-document`) instead of overwriting, because
-the id is a real key. To replace a document, `document.remove` it and `document.add` the new version.
+the id is a real key. To replace a document, use `document.update`.
 
 #### `document.get`
 
@@ -344,6 +346,31 @@ unknown id is **not an error**: the envelope is a success with no `data`.
 
 Removes a document so its id can be added again. Removing an id that is absent is a no-op and
 succeeds, so a re-ingest does not need to know what it has seen before.
+
+#### `document.update`
+
+Replaces a stored document's content, **the whole document**: title, kind, path, body, facets and tags, so send every field,
+not only the one that changed. It is one transaction, so a failure (or a killed process) leaves the old content and never a
+missing or half-written document. The result is `{ "changed": true, "revision": "2-…" }`.
+
+- An id nothing holds is refused (`document-not-found`, exit 3), not added. Use `document.add`.
+- Identical content writes nothing and answers `{ "changed": false, "revision": <the one it already has> }`.
+- A `revision` in the input is refused by name: the store calculates it from the content.
+
+#### `document.list`
+
+Pages through documents **without their bodies**, in id order. Every input is optional, and none at all lists the corpus
+(unlike `document.search`, which refuses empty criteria).
+
+| Input | Type | Meaning |
+|---|---|---|
+| `kind` | string | documents of that kind |
+| `path-prefix` | string | documents whose path starts with this, e.g. `docs/planning/` |
+| `limit` | whole number | page size. Default 100. Must be positive |
+| `offset` | whole number | documents to skip. Default 0 |
+
+Each entry carries `documentId`, `title`, `kind`, `path`, `facets` and, when the document has one, `revision`. As with search,
+**check `total` against the number of entries**: it is everything that matched before `limit` and `offset`.
 
 #### `document.search`
 

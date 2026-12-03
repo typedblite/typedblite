@@ -6,7 +6,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { dataStoreOperations } from './data-store-tool.js';
 import { createMcpServer, toolsFor, type McpTier } from './mcp.js';
 
-const QUERIES = ['document.get', 'document.search', 'graph.get', 'graph.node.list', 'graph.edge.list'];
+const QUERIES = ['document.get', 'document.list', 'document.search', 'graph.get', 'graph.node.list', 'graph.edge.list'];
 
 const success = (data: unknown): ToolEnvelope =>
   ({ status: 'success', data }) as unknown as ToolEnvelope;

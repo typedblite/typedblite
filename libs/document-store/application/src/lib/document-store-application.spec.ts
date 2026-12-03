@@ -8,7 +8,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import {
+  DEFAULT_LIST_LIMIT,
   DEFAULT_SEARCH_LIMIT,
+  DocumentNotFoundError,
   namespacedId,
   type DocumentRepository,
   type StoredDocument,
@@ -53,6 +55,17 @@ describe('DocumentStoreApplicationModule', () => {
     // that nothing notices is unimplemented.
     search: async () => ({ hits: [], total: 0, limit: DEFAULT_SEARCH_LIMIT }),
     remove: async (id: string) => void stored.delete(id),
+    update: async (input: StoredDocument) => {
+      if (!stored.has(input.documentId)) throw new DocumentNotFoundError(input.documentId);
+      stored.set(input.documentId, input);
+      return { changed: true, revision: '2-fake' };
+    },
+    list: async () => ({
+      documents: [...stored.values()].map(({ body: _body, ...summary }) => summary),
+      total: stored.size,
+      limit: DEFAULT_LIST_LIMIT,
+      offset: 0,
+    }),
   };
 
   const context = async () => {
