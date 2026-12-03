@@ -73,8 +73,9 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
 - [x] **`document.update`** (command, handler, descriptor with `validate`, repository method): replaces a document's title, kind,
       path, body, facets and tags **in one transaction** and stores the next revision. Never partly
       *Evidence:* UpdateDocumentCommand, handler, descriptor with validate, and TypeDBLiteDocumentRepository.update: delete and insert inside one database.transaction. test/update-and-list.test.mts replaces every field and gives generation 2 then 3, writes nothing for identical content, refuses an absent id, and leaves the old content when the insert fails after the delete. Disabling the transaction turned that spec red. Acceptance feature update-document.feature (6 scenarios).
-- [ ] 🔴 *Checked to fail:* a repository whose update **removes then adds** in two steps, with a failure between them, leaves the
+- [x] 🔴 *Checked to fail:* a repository whose update **removes then adds** in two steps, with a failure between them, leaves the
       document **missing**; the spec for the real one does not. Both are written, and the first is shown red
+      *Evidence:* NaiveRepository in update-and-list.test.mts deletes then inserts as two statements: with the same broken insert it leaves the document missing (asserted), while the real update leaves the old content. Both written; the naive one fails exactly where the real one holds, and removing the real one's transaction turned its spec red.
 - [ ] **`document.update` refuses a supplied revision, by name**, as `document.add` does (the domain guard is shared; the descriptor
       `validate` needs its own, with a spec)
 - [ ] **`document.list`** (query, handler, descriptor): paged, **no body**, in a stable order, carrying id, title, kind, path,
