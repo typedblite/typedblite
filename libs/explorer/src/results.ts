@@ -1,10 +1,11 @@
+import { answerGraph, type AnswerGraph } from './answer-graph.js';
 import type { Cell, CellRow, Diagnostic, RunResult } from './host-types.js';
 
 /** Studio's default row limit. The Table shows this many rows and says how many it did not. */
 export const DEFAULT_ROW_LIMIT = 100;
 
-/** The three views a run's answer has in this phase. (The Graph view is Phase 04.) */
-export type ResultsView = 'log' | 'table' | 'raw';
+/** The views a run's answer has. */
+export type ResultsView = 'log' | 'table' | 'graph' | 'raw';
 
 /** What the Table shows. `hidden` rows were answered and are not in `rows`: a bound is reported, never silent (invariant 4). */
 export interface TableModel {
@@ -30,12 +31,16 @@ export interface ResultsModel {
   readonly log: readonly string[];
   /** The Table view. Absent for a refusal and for a statement that answers nothing to tabulate. */
   readonly table?: TableModel;
+  /** The Graph view: the things the answer holds. Absent when it holds none (a count, a fetch, a refusal). */
+  readonly graph?: AnswerGraph;
   /** The Raw view: the host's answer, as JSON. */
   readonly raw: string;
 }
 
 export interface ResultsOptions {
   readonly rowLimit?: number;
+  /** The most nodes the Graph view draws (default 500). */
+  readonly nodeLimit?: number;
 }
 
 /** What one cell reads as in the Table. A thing is its type and iid, an attribute is its value, a type is its label. */
@@ -95,5 +100,14 @@ export function resultsOf(statement: string, result: RunResult, options: Results
   }
   const table = tableOf(result, limit);
   const more = table !== undefined && table.hidden > 0 ? [`${table.hidden} more row(s) not shown: the Table shows ${limit}.`] : [];
-  return { state: result.kind, statement, log: [statement, ...facts, ...more], ...(table === undefined ? {} : { table }), raw };
+  const graph = result.cells === undefined ? undefined : answerGraph(result.cells, options.nodeLimit === undefined ? {} : { nodeLimit: options.nodeLimit });
+  const hidden = graph !== undefined && graph.hiddenNodes > 0 ? [`${graph.hiddenNodes} node(s) not drawn: the Graph shows ${graph.nodes.length}.`] : [];
+  return {
+    state: result.kind,
+    statement,
+    log: [statement, ...facts, ...more, ...hidden],
+    ...(table === undefined ? {} : { table }),
+    ...(graph === undefined || graph.nodes.length === 0 ? {} : { graph }),
+    raw,
+  };
 }

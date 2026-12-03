@@ -5,7 +5,7 @@ export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 }
 
-const TABS: readonly [ResultsView, string][] = [['log', 'Log'], ['table', 'Table'], ['raw', 'Raw']];
+const TABS: readonly [ResultsView, string][] = [['log', 'Log'], ['table', 'Table'], ['graph', 'Graph'], ['raw', 'Raw']];
 
 function tableHtml(model: ResultsModel): string {
   const { table } = model;
@@ -18,8 +18,21 @@ function tableHtml(model: ResultsModel): string {
   return `${rows}${more}${documents}`;
 }
 
+/** The Graph tab: a search box, the counts, the element the webview draws into, and what an edge means. The webview does the drawing. */
+function graphHtml(model: ResultsModel): string {
+  const { graph } = model;
+  if (graph === undefined) return '<p class="empty">This answer holds no things to draw.</p>';
+  const hidden = graph.hiddenNodes > 0 ? `, ${graph.hiddenNodes} not drawn` : '';
+  return (
+    `<div class="graph-bar"><input id="graph-search" type="search" placeholder="Search by iid, value, type or label" aria-label="Search the graph">` +
+    `<span class="graph-count">${graph.nodes.length} node(s), ${graph.edges.length} edge(s)${hidden}</span></div>` +
+    '<div id="graph-host"></div>' +
+    '<p class="legend">Rounded rectangle: entity. Diamond: relation. Ellipse: attribute. An edge is drawn only where a row of the answer states it; click a node to highlight what it is joined to.</p>'
+  );
+}
+
 /**
- * The results panel's body for one view, as HTML: tabs, then the Log, the Table or the Raw JSON. Pure, and every value from the store or
+ * The results panel's body for one view, as HTML: tabs, then the Log, the Table, the Graph's frame or the Raw JSON. Pure, and every value from the store or
  * the engine is escaped, so a thing named `<script>` is text. The webview sets this as its `innerHTML` and carries no inline script.
  */
 export function renderResults(model: ResultsModel, view: ResultsView): string {
@@ -29,6 +42,8 @@ export function renderResults(model: ResultsModel, view: ResultsView): string {
       ? `<pre class="log state-${model.state}">${escapeHtml(model.log.join('\n'))}</pre>`
       : view === 'table'
         ? tableHtml(model)
-        : `<pre class="raw">${escapeHtml(model.raw)}</pre>`;
+        : view === 'graph'
+          ? graphHtml(model)
+          : `<pre class="raw">${escapeHtml(model.raw)}</pre>`;
   return `<nav class="tabs">${tabs}</nav><section class="view view-${view}">${body}</section>`;
 }
