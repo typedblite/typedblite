@@ -8,6 +8,18 @@ import {
   UpdateDocumentCommand,
 } from '@typedblite/document-store-application';
 import { DocumentStoreRuntimeModule } from '@typedblite/document-store-infrastructure';
+import {
+  AddNodeCommand,
+  ConnectNodesCommand,
+  CreateGraphCommand,
+  DeleteEdgeCommand,
+  DeleteNodeCommand,
+  ListEdgesQuery,
+  ListNodesQuery,
+  UpdateNodeCommand,
+} from '@typedblite/graph-store-application';
+import { GraphStoreRuntimeModule } from '@typedblite/graph-store-infrastructure';
+import type { GraphEdge, GraphNode } from '@typedblite/graph-store-domain';
 import type { DocumentListResult, RevisedDocument } from '@typedblite/document-store-domain';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -46,6 +58,7 @@ async function open(corpus: FakeCorpus) {
   const moduleRef = await Test.createTestingModule({
     imports: [
       await DocumentStoreRuntimeModule.forRepository({ inMemory: true }),
+      await GraphStoreRuntimeModule.forRepository({ inMemory: true }),
       DocIngestApplicationModule.withReader({ provide: CorpusReader, useValue: corpus }),
     ],
   }).compile();
@@ -55,10 +68,22 @@ async function open(corpus: FakeCorpus) {
   const queries = app.get(QueryBus);
 
   const written: string[] = [];
+  /** Every write to the graph, by command name, so "writes nothing" can be asserted on the graph as well. */
+  const graphWritten: string[] = [];
   const execute = commands.execute.bind(commands);
   commands.execute = ((command: object) => {
     if (command instanceof AddDocumentCommand || command instanceof UpdateDocumentCommand || command instanceof RemoveDocumentCommand) {
       written.push(command.constructor.name);
+    }
+    if (
+      command instanceof CreateGraphCommand ||
+      command instanceof AddNodeCommand ||
+      command instanceof UpdateNodeCommand ||
+      command instanceof DeleteNodeCommand ||
+      command instanceof ConnectNodesCommand ||
+      command instanceof DeleteEdgeCommand
+    ) {
+      graphWritten.push(command.constructor.name);
     }
     return execute(command as never);
   }) as typeof commands.execute;
@@ -66,6 +91,9 @@ async function open(corpus: FakeCorpus) {
   return {
     app,
     written,
+    graphWritten,
+    nodes: async () => ((await queries.execute(new ListNodesQuery('acme:documentation'))) as readonly GraphNode[]).slice().sort((a, b) => (a.nodeId < b.nodeId ? -1 : 1)),
+    edges: async () => ((await queries.execute(new ListEdgesQuery('acme:documentation'))) as readonly GraphEdge[]).slice().sort((a, b) => (a.edgeId < b.edgeId ? -1 : 1)),
     ingest: (path: string) => commands.execute(new IngestDocumentationCommand(path)) as Promise<IngestReport>,
     get: (id: string) => queries.execute(new GetDocumentQuery(id)) as Promise<RevisedDocument | undefined>,
     listing: async (pathPrefix?: string) =>
@@ -265,18 +293,19 @@ describe('documentation.ingest: what a folder run retires', () => {
 });
 
 describe('documentation.ingest: the shape of the report', () => {
-  // Phase 03 adds nodes and edges. Until then they are absent, not zero: a zero would say "no edges were drawn" about a run that
-  // never tried to. Adding an optional field later changes no existing reader, and this spec is the one to update with it.
-  it('says nothing about nodes or edges before the graph projection exists', async () => {
+  // Phase 03 adds `graph`, `nodes` and `edges`, and this spec is the one that pins the exact key list, so adding a key is a decision
+  // made here and not a drift. Each addition was optional to a reader of the Phase 02 report.
+  it('is exactly these keys, the graph ones added in Phase 03', async () => {
     const { ingest } = await start({ 'docs/a.md': '# A\n[b](./b.md)\n', 'docs/b.md': '# B\n' });
 
     const report = await ingest('docs');
 
     expect(Object.keys(report).sort()).toEqual(
-      ['added', 'byKind', 'excluded', 'filesRead', 'notIngested', 'problems', 'retired', 'scope', 'unchanged', 'unreadable', 'updated'],
+      ['added', 'byKind', 'edges', 'excluded', 'filesRead', 'graph', 'nodes', 'notIngested', 'problems', 'retired', 'scope', 'unchanged', 'unreadable', 'updated'],
     );
-    expect(report).not.toHaveProperty('nodes');
-    expect(report).not.toHaveProperty('edges');
+    expect(Object.keys(report.nodes).sort()).toEqual(['added', 'removed', 'unchanged', 'updated']);
+    expect(Object.keys(report.edges).sort()).toEqual(['added', 'removed', 'unchanged']);
+    expect(report.edges).toEqual({ added: 1, removed: 0, unchanged: 0 });
   });
 });
 
@@ -346,5 +375,217 @@ describe('documentation.ingest: problems are data', () => {
   it('refuses a path nothing holds, with the reader\'s own error, which is the one way it exits non-zero', async () => {
     const { ingest } = await start({ 'docs/a.md': '# A\n' });
     await expect(ingest('docs/missing')).rejects.toMatchObject({ code: 'path-not-found', exitCode: 3 });
+  });
+});
+
+describe('documentation.ingest: the graph', () => {
+  const withRefs = (title: string, refs: string, body = '') => `---\nkind: adr\nstatus: accepted\n${refs}---\n# ${title}\n${body}`;
+
+  it('projects a node per document: its id, its title, its facets and the revision of the document it was drawn from', async () => {
+    const { ingest, nodes, get } = await start({
+      'docs/architecture/adr-001-a.md': adr('Alpha'),
+      'docs/planning/p/checklist.md': '# Checklist\n',
+    });
+
+    const report = await ingest('docs');
+
+    const held = await nodes();
+    expect(held.map((node) => node.nodeId)).toEqual(['acme:adr-001-a', 'acme:planning/p/checklist']);
+    const alpha = held[0] as GraphNode;
+    expect(alpha.label).toBe('Alpha');
+    expect(alpha.facets).toEqual(expect.arrayContaining([{ name: 'status', value: 'accepted' }, { name: 'kind', value: 'adr' }]));
+    expect(alpha.revision).toBe((await get('acme:adr-001-a'))?.revision);
+    expect(alpha.revision).toMatch(/^1-/);
+    expect(report.graph).toBe('acme:documentation');
+    expect(report.nodes).toEqual({ added: 2, updated: 0, unchanged: 0, removed: 0 });
+  });
+
+  it('draws an edge per resolved reference and link, labelled, with the id source|label|target', async () => {
+    const { ingest, edges } = await start({
+      'docs/architecture/adr-001-a.md': adr('A'),
+      'docs/architecture/adr-002-b.md': withRefs('B', 'extends: [adr-001]\n', 'See [the first](adr-001-a.md).\n'),
+    });
+
+    const report = await ingest('docs');
+
+    expect(await edges()).toEqual([
+      { edgeId: 'acme:adr-002-b|extends|acme:adr-001-a', sourceNodeId: 'acme:adr-002-b', targetNodeId: 'acme:adr-001-a', label: 'extends' },
+      { edgeId: 'acme:adr-002-b|links-to|acme:adr-001-a', sourceNodeId: 'acme:adr-002-b', targetNodeId: 'acme:adr-001-a', label: 'links-to' },
+    ]);
+    expect(report.edges).toEqual({ added: 2, removed: 0, unchanged: 0 });
+  });
+
+  it('🔴 writes nothing to either store the second time', async () => {
+    const { ingest, written, graphWritten, nodes, edges } = await start({
+      'docs/architecture/adr-001-a.md': adr('A'),
+      'docs/architecture/adr-002-b.md': withRefs('B', 'extends: [adr-001]\n'),
+    });
+    await ingest('docs');
+    const before = { nodes: await nodes(), edges: await edges() };
+    written.length = 0;
+    graphWritten.length = 0;
+
+    const report = await ingest('docs');
+
+    expect(written).toEqual([]);
+    expect(graphWritten).toEqual([]);
+    expect(report.nodes).toEqual({ added: 0, updated: 0, unchanged: 2, removed: 0 });
+    expect(report.edges).toEqual({ added: 0, removed: 0, unchanged: 1 });
+    expect({ nodes: await nodes(), edges: await edges() }).toEqual(before);
+  });
+
+  it('🔴 a node follows its document: edit a body and the node takes the new revision, and its edges stay', async () => {
+    const { ingest, corpus, nodes, edges, get } = await start({
+      'docs/architecture/adr-001-a.md': adr('A'),
+      'docs/architecture/adr-002-b.md': withRefs('B', 'extends: [adr-001]\n'),
+    });
+    await ingest('docs');
+    const oldRevision = (await nodes())[0]?.revision;
+    corpus.files['docs/architecture/adr-001-a.md'] = adr('A', 'More words.\n');
+
+    const report = await ingest('docs');
+
+    const moved = (await nodes())[0] as GraphNode;
+    expect(moved.revision).toMatch(/^2-/);
+    expect(moved.revision).not.toBe(oldRevision);
+    expect(moved.revision).toBe((await get('acme:adr-001-a'))?.revision);
+    expect(report.nodes).toMatchObject({ added: 0, updated: 1, unchanged: 1 });
+    expect(await edges()).toHaveLength(1);
+  });
+
+  it('🔴 corrects a node whose revision, label or facets went stale', async () => {
+    const { ingest, commands, nodes, get } = await start({ 'docs/architecture/adr-001-a.md': adr('A') });
+    await ingest('docs');
+    await commands.execute(new UpdateNodeCommand({ nodeId: 'acme:adr-001-a', graphId: 'acme:documentation', label: 'Tampered', revision: '9-stale' }));
+
+    const report = await ingest('docs');
+
+    const healed = (await nodes())[0] as GraphNode;
+    expect(healed.label).toBe('A');
+    expect(healed.revision).toBe((await get('acme:adr-001-a'))?.revision);
+    expect(healed.facets?.length).toBeGreaterThan(0);
+    expect(report.nodes).toMatchObject({ updated: 1, unchanged: 0 });
+    expect(report.unchanged).toBe(1);
+  });
+
+  it('🔴 deletes the outgoing edge a document no longer draws, and leaves the edges other documents draw at it', async () => {
+    const { ingest, corpus, edges } = await start({
+      'docs/architecture/adr-001-a.md': adr('A'),
+      'docs/architecture/adr-002-b.md': withRefs('B', 'extends: [adr-001]\n'),
+      'docs/architecture/adr-003-c.md': withRefs('C', 'amends: [adr-002]\n'),
+    });
+    await ingest('docs');
+    expect((await edges()).map((edge) => edge.label).sort()).toEqual(['amends', 'extends']);
+    corpus.files['docs/architecture/adr-002-b.md'] = adr('B');
+
+    const report = await ingest('docs');
+
+    expect((await edges()).map((edge) => edge.edgeId)).toEqual(['acme:adr-003-c|amends|acme:adr-002-b']);
+    expect(report.edges).toEqual({ added: 0, removed: 1, unchanged: 1 });
+  });
+
+  it('a label that changes is a different edge: the old one goes and the new one is drawn', async () => {
+    const { ingest, corpus, edges } = await start({
+      'docs/architecture/adr-001-a.md': adr('A'),
+      'docs/architecture/adr-002-b.md': withRefs('B', 'extends: [adr-001]\n'),
+    });
+    await ingest('docs');
+    corpus.files['docs/architecture/adr-002-b.md'] = withRefs('B', 'amends: [adr-001]\n');
+
+    const report = await ingest('docs');
+
+    expect((await edges()).map((edge) => edge.label)).toEqual(['amends']);
+    expect(report.edges).toEqual({ added: 1, removed: 1, unchanged: 0 });
+  });
+
+  it('🔴 retiring a document removes its node and every edge touching it, outgoing and incoming', async () => {
+    const { ingest, corpus, nodes, edges } = await start({
+      'docs/architecture/adr-001-a.md': adr('A'),
+      'docs/architecture/adr-002-b.md': withRefs('B', 'extends: [adr-001]\n'),
+      'docs/architecture/adr-003-c.md': withRefs('C', 'extends: [adr-002]\n'),
+    });
+    await ingest('docs');
+    delete corpus.files['docs/architecture/adr-002-b.md'];
+
+    const report = await ingest('docs');
+
+    expect(report.retired.map((entry) => entry.documentId)).toEqual(['acme:adr-002-b']);
+    expect((await nodes()).map((node) => node.nodeId)).toEqual(['acme:adr-001-a', 'acme:adr-003-c']);
+    expect(await edges()).toEqual([]);
+    expect(report.nodes.removed).toBe(1);
+  });
+
+  it('a single file projects its own node and edges and sweeps nothing', async () => {
+    const { ingest, corpus, nodes, edges } = await start({
+      'docs/architecture/adr-001-a.md': adr('A'),
+      'docs/architecture/adr-002-b.md': withRefs('B', 'extends: [adr-001]\n'),
+    });
+    await ingest('docs');
+    delete corpus.files['docs/architecture/adr-001-a.md'];
+    corpus.files['docs/architecture/adr-002-b.md'] = withRefs('B', 'extends: [adr-001]\n', 'Edited.\n');
+
+    const report = await ingest('docs/architecture/adr-002-b.md');
+
+    expect(report.retired).toEqual([]);
+    expect(report.nodes).toMatchObject({ updated: 1, removed: 0 });
+    expect((await nodes()).map((node) => node.nodeId)).toEqual(['acme:adr-001-a', 'acme:adr-002-b']);
+    expect(await edges()).toHaveLength(1);
+  });
+
+  it('a reference that matches nothing, or several documents, draws no edge and is in the report', async () => {
+    const { ingest, edges } = await start({
+      'docs/architecture/adr-001-a.md': adr('A'),
+      'docs/architecture/adr-001-b.md': adr('B'),
+      'docs/architecture/adr-009-z.md': withRefs('Z', 'extends: [adr-001, adr-404]\n'),
+    });
+
+    const report = await ingest('docs');
+
+    expect(await edges()).toEqual([]);
+    expect(report.problems.references.map((problem) => problem.type).sort()).toEqual(['ambiguous-reference', 'unresolved-reference']);
+    expect(report.edges).toEqual({ added: 0, removed: 0, unchanged: 0 });
+  });
+
+  it('gives a node to a stored document that has none when an edge needs it (a store from before the graph)', async () => {
+    const { ingest, commands, nodes, edges } = await start({ 'docs/architecture/adr-002-b.md': withRefs('B', 'extends: [adr-001]\n') });
+    // adr-001 was stored by an ingest that did not write the graph: it is a document with no node.
+    await commands.execute(
+      new AddDocumentCommand({
+        documentId: 'acme:adr-001-a',
+        title: 'A',
+        kind: 'adr',
+        path: 'docs/architecture/adr-001-a.md',
+        body: '# A',
+        facets: [{ name: 'status', value: 'accepted' }],
+        tags: [],
+      }),
+    );
+
+    const report = await ingest('docs/architecture/adr-002-b.md');
+
+    expect((await nodes()).map((node) => node.nodeId)).toEqual(['acme:adr-001-a', 'acme:adr-002-b']);
+    expect((await nodes())[0]?.label).toBe('A');
+    expect((await nodes())[0]?.revision).toMatch(/^1-/);
+    expect(await edges()).toHaveLength(1);
+    expect(report.nodes.added).toBe(2);
+  });
+
+  it('leaves a node that no document owns alone, since the run only touches the documents it read', async () => {
+    const { ingest, commands, nodes } = await start({ 'docs/architecture/adr-001-a.md': adr('A') });
+    await ingest('docs');
+    await commands.execute(new AddNodeCommand({ nodeId: 'by-hand', graphId: 'acme:documentation', label: 'By hand' }));
+
+    const report = await ingest('docs');
+
+    expect((await nodes()).map((node) => node.nodeId)).toContain('by-hand');
+    expect(report.nodes.removed).toBe(0);
+  });
+
+  it('creates the graph once and leaves it alone after', async () => {
+    const { ingest, graphWritten } = await start({ 'docs/architecture/adr-001-a.md': adr('A') });
+    await ingest('docs');
+    expect(graphWritten.filter((name) => name === 'CreateGraphCommand')).toHaveLength(1);
+    await ingest('docs');
+    expect(graphWritten.filter((name) => name === 'CreateGraphCommand')).toHaveLength(1);
   });
 });

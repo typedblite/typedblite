@@ -59,3 +59,55 @@ this was "not yet checked"; it is now, and the schema addition is safe to ship w
 old schema (1 graph, 2 nodes, 1 edge) and reopened under the real new one: it opens, keeps every row, the old nodes have no facet or
 revision and the old edge no label, and a facet, a revision and a label can each be written on an old row and on a new one. A node
 with no revision is found by `not { $n has node-revision $r; }`.
+
+## Decisions taken
+
+Each is inside ADR-016's bounds.
+
+### How a node's facets are compared
+
+**As a set of normalised `name:value` strings**, so order and repeats never make a node look changed and a second run writes nothing.
+The repository normalises and de-duplicates on write and reads them back sorted; the projection compares the node it holds with the
+node it would write by label, revision and that set. The label is compared as well as the revision: the revision already covers the
+title, but a node tampered with by hand is healed, and a spec does that.
+
+### The label of a reference and of a link, and an edge whose label changes
+
+The label is the reference key (`extends`) or `links-to` (ADR-016 D7), and it is **part of the edge's id**
+(`<source>|<label>|<target>`). An edge whose label changes is therefore a **different edge**: the run deletes the old one (it is an
+outgoing edge the text no longer draws) and connects the new one, and the report says `removed: 1, added: 1`. There is no "relabel"
+operation, because nothing needs one.
+
+### What `graph.node.update` returns, and its event
+
+**Nothing, and it publishes no event.** `graph.node.add` publishes `GraphNodeAddedEvent` to carry the engine's diagnostics, which
+exist because an `insert` reports what it wrote. An update is four statements in a transaction and the node the caller sent is the
+node that is now stored, so there is nothing to return. A node that is not stored is refused (`node-not-found`, exit 3), as
+`document.update` refuses an absent id.
+
+### `graph.list`'s shape
+
+`limit` and `offset` (default limit 100, offset 0), **id order**, and the result `{ graphs, total, limit, offset }`, the same shape
+and for the same reason as `document.list`. It does **not** count each graph's nodes and edges: that would be a query per graph on
+every call for a number nothing in this feature uses, and `graph.node.list` and `graph.edge.list` answer it when it is wanted.
+
+### A node with no document
+
+**A folder run leaves it alone and the report does not name it.** The projection only touches the documents it read (and the nodes
+of the ones it retired), so a node someone added by hand to the documentation graph survives, as a hand-added document does not (a
+folder is the source of truth for the documents under it, D9, but there is no folder a node belongs to). A spec pins it. If a
+node with no document ever needs reporting, it is an addition to the report, not a change to this rule.
+
+### A document stored with no node, when an edge needs one
+
+**The target gets its node, from the stored document.** A store ingested before this phase holds documents and no nodes, and a
+single-file ingest of a document that references one of them would otherwise connect nothing (the engine's insert over an empty
+match writes nothing, silently) and still count the edge. So before an edge names a target the graph lacks, the run adds that
+target's node from what the document store holds (title, facets, revision) and counts it in `nodes.added`. An edge therefore never
+names a node the graph does not have.
+
+### The peer that has not applied the schema
+
+**The measurement says it is safe, so the schema addition is not gated.** The old peer applies the replicated attributes, keeps them
+unread until it opens the store under the new schema, and then reads all of it (measurement 3, pinned by
+`old-schema-peer.test.mts`). The ingest does nothing about it, because there is nothing to protect.

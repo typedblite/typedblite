@@ -103,22 +103,30 @@ Generic: the graph learns nothing about documents. Domain specs run with no stor
 
 ## The projection (`documentation.ingest`)
 
-- [ ] **The graph** is `<namespace>:documentation`, named `Documentation`, created on the first run and left alone after (D7)
-- [ ] **A node per ingested document:** its id is the `documentId`, its label the title, its facets the document's facets, its revision
+- [x] **The graph** is `<namespace>:documentation`, named `Documentation`, created on the first run and left alone after (D7)
+      *Evidence:* Handler: GetGraphQuery, then CreateGraphCommand only when absent; a spec counts exactly one CreateGraphCommand across two runs.
+- [x] **A node per ingested document:** its id is the `documentId`, its label the title, its facets the document's facets, its revision
       the document's **stored** revision. A new node is added; a node whose revision differs from its document's is updated in place;
       a node that already agrees is **not written**
-- [ ] **An edge per resolved reference or link**, with the label the extraction gives it and the id `<source>|<label>|<target>`. A run
+      *Evidence:* project(): node id is the documentId, label the title, facets the document's, revision the stored revision read after the writes; added, updated in place on a label, facet-set or revision difference, or left alone. Specs: projects a node per document, a node follows its document, corrects a stale node, writes nothing the second time.
+- [x] **An edge per resolved reference or link**, with the label the extraction gives it and the id `<source>|<label>|<target>`. A run
       connects the edges that are missing and **deletes the document's outgoing edges that its text no longer draws**; an edge that
       already exists is not written
-- [ ] **Order** within a run: documents, then nodes, then edges, so a target exists before an edge names it (D9)
-- [ ] **Retire removes the node and every edge touching it**, outgoing and incoming. A single-file run still sweeps nothing, and a
+      *Evidence:* Edges come from resolveEdges' own ids and labels; a document's outgoing edges are rebuilt (connect the missing, delete the stale), existing ones untouched. Specs: draws an edge per resolved reference and link, deletes the outgoing edge a document no longer draws, a label that changes is a different edge.
+- [x] **Order** within a run: documents, then nodes, then edges, so a target exists before an edge names it (D9)
+      *Evidence:* project() runs after all document writes and the retire: retired nodes, then nodes, then edges; an edge whose target has no node first gets it (decision recorded).
+- [x] **Retire removes the node and every edge touching it**, outgoing and incoming. A single-file run still sweeps nothing, and a
       folder run touches no node outside the folder
-- [ ] **The known set** for resolving is the stored documents joined with this run's, as in Phase 02, so a single-file ingest links to
+      *Evidence:* Retired documents' nodes go through graph.node.delete, which cascades; specs: retiring removes its node and every edge touching it (outgoing and incoming), a single file sweeps nothing, a node with no document is left alone.
+- [x] **The known set** for resolving is the stored documents joined with this run's, as in Phase 02, so a single-file ingest links to
       documents ingested earlier
-- [ ] **The report** gains `graph`, `nodes` (added, updated, unchanged, removed) and `edges` (added, removed, unchanged), absent from
+      *Evidence:* Unchanged from Phase 02 (stored documents joined with this run's); the single-file spec still resolves a link to an earlier document, and now draws the edge.
+- [x] **The report** gains `graph`, `nodes` (added, updated, unchanged, removed) and `edges` (added, removed, unchanged), absent from
       Phase 02's shape only by this addition; the spec that pins the report's key list is updated **on purpose**
-- [ ] 🔴 *Checked to fail:* a run that **writes an agreeing node**, one that **leaves a stale outgoing edge**, one that **leaves an edge
+      *Evidence:* IngestReport.graph, nodes {added, updated, unchanged, removed}, edges {added, removed, unchanged}; the key-list spec now pins the 14 keys on purpose.
+- [x] 🔴 *Checked to fail:* a run that **writes an agreeing node**, one that **leaves a stale outgoing edge**, one that **leaves an edge
       behind a retired document**, and one that **draws an edge for an unresolved reference** each fail a named spec
+      *Evidence:* Four planted mutations each failed named specs, then were restored: always updating a node (writes nothing the second time; a node follows its document), skipping the stale-edge delete (deletes the outgoing edge a document no longer draws; a label that changes), not deleting a retired node (retiring removes its node and every edge), and drawing the first candidate of an ambiguous reference (a reference that matches nothing, or several).
 
 ## Proving it end to end
 
@@ -140,14 +148,20 @@ Generic: the graph learns nothing about documents. Domain specs run with no stor
 
 ## Decisions this phase takes (record each in the summary)
 
-- [ ] **How a node's facets are compared:** by the set of normalised name and value pairs, as documents are, so order never writes
-- [ ] **The edge label of a link and of a reference** (`links-to` and the key, ADR-016 D7) and what an **edge whose label changes** is:
+- [x] **How a node's facets are compared:** by the set of normalised name and value pairs, as documents are, so order never writes
+      *Evidence:* Set of normalised name:value strings; summary decision 1.
+- [x] **The edge label of a link and of a reference** (`links-to` and the key, ADR-016 D7) and what an **edge whose label changes** is:
       a different edge id, so a delete and a connect
-- [ ] **What `graph.node.update` returns,** and whether it publishes an event as `graph.node.add` does
-- [ ] **`graph.list`'s shape:** the paging, the order, and whether it counts nodes and edges per graph
-- [ ] **A node without a document** (added by hand to the documentation graph): a folder run leaves it alone, since the node's id is
+      *Evidence:* Reference key or links-to, part of the edge id, so a changed label is delete plus connect; summary decision 2.
+- [x] **What `graph.node.update` returns,** and whether it publishes an event as `graph.node.add` does
+      *Evidence:* Nothing, no event; summary decision 3.
+- [x] **`graph.list`'s shape:** the paging, the order, and whether it counts nodes and edges per graph
+      *Evidence:* limit/offset, id order, {graphs,total,limit,offset}, no per-graph counts; summary decision 4.
+- [x] **A node without a document** (added by hand to the documentation graph): a folder run leaves it alone, since the node's id is
       not a stored document's; recorded, and whether the report names it
-- [ ] **The peer that has not applied the schema:** the answer the measurement gives, and what the ingest does about it
+      *Evidence:* Left alone, not named; a spec pins it; summary decision 5.
+- [x] **The peer that has not applied the schema:** the answer the measurement gives, and what the ingest does about it
+      *Evidence:* Safe by measurement, so no gate; summary decision 7 (the last heading).
 
 ## Exit gate
 

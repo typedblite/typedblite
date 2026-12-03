@@ -3,10 +3,13 @@ import { CommandBus, CommandHandler, type ICommandHandler, QueryBus } from '@nes
 import {
   extractDocument,
   resolveEdges,
+  type DocumentFacet,
   type DocumentKind,
+  type Edge,
   type Extraction,
   type KnownDocument,
   type Problem,
+  type ResolvedEdges,
 } from '@typedblite/doc-ingest-domain';
 import {
   AddDocumentCommand,
@@ -15,13 +18,29 @@ import {
   RemoveDocumentCommand,
   UpdateDocumentCommand,
 } from '@typedblite/document-store-application';
+import {
+  ConnectNodesCommand,
+  CreateGraphCommand,
+  DeleteEdgeCommand,
+  DeleteNodeCommand,
+  GetGraphQuery,
+  AddNodeCommand,
+  ListEdgesQuery,
+  ListNodesQuery,
+  UpdateNodeCommand,
+} from '@typedblite/graph-store-application';
+import type { Graph, GraphEdge, GraphNode } from '@typedblite/graph-store-domain';
 import { documentRevision, type DocumentListResult, type DocumentSummary, type RevisedDocument } from '@typedblite/document-store-domain';
 
 import { CorpusReader, type Corpus } from './corpus-reader.js';
 import { IngestDocumentationCommand } from './doc-ingest-messages.js';
-import type { IngestReport, KindCounts, NotIngested, RetiredDocument } from './ingest-report.js';
+import type { EdgeCounts, IngestReport, KindCounts, NodeCounts, NotIngested, RetiredDocument } from './ingest-report.js';
 
 const PAGE = 500;
+
+/** The facets as one comparable string: a set, so order and repeats never make a node look changed. */
+const facetKey = (facets: readonly DocumentFacet[] | undefined): string =>
+  [...new Set((facets ?? []).map((facet) => `${facet.name}:${facet.value}`))].sort().join('\n');
 
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -92,7 +111,124 @@ export class IngestDocumentationHandler implements ICommandHandler<IngestDocumen
       ]).values(),
     ].filter((document) => !retired.some((gone) => gone.documentId === document.documentId));
 
-    return this.report(corpus, extractions, known, counts, retired, notIngested);
+    // Resolved once, and used for the edges and for the report's problems, so the two cannot disagree.
+    const resolved = new Map<string, ResolvedEdges>(extractions.map((extraction) => [extraction.document.documentId, resolveEdges(extraction, known)]));
+
+    const graph = await this.project(extractions.filter(({ document }) => ingestedIds.has(document.documentId)), resolved, retired, notIngested);
+
+    return this.report(corpus, extractions, resolved, counts, retired, notIngested, graph);
+  }
+
+  /**
+   * The graph is a projection of the documents (ADR-016 D7, D9): **documents first, then nodes, then edges**, so a target exists
+   * before an edge names it. Everything is compared with what the graph already holds and **only a difference is written**, so a
+   * second run writes nothing, and a run killed part-way is finished by the next one (every step is idempotent).
+   *
+   * - A retired document's node goes, and with it every edge touching it (`graph.node.delete` cascades).
+   * - A node is added, or updated in place when its label, facets or revision differ from its document's, or left alone.
+   * - A document's **outgoing** edges are rebuilt: the ones its text draws and the graph lacks are connected, the ones the graph has
+   *   and the text no longer draws are deleted. Incoming edges belong to the other documents and are not touched.
+   * - An edge to a document that has no node yet (stored by an ingest from before the graph, or by hand) gets that node first, from
+   *   the stored document, so an edge never names a node the graph lacks.
+   */
+  private async project(
+    ingested: readonly Extraction[],
+    resolved: ReadonlyMap<string, ResolvedEdges>,
+    retired: readonly RetiredDocument[],
+    notIngested: NotIngested[],
+  ): Promise<{ graph: string; nodes: NodeCounts; edges: EdgeCounts }> {
+    const graphId = `${this.reader.namespace}:documentation`;
+    const nodes = { added: 0, updated: 0, unchanged: 0, removed: 0 };
+    const edges = { added: 0, removed: 0, unchanged: 0 };
+
+    const existingGraph = (await this.queries.execute(new GetGraphQuery(graphId))) as Graph | undefined;
+    if (!existingGraph) await this.commands.execute(new CreateGraphCommand({ graphId, graphName: 'Documentation' }));
+
+    const heldNodes = new Map(((await this.queries.execute(new ListNodesQuery(graphId))) as readonly GraphNode[]).map((node) => [node.nodeId, node]));
+    let heldEdges = [...((await this.queries.execute(new ListEdgesQuery(graphId))) as readonly GraphEdge[])];
+
+    for (const { documentId, path } of retired) {
+      try {
+        if (heldNodes.has(documentId)) {
+          await this.commands.execute(new DeleteNodeCommand(documentId));
+          nodes.removed += 1;
+          heldNodes.delete(documentId);
+          heldEdges = heldEdges.filter((edge) => edge.sourceNodeId !== documentId && edge.targetNodeId !== documentId);
+        }
+      } catch (error) {
+        notIngested.push({ path, reason: `its node could not be removed: ${reasonOf(error)}` });
+      }
+    }
+
+    // The revisions as the store now holds them, read once after every document write.
+    const stored = new Map((await this.listStored()).map((document) => [document.documentId, document]));
+    const nodeFor = (documentId: string): GraphNode | undefined => {
+      const document = stored.get(documentId);
+      if (!document) return undefined;
+      return {
+        nodeId: documentId,
+        graphId,
+        label: document.title,
+        facets: document.facets,
+        ...(document.revision ? { revision: document.revision } : {}),
+      };
+    };
+    const sync = async (documentId: string, path: string): Promise<boolean> => {
+      const wanted = nodeFor(documentId);
+      if (!wanted) return false;
+      const held = heldNodes.get(documentId);
+      try {
+        if (!held) {
+          await this.commands.execute(new AddNodeCommand(wanted));
+          nodes.added += 1;
+        } else if (held.label !== wanted.label || held.revision !== wanted.revision || facetKey(held.facets) !== facetKey(wanted.facets)) {
+          await this.commands.execute(new UpdateNodeCommand(wanted));
+          nodes.updated += 1;
+        } else {
+          nodes.unchanged += 1;
+          return true;
+        }
+        heldNodes.set(documentId, wanted);
+        return true;
+      } catch (error) {
+        notIngested.push({ path, reason: `its node could not be written: ${reasonOf(error)}` });
+        return false;
+      }
+    };
+
+    const projected = new Set<string>();
+    for (const { document } of ingested) {
+      if (await sync(document.documentId, document.path)) projected.add(document.documentId);
+    }
+
+    for (const { document } of ingested) {
+      if (!projected.has(document.documentId)) continue;
+      const wanted: readonly Edge[] = resolved.get(document.documentId)?.edges ?? [];
+      const outgoing = heldEdges.filter((edge) => edge.sourceNodeId === document.documentId);
+      const wantedIds = new Set(wanted.map((edge) => edge.id));
+      try {
+        for (const edge of outgoing) {
+          if (wantedIds.has(edge.edgeId)) continue;
+          await this.commands.execute(new DeleteEdgeCommand(edge.edgeId));
+          edges.removed += 1;
+          heldEdges = heldEdges.filter((held) => held.edgeId !== edge.edgeId);
+        }
+        const heldIds = new Set(outgoing.map((edge) => edge.edgeId));
+        for (const edge of wanted) {
+          if (heldIds.has(edge.id)) {
+            edges.unchanged += 1;
+            continue;
+          }
+          if (!heldNodes.has(edge.to) && !(await sync(edge.to, document.path))) continue;
+          await this.commands.execute(new ConnectNodesCommand({ edgeId: edge.id, sourceNodeId: edge.from, targetNodeId: edge.to, label: edge.label }));
+          edges.added += 1;
+          heldEdges.push({ edgeId: edge.id, sourceNodeId: edge.from, targetNodeId: edge.to, label: edge.label });
+        }
+      } catch (error) {
+        notIngested.push({ path: document.path, reason: `its edges could not be written: ${reasonOf(error)}` });
+      }
+    }
+    return { graph: graphId, nodes, edges };
   }
 
   private extract(corpus: Corpus, notIngested: NotIngested[]): Extraction[] {
@@ -169,12 +305,16 @@ export class IngestDocumentationHandler implements ICommandHandler<IngestDocumen
   private report(
     corpus: Corpus,
     extractions: readonly Extraction[],
-    known: readonly KnownDocument[],
+    resolved: ReadonlyMap<string, ResolvedEdges>,
     counts: ReadonlyMap<DocumentKind, KindCounts>,
     retired: readonly RetiredDocument[],
     notIngested: readonly NotIngested[],
+    graph: { graph: string; nodes: NodeCounts; edges: EdgeCounts },
   ): IngestReport {
-    const problems: Problem[] = extractions.flatMap((extraction) => [...extraction.problems, ...resolveEdges(extraction, known).problems]);
+    const problems: Problem[] = extractions.flatMap((extraction) => [
+      ...extraction.problems,
+      ...(resolved.get(extraction.document.documentId)?.problems ?? []),
+    ]);
     const of = (...types: Problem['type'][]) => problems.filter((problem) => types.includes(problem.type));
     const total = (which: keyof KindCounts) => [...counts.values()].reduce((sum, row) => sum + row[which], 0);
     return {
@@ -185,6 +325,9 @@ export class IngestDocumentationHandler implements ICommandHandler<IngestDocumen
       unchanged: total('unchanged'),
       byKind: Object.fromEntries([...counts.entries()].sort(([a], [b]) => (a < b ? -1 : 1))),
       retired,
+      graph: graph.graph,
+      nodes: graph.nodes,
+      edges: graph.edges,
       notIngested,
       unreadable: corpus.unreadable,
       excluded: corpus.excluded,

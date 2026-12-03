@@ -9,6 +9,21 @@ export interface KindCounts {
   readonly unchanged: number;
 }
 
+/** What the run did to the documentation graph's nodes. `removed` is the nodes of retired documents. */
+export interface NodeCounts {
+  readonly added: number;
+  readonly updated: number;
+  readonly unchanged: number;
+  readonly removed: number;
+}
+
+/** What the run did to its edges. `removed` is the outgoing edges a document's text no longer draws; an edge that went with a retired node is counted by the node. */
+export interface EdgeCounts {
+  readonly added: number;
+  readonly removed: number;
+  readonly unchanged: number;
+}
+
 /** A stored document the ingest removed because it is no longer on disk, or because its path now belongs to another id. */
 export interface RetiredDocument {
   readonly documentId: string;
@@ -36,6 +51,10 @@ export interface IngestReport {
   /** The same three counts, by document kind. A kind with no documents in this run is absent. */
   readonly byKind: Readonly<Partial<Record<DocumentKind, KindCounts>>>;
   readonly retired: readonly RetiredDocument[];
+  /** The graph the documents were projected into: `<namespace>:documentation` (ADR-016 D7). */
+  readonly graph: string;
+  readonly nodes: NodeCounts;
+  readonly edges: EdgeCounts;
   /** Read from disk but not stored: the store refused it, or its id could not be made. */
   readonly notIngested: readonly NotIngested[];
   /** `.md` files the reader could not open. They are not retired: they are still on disk. */
