@@ -73,5 +73,5 @@ returns `changed: false` with the revision it already had, or no revision for a 
 `limit` and `offset` (default limit 100, offset 0), **id order**, and the filters `kind` and `path-prefix`. The result is
 `{ documents, total, limit, offset }`, with `total` the whole match. Offset, not a cursor: the corpus is a few hundred documents
 and a cursor would add a token the ingest has no use for. The path prefix is what retiring a folder needs (ADR-016 D9), and it is
-matched by the repository, after the query, since TypeQLite has no prefix match on a string attribute that the store can lean on.
+matched by the repository after the query returns (not measured against a TypeQLite string-prefix match, which was not tried).
 A CLI flag arrives as text, so `limit` and `offset` also accept a string of digits.
