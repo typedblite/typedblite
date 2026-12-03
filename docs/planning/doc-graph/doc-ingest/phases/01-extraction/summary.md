@@ -30,3 +30,14 @@ Each is inside ADR-016's bounds.
   (label lower-cased, spaces as hyphens, the value text as written). Interpreting a value (a status qualifier, a link list) is
   deferred.
 - **A document must open with its H1 for the header fallback to apply**, and a file with no H1 first has no header block.
+- **The shape of the output.** `extractDocument({ path, markdown, namespace? })` returns
+  `{ document, source, references, links, problems }`: `document` is a `StoredDocument` ready for `document.add` (tags empty),
+  `source` says where the metadata came from (`front-matter`, `header-block` or `none`), `references` are `{ key, token, line }`
+  and `links` are `{ target, text, line }`, both **as written and unresolved**. Resolving is a second pure step,
+  `resolveEdges(extraction, known)`, which takes the set of known documents and returns `{ edges, problems }`, an edge being
+  `{ id, from, to, label }` with the ADR's id `<from>|<label>|<to>` and the label the reference key or `links-to`. The same
+  relation twice is one edge. A **problem** is `{ type, file, line?, detail }`, where `type` is one of
+  `malformed-front-matter`, `unknown-kind`, `invalid-facet-name`, `unresolved-reference`, `ambiguous-reference` and
+  `unresolved-link`. Nothing is thrown for a file's contents; only an empty path, a bad namespace or a colon in the path throws.
+- **Only front matter's values are references.** A header block's `Extends:` is prose with links and qualifiers in it, so it
+  gives facets but no reference edges. The links in its body are still links.

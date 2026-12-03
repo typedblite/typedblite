@@ -25,3 +25,5 @@ export { linksOf } from './lib/links.js';
 export type { Link } from './lib/links.js';
 export { linkProblem, resolveLink, targetPath } from './lib/resolve-link.js';
 export type { LinkResolution } from './lib/resolve-link.js';
+export { extractDocument, LINK_LABEL, resolveEdges } from './lib/extract.js';
+export type { Edge, ExtractInput, Extraction, ResolvedEdges } from './lib/extract.js';

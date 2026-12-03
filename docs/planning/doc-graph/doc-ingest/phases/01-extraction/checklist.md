@@ -126,8 +126,9 @@ ADR-016 sets the bounds; these are inside them.
 - [ ] An **empty scalar** (`key:` with nothing after it and no list under it): no facet, or a facet with an empty value
 - [ ] A **duplicate key** in one block: the last wins, or a named problem
 - [ ] A **comma inside a quoted item** of an inline list: supported, or malformed
-- [ ] The **shape of the output** (`extractDocument`'s result: the document, the references, the links, the problems) and of a problem
+- [x] The **shape of the output** (`extractDocument`'s result: the document, the references, the links, the problems) and of a problem
       (its type, file, line and detail), since Phase 02's report is built from it
+      *Evidence:* *Evidence:* recorded in the summary; `extract.spec.ts` (10 specs) pins the document, references, links and problems, determinism, CRLF equality, the throw cases, and `resolveEdges` ids, labels, de-duplication and unresolved problems.
 - [ ] The **reference-style link** (`[text][ref]`): out of this phase and recorded under Deferred, or in
 
 ## Exit gate
