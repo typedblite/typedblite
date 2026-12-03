@@ -28,6 +28,10 @@ export default defineConfig({
         // `vscode.workspace.fs`. The adapter itself is `@typedblite/debugger`, tested there and through the real host in
         // `test/debug-adapter.test.ts`; `e2e/suite.ts` runs a session through `vscode.debug.startDebugging`.
         'src/debug/register.ts',
+        // *Ingest documentation*'s registration: the output channel, the notifications, the folder picker and the Explorer's
+        // clicked item are `vscode.window` and `vscode.workspace` calls. What it decides is `src/data-store/ingest.ts`, tested
+        // here, and the client is `data-store-client.ts`, tested here. `e2e/suite.ts` runs the command in a real VS Code (Phase 05).
+        'src/data-store/register.ts',
       ],
     },
   },

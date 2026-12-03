@@ -5,6 +5,12 @@ packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added
+- **TypeDBLite: Ingest Documentation**, on the Command Palette and on the Explorer menu for a folder and for a Markdown file. It
+  runs the data store's `documentation.ingest` over a sidecar process the extension starts for the project, and shows the report
+  in a notification and the *TypeDBLite documentation* output channel. The setting `typedblite.dataStore.path` names the
+  `data-store` binary to run.
+
 ## [0.3.4] - 2026-11-29
 
 ### Fixed

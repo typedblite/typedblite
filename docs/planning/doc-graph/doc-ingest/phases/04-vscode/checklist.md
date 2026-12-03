@@ -17,13 +17,20 @@ and on the Explorer's context menu (a folder and a `.md` file), and shows the re
 
 - [x] Cut `phase/doc-ingest/04-vscode` from `feat/doc-ingest`
       *Evidence:* Cut from feat/doc-ingest at e6b5a2b.
-- [ ] Write this phase's decisions into `summary.md` as they are taken
+- [x] Write this phase's decisions into `summary.md` as they are taken
+      *Evidence:* Decisions are in summary.md; 4 links-apart, 5 create-project button
 - [x] The data-store binary takes `--root <directory>` (the sidecar client cannot set a cwd or an environment), tested through the binary
       *Evidence:* root-flag.test.mts spawns out/main.js --sidecar --root from another cwd: 3 pass (names the project, none without it, refused without a directory).
-- [ ] A `DataStoreClient` in the extension: lazy start, one process per project root, injectable, never imports the data-store
-- [ ] *Ingest documentation* on the palette (workspace `docs/` when it exists, else a folder picker) and on the Explorer menu for a folder and for `.md`
-- [ ] The report is shown (output channel plus a one-line summary); no-project and host-unavailable are explained, not thrown
-- [ ] Decide the link-noise question (links to files outside the corpus) and record it
-- [ ] Manifest, extension README and CHANGELOG updated; manifest test covers the commands and menus
-- [ ] 🔴 The conformance run is never touched (nothing under `libs/conformance`, `runtime`, `language`, `session`, `node-host`)
+- [x] A `DataStoreClient` in the extension: lazy start, one process per project root, injectable, never imports the data-store
+      *Evidence:* data-store-client.ts: 7 tests (lazy, one process per root, concurrent starts, probe errors, dead process, stop)
+- [x] *Ingest documentation* on the palette (workspace `docs/` when it exists, else a folder picker) and on the Explorer menu for a folder and for `.md`
+      *Evidence:* ingest.ts runIngest + register.ts; manifest: palette command, explorer/context for a folder and for .md; 8 tests
+- [x] The report is shown (output channel plus a one-line summary); no-project and host-unavailable are explained, not thrown
+      *Evidence:* summaryLine/formatReport tested; register shows notification + output channel; no-workspace offers Create project
+- [x] Decide the link-noise question (links to files outside the corpus) and record it
+      *Evidence:* Decision 4: links counted apart, listed last; Deferred item updated
+- [x] Manifest, extension README and CHANGELOG updated; manifest test covers the commands and menus
+      *Evidence:* manifest test has 3 new cases; README section and CHANGELOG added
+- [x] 🔴 The conformance run is never touched (nothing under `libs/conformance`, `runtime`, `language`, `session`, `node-host`)
+      *Evidence:* git diff: nothing under conformance/runtime/language/session/node-host.
 - [ ] Exit gate: clean-tree `npm run gate`, coverage floor, `npm run check-packages`

@@ -223,7 +223,7 @@ packaged `.vsix` and reads the report back; it does not assert pixels.
 | 01 | [Extraction: front matter, header fallback, kind, id, references, links; the sweep over `docs/`](phases/01-extraction/summary.md) | Complete (2026-12-02), pending CI and merge | [summary](phases/01-extraction/summary.md) |
 | 02 | The ingest, documents only: folder and file, report, update and retire, the document `revision` and `document.update`, `document.list`, all five transports | Complete (2026-12-03), merged in #175 | [summary](phases/02-ingest/summary.md) |
 | 03 | The graph: node facets, edge labels, `graph.node.update`, `graph.edge.delete`, the cascade, `graph.list`, the projection, replication | Complete (2026-12-03), merged in #176 | [summary](phases/03-graph/summary.md) |
-| 04 | VS Code: the data-store client, the palette command, the Explorer context menu, the report | Not started | |
+| 04 | VS Code: the data-store client, the palette command, the Explorer context menu, the report | Complete (2026-12-03), pending CI and merge | [summary](phases/04-vscode/summary.md) |
 | 05 | Packaging (the data-store in the `.vsix`), e2e, docs | Not started | |
 
 ## Phase intent
@@ -262,7 +262,9 @@ Anything a phase defers is recorded here, not only in a commit message.
 - **Interpreting a header block's values** (a status qualifier, a list of links under `Extends:`), from Phase 01. The fallback
   reads each value as text; only front matter draws reference edges. Trigger: a header-block document that must be an edge.
 - **Telling a link to a file outside the corpus from a link to a file that is gone**, from Phase 02. Both are an `unresolved-link`;
-  all 51 on `docs/` name files that exist. Trigger: Phase 04 shows the report and the noise buries a real dangling link.
+  all 51 on `docs/` name files that exist. Phase 04 showed the report and did **not** split them in the data store: the extension
+  counts links apart from problems and lists them last ([summary](phases/04-vscode/summary.md) decision 4). Trigger: a real dangling
+  link that the list hides, or a second consumer of the report that cannot take that line.
 - **`amended-by` as a reference key**, from Phase 01. It is a facet today. Trigger: a decision to extend ADR-016 D7's list.
 
 ## Key documents
