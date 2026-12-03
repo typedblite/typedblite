@@ -187,4 +187,5 @@ The standard's gate, with a schema change, a behaviour change to `graph.node.del
       *Evidence:* Written: goal, built, exit evidence, decisions, measurements, differences, handoff to Phase 04.
 - [x] The feature document's Phase Plan row becomes `Complete` and links the summary; Deferred is updated
       *Evidence:* Row is Complete (pending merge), links the summary.
-- [ ] Merged into `feat/doc-ingest`, and the phase branch deleted
+- [x] Merged into `feat/doc-ingest`, and the phase branch deleted
+      *Evidence:* PR #176 merged 2026-12-03 after CI run 47138629156 and PR title run 47138635456 passed; phase branch deleted.

@@ -7,7 +7,7 @@ phase: 03-graph
 
 # Phase 03 — The graph: Summary
 
-**Closed:** 2026-12-03 (build, local gate and CI; the merge into `feat/doc-ingest` follows) ·
+**Closed:** 2026-12-03 (build, local gate, CI and the merge, PR #176) ·
 **Branch:** `phase/doc-ingest/03-graph` · **Checklist:** [checklist.md](checklist.md)
 
 ## Goal

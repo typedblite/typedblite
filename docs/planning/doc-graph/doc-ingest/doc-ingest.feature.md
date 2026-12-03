@@ -222,7 +222,7 @@ packaged `.vsix` and reads the report back; it does not assert pixels.
 | 00 | [Scope, accept ADR-016, answer the open questions, re-verify the table above](phases/00-scope-and-adr/summary.md) | Complete (2026-12-02) | |
 | 01 | [Extraction: front matter, header fallback, kind, id, references, links; the sweep over `docs/`](phases/01-extraction/summary.md) | Complete (2026-12-02), pending CI and merge | [summary](phases/01-extraction/summary.md) |
 | 02 | The ingest, documents only: folder and file, report, update and retire, the document `revision` and `document.update`, `document.list`, all five transports | Complete (2026-12-03), merged in #175 | [summary](phases/02-ingest/summary.md) |
-| 03 | The graph: node facets, edge labels, `graph.node.update`, `graph.edge.delete`, the cascade, `graph.list`, the projection, replication | Complete (2026-12-03), pending merge | [summary](phases/03-graph/summary.md) |
+| 03 | The graph: node facets, edge labels, `graph.node.update`, `graph.edge.delete`, the cascade, `graph.list`, the projection, replication | Complete (2026-12-03), merged in #176 | [summary](phases/03-graph/summary.md) |
 | 04 | VS Code: the data-store client, the palette command, the Explorer context menu, the report | Not started | |
 | 05 | Packaging (the data-store in the `.vsix`), e2e, docs | Not started | |
 
