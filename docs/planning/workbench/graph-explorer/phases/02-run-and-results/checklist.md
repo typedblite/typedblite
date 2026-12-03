@@ -26,14 +26,19 @@ it, the engine host answers with structure (ADR-017 D4), which Phase 04's graph 
 
 ## The host answers with structure (ADR-017 D4)
 
-- [ ] `Session.run` takes `{ structured: true }` and answers `cells` beside `rows`: each cell's kind, type, iid and, for an
+- [x] `Session.run` takes `{ structured: true }` and answers `cells` beside `rows`: each cell's kind, type, iid and, for an
       attribute or value, its value; `rows` is unchanged
-- [ ] **Opt-in, so nothing else changes:** without the option the answer is byte-identical to before. The notebook's, the debugger's
-      and the engine host's existing tests pass **unchanged** (no edit to any existing test)
-- [ ] `session.run` on the host takes `structured` and passes it through, on every transport; the operation's `inputSchema` and
+      *Evidence:* session.ts: Cell, CellRow, RunOptions; cellsOf adds `cells` only when asked. libs/session/test/structured.test.ts (7 specs).
+- [x] **Opt-in, so nothing else changes:** without the option the answer is byte-identical to before. The notebook's, the debugger's
+      and the engine host's existing tests pass **unchanged**, with one exception made by the change itself: the operation-schema
+      agreement test lists an example value for every declared input, so `structured` is added to `session.run`'s example
+      *Evidence:* Session, host, notebook, debugger and extension suites pass (129, 71, 68, 244, 114); the one edited line is session.run's example in operations.test.ts.
+- [x] `session.run` on the host takes `structured` and passes it through, on every transport; the operation's `inputSchema` and
       README name it
-- [ ] Specs over every kind of cell (entity, relation, attribute, value, type), over a row that mixes them, and over a write that
+      *Evidence:* commands.ts, handlers.ts, operations.ts (validate: boolean or 'true'/'false', refused otherwise; inputSchema); both READMEs; apps/engine-host/test/structured.test.ts.
+- [x] Specs over every kind of cell (entity, relation, attribute, value, type), over a row that mixes them, and over a write that
       answers rows; *Checked to fail:* a spec that stops carrying the iid or the attribute's type fails by name
+      *Evidence:* Entity, relation, attribute, value, type, a mixed row, a write, a refusal. Mutations killed by name: dropping the iid, and the attribute's type.
 
 ## The results model (pure, ADR-017 D7)
 

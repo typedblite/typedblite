@@ -23,6 +23,17 @@ const answer = await session.run('match $p isa person, has name $n; select $n;')
 await session.close();
 ```
 
+**Cells with their structure.** `rows` holds every cell as a string, which loses what a client that draws or links an answer needs: an
+attribute's type, a thing's iid. `run(source, { structured: true })` also answers `cells`, one entry for each row:
+
+```ts
+await session.run('match $p isa person, has name $n; select $p, $n;', { structured: true });
+// { kind: 'rows', rows: [...],
+//   cells: [{ p: { kind: 'entity', type: 'person', iid: '0x1e…' }, n: { kind: 'attribute', type: 'name', value: 'Ada' } }], ... }
+```
+
+Without the option `cells` is absent and the answer is what it always was. The `iid` is what `match $x iid 0x1e…` matches.
+
 ## What it provides
 
 - **`Session`**: `run`, `begin`, `commit`, `rollback`, `restart`, `close`, `schema()`, and `location`, `mode`,
