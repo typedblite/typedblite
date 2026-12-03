@@ -150,12 +150,14 @@ The standard's gate, with a new library and a new dependency edge, so **from a c
       *Evidence:* *Evidence:* with `CI=true`: 98.02% statements, 94.71% branches, 100% functions, 99.64% lines; no exclusions beyond the shared config.
 - [x] 🔴 The conformance run is unchanged at **1742 of 1756**
       *Evidence:* *Evidence:* baseline.json sums to 1742; the gate's report card passed; `git diff main` is empty for libs/conformance, libs/runtime and libs/language.
-- [ ] CI dispatched on the phase branch passes on every required leg, Windows included
+- [x] CI dispatched on the phase branch passes on every required leg, Windows included
+      *Evidence:* *Evidence:* CI run 47041769429 on `phase/doc-ingest/01-extraction` succeeded on every job, Windows gate and clean room included; PR title run 47041773214 succeeded.
 - [x] `summary.md`: the goal, the scope, what was built, the exit evidence, the decisions above, the handoff to Phase 02
       *Evidence:* *Evidence:* completed, with the exit evidence, measurements, what differed and the Phase 02 handoff.
 - [x] The feature document's Phase Plan row becomes `Complete` and links the summary; Deferred is updated
       *Evidence:* *Evidence:* row 01 links the summary (marked Complete, pending CI and merge); three Deferred entries added.
-- [ ] Merged into `feat/doc-ingest`, and the phase branch deleted
+- [x] Merged into `feat/doc-ingest`, and the phase branch deleted
+      *Evidence:* *Evidence:* PR #171 merged as `ad5cd4f` (merge commit); local and remote phase branch deleted.
 
 ## Out of scope
 
