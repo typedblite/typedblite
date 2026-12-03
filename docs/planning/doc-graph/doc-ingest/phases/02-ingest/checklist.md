@@ -134,8 +134,9 @@ model for the layout either way.
       title, kind, path, body, and the **sets** of facets and tags (ADR-016 D12). A second run of the same ingest therefore changes
       **no revision** and the report says `unchanged`
       *Evidence:* IngestDocumentationHandler decides identical by the document store's own revision digest over title, kind, path, body and the sets of facets and tags, and dispatches nothing for it. Spec: a second run issues zero write commands, reports unchanged, and leaves the revision; a changed file is one UpdateDocumentCommand (generation 2) and its neighbour keeps its revision; a facet change counts as a change. Real binary on a copy of docs/: 126 added, then 0 added 0 updated 126 unchanged.
-- [ ] **A single file** replaces that document and sweeps nothing. **A folder** also **retires** each stored document whose `path`
+- [x] **A single file** replaces that document and sweeps nothing. **A folder** also **retires** each stored document whose `path`
       is under the folder and which is no longer on disk (`document.remove`), and **touches nothing outside the folder**
+      *Evidence:* A file ingest retires nothing, except a stored document at the same path under a different id (a changed kind): two specs. A folder retires stored documents under it that the run did not produce, and nothing outside it, including the look-alike docs/ab next to docs/a. A file that was unreadable and anything under an excluded directory is not retired.
 - [ ] **The known set** for resolving references and links is the documents **stored** (`document.list`) joined with those in
       this run, so a single-file ingest can resolve to documents ingested earlier. A reference or link that matches **none or
       several** is in the report and draws no edge (there are no edges yet)
