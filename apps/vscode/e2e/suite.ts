@@ -24,6 +24,26 @@ async function open(name: string): Promise<vscode.TextDocument> {
 /** The explorer state without whether its schema is out of date, for cases about something else. */
 const core = (state: object): object => Object.fromEntries(Object.entries(state).filter(([key]) => key !== 'schemaStale'));
 
+/**
+ * Puts the cursor somewhere and waits until it stays there. Setting `editor.selection` is applied here at once and sent to the
+ * window, which echoes it back; under load the echo of an earlier assignment can arrive after a later one and put the cursor
+ * back, so a command that reads the cursor right away reads the old place (seen as a Run on the wrong statement).
+ */
+async function placeCursor(editor: vscode.TextEditor, line: number, character: number): Promise<void> {
+  const wanted = new vscode.Selection(line, character, line, character);
+  editor.selection = wanted;
+  let steady = 0;
+  for (let waited = 0; steady < 5; waited += 40) {
+    if (waited > 10_000) throw new Error(`the cursor did not settle on ${line}:${character}`);
+    await new Promise((done) => setTimeout(done, 40));
+    if (editor.selection.isEqual(wanted)) steady += 1;
+    else {
+      steady = 0;
+      editor.selection = wanted;
+    }
+  }
+}
+
 /** Diagnostics arrive asynchronously, after the server has built the document. */
 async function diagnosticsOf(uri: vscode.Uri, timeout = 20_000): Promise<vscode.Diagnostic[]> {
   const started = Date.now();
@@ -809,11 +829,11 @@ const cases: Record<string, () => Promise<void>> = {
 
     // Run with the cursor in each statement, the way Ctrl+Enter does.
     for (const line of [0, 4]) {
-      editor.selection = new vscode.Selection(line, 1, line, 1);
+      await placeCursor(editor, line, 1);
       await vscode.commands.executeCommand('typedblite.explorer.run');
       assert.equal((await snapshot()).model?.state, 'ok', `statement on line ${line} ran`);
     }
-    editor.selection = new vscode.Selection(6, 3, 6, 3);
+    await placeCursor(editor, 6, 3);
     await vscode.commands.executeCommand('typedblite.explorer.run');
     const after = await snapshot();
     assert.equal(after.panelOpen, true, 'the results panel opened');

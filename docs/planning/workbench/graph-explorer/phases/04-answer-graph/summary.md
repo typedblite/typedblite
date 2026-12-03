@@ -41,6 +41,13 @@ structured `cells` (Phase 02) carry everything it needs, and nothing under `libs
 7. **The results panel's bundle now carries Cytoscape** (about 1 MB unminified), as the schema panel's already does. Phase 07 measures
    the packaged size.
 
+8. **A flake in Phase 02's e2e case, found by the gate and fixed.** The case set `editor.selection` and ran at once. Setting it is
+   applied in the extension host and sent to the window, which echoes it back; under load an echo of an earlier assignment can arrive
+   after a later one and put the cursor back, so Run read the old place and ran the wrong statement (it failed in the gate, and in one
+   of two runs with 48 busy loops competing for the CPU, and never in five quiet runs). `placeCursor` in `e2e/suite.ts` sets the
+   cursor and waits until it stays there; three runs under the same load then passed. Not a product bug: a person's cursor is
+   the real one.
+
 ## Not done, and why
 
 - **Pixels, the real click and the typed key** are not reachable from the extension API; what each does is asserted through the
