@@ -127,8 +127,9 @@ model for the layout either way.
 
 ## `documentation.ingest` (application)
 
-- [ ] **The descriptor**, `documentation.ingest` with one `path` (Q1), `validate`d, one operation on every transport. It is a
+- [x] **The descriptor**, `documentation.ingest` with one `path` (Q1), `validate`d, one operation on every transport. It is a
       **write**, so the MCP read-only tier does not list it
+      *Evidence:* createDocIngestToolOperations: kind command, validate refuses a missing, blank or non-string path (INVALID_INPUT, exit 2, not echoed), the schema agrees with validate. data-store lists it on every transport (14 operations); mcp.spec asserts it is in the write tier and not the read tier, and marking it a query turned 5 specs red.
 - [ ] **A new document is added; a changed one is updated in place; an identical one is not written at all.** Identical means
       title, kind, path, body, and the **sets** of facets and tags (ADR-016 D12). A second run of the same ingest therefore changes
       **no revision** and the report says `unchanged`
