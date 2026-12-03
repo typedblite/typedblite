@@ -27,6 +27,7 @@ import {
   STATE_COMMAND,
 } from './constants.js';
 import { newNonce, panelHtml } from './panel-html.js';
+import { registerSchemaView, type SchemaSnapshotState } from './schema-view.js';
 
 /** What `typedblite.explorer.state` answers: the store's state, and what the results panel was last sent and is showing. */
 export interface ExplorerSnapshot {
@@ -34,6 +35,7 @@ export interface ExplorerSnapshot {
   readonly model: ResultsModel | undefined;
   readonly view: ResultsView;
   readonly panelOpen: boolean;
+  readonly schema: SchemaSnapshotState;
 }
 
 /** A store to open, given without a dialog: for a script, a test, or another extension. */
@@ -201,6 +203,8 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
     },
   };
 
+  const schemaState = registerSchemaView(context, session);
+
   context.subscriptions.push(
     status,
     { dispose: session.onDidChange(paintStatus) },
@@ -214,7 +218,7 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
     vscode.commands.registerCommand(COMMIT_COMMAND, () => control('commit')),
     vscode.commands.registerCommand(ROLLBACK_COMMAND, () => control('rollback')),
     vscode.commands.registerCommand(MENU_COMMAND, menu),
-    vscode.commands.registerCommand(STATE_COMMAND, (): ExplorerSnapshot => ({ state: session.state, model, view, panelOpen: panel !== undefined })),
+    vscode.commands.registerCommand(STATE_COMMAND, (): ExplorerSnapshot => ({ state: session.state, model, view, panelOpen: panel !== undefined, schema: schemaState() })),
   );
   return session;
 }

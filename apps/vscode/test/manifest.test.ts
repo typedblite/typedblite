@@ -169,6 +169,8 @@ describe('the manifest agrees with langium-config.json', () => {
       explorer.COMMIT_COMMAND,
       explorer.ROLLBACK_COMMAND,
       explorer.MENU_COMMAND,
+      explorer.SCHEMA_REFRESH_COMMAND,
+      explorer.SCHEMA_GRAPH_COMMAND,
       explorer.STATE_COMMAND,
       RESTART_COMMAND,
       OPEN_STORE_COMMAND,
@@ -298,9 +300,38 @@ describe('the graph explorer (Phase 02)', () => {
   });
 
   it('never imports the host, the runtime or the session package (invariant 5)', () => {
-    for (const file of ['register.ts', 'panel-html.ts', 'constants.ts', 'webview/panel.ts']) {
+    for (const file of ['register.ts', 'panel-html.ts', 'constants.ts', 'schema-view.ts', 'webview/panel.ts', 'webview/schema-graph.ts']) {
       const text = readFileSync(resolve(APP, 'src/explorer', file), 'utf8');
       expect(text).not.toMatch(/from '@typedblite\/(runtime|session|node-host|engine-host)/);
     }
+  });
+});
+
+describe('the graph explorer’s schema view (Phase 03)', () => {
+  const contributes = manifest.contributes;
+  const palette = contributes.menus.commandPalette as { command: string; when?: string }[];
+
+  it('shows a view in the Explorer sidebar only while a store is open, so nothing activates the extension for it', () => {
+    expect(contributes.views.explorer).toEqual([{ id: explorer.SCHEMA_VIEW, name: 'TypeDBLite Schema', when: `${explorer.STORE_OPEN_CONTEXT}` }]);
+  });
+
+  it('puts Refresh and Show the Graph on the view’s title, and in the palette only with a store open', () => {
+    const titled = (contributes.menus['view/title'] as { command: string; when: string }[]).filter((entry) => entry.when === `view == ${explorer.SCHEMA_VIEW}`);
+    expect(titled.map((entry) => entry.command)).toEqual([explorer.SCHEMA_REFRESH_COMMAND, explorer.SCHEMA_GRAPH_COMMAND]);
+    for (const command of [explorer.SCHEMA_REFRESH_COMMAND, explorer.SCHEMA_GRAPH_COMMAND]) {
+      expect(palette.find((entry) => entry.command === command)?.when).toBe(explorer.STORE_OPEN_CONTEXT);
+    }
+  });
+
+  it('ships the schema panel’s script, with Cytoscape inside it, where the extension looks for it', () => {
+    const script = resolve(APP, 'out/explorer/schema-graph.js');
+    expect(existsSync(script)).toBe(true);
+    expect(readFileSync(script, 'utf8')).toContain('cytoscape');
+    expect(readFileSync(resolve(APP, 'src/explorer/schema-view.ts'), 'utf8')).toContain("'schema-graph.js'");
+  });
+
+  it('declares Cytoscape, which the bundle carries, so the .vsix needs no node_modules', () => {
+    expect(manifest.devDependencies.cytoscape).toMatch(/^~3\./);
+    expect(manifest.dependencies?.cytoscape).toBeUndefined();
   });
 });

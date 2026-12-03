@@ -11,3 +11,10 @@ export const MENU_COMMAND = 'typedblite.explorer.menu';
 
 export const PANEL_TYPE = 'typedblite.explorer.results';
 export const ROW_LIMIT_SETTING = 'typedblite.explorer.rowLimit';
+
+export const SCHEMA_VIEW = 'typedblite.explorer.schema';
+export const SCHEMA_REFRESH_COMMAND = 'typedblite.explorer.schema.refresh';
+export const SCHEMA_GRAPH_COMMAND = 'typedblite.explorer.schema.graph';
+export const SCHEMA_PANEL_TYPE = 'typedblite.explorer.schemaGraph';
+/** A context key: whether a store is open, for the view's welcome text and its title buttons. */
+export const STORE_OPEN_CONTEXT = 'typedblite.explorer.storeOpen';

@@ -21,6 +21,9 @@ async function open(name: string): Promise<vscode.TextDocument> {
   return document;
 }
 
+/** The explorer state without whether its schema is out of date, for cases about something else. */
+const core = <T extends { schemaStale?: boolean }>({ schemaStale: _stale, ...rest }: T) => rest;
+
 /** Diagnostics arrive asynchronously, after the server has built the document. */
 async function diagnosticsOf(uri: vscode.Uri, timeout = 20_000): Promise<vscode.Diagnostic[]> {
   const started = Date.now();
@@ -797,7 +800,7 @@ const cases: Record<string, () => Promise<void>> = {
     await vscode.commands.executeCommand('typedblite.explorer.closeStore');
     assert.equal((await snapshot()).state.open, false);
     await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
-    assert.deepEqual((await snapshot()).state, { open: true, location: ':memory:', mode: 'auto', uncommitted: false });
+    assert.deepEqual(core((await snapshot()).state), { open: true, location: ':memory:', mode: 'auto', uncommitted: false });
 
     // One Run lens on each statement, found by the host.
     const lenses = (await vscode.commands.executeCommand<vscode.CodeLens[]>('vscode.executeCodeLensProvider', document.uri)) ?? [];
@@ -844,12 +847,12 @@ const cases: Record<string, () => Promise<void>> = {
     assert.equal((await snapshot()).state.mode, 'auto');
 
     await vscode.commands.executeCommand('typedblite.explorer.begin');
-    assert.deepEqual((await snapshot()).state, { open: true, location: ':memory:', mode: 'manual', uncommitted: false });
+    assert.deepEqual(core((await snapshot()).state), { open: true, location: ':memory:', mode: 'manual', uncommitted: false });
     await run('insert $p isa xperson, has xname "Rolled";');
     assert.equal((await snapshot()).state.uncommitted, true, 'the status bar marks a transaction that holds a write');
     assert.deepEqual(await names(), ['Rolled'], 'inside the transaction the write is visible');
     await vscode.commands.executeCommand('typedblite.explorer.rollback');
-    assert.deepEqual((await snapshot()).state, { open: true, location: ':memory:', mode: 'auto', uncommitted: false });
+    assert.deepEqual(core((await snapshot()).state), { open: true, location: ':memory:', mode: 'auto', uncommitted: false });
     assert.deepEqual(await names(), [], 'after Rollback it is gone');
 
     await vscode.commands.executeCommand('typedblite.explorer.begin');
@@ -857,6 +860,95 @@ const cases: Record<string, () => Promise<void>> = {
     await vscode.commands.executeCommand('typedblite.explorer.commit');
     assert.deepEqual(await names(), ['Kept'], 'after Commit it is there');
     await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
+  async 'the explorer shows the schema of the open store as a tree and a graph of declared edges, and reloads it only when asked'() {
+    interface TreeItem {
+      id: string;
+      label: string;
+      kind: string;
+      description?: string;
+      children: TreeItem[];
+    }
+    interface Snapshot {
+      state: { open: boolean; schemaStale: boolean };
+      schema: { tree: TreeItem[]; graph: { nodes: { id: string; kind: string }[]; edges: { id: string; kind: string }[] }; stale: boolean; graphPanelOpen: boolean; loads: number };
+    }
+    const snapshot = () => vscode.commands.executeCommand<Snapshot>('typedblite.explorer.state');
+    const run = (statement: string) => vscode.commands.executeCommand('typedblite.explorer.run', statement);
+    const labels = (items: TreeItem[]): string[] => items.flatMap((item) => [item.label, ...labels(item.children)]);
+    /** Opening a store reads its schema once, asynchronously: wait for that read before looking. */
+    const until = async (done: (s: Snapshot) => boolean, what: string) => {
+      for (let i = 0; i < 200; i++) {
+        const s = await snapshot();
+        if (done(s)) return s;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert.fail(what);
+    };
+
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    assert.deepEqual((await snapshot()).schema.tree, [], 'no store, no tree');
+    // The count is the extension's lifetime, so the earlier cases' stores are already in it.
+    const base = (await snapshot()).schema.loads;
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    const opened = await until((s) => s.schema.loads === base + 1, 'opening a store reads its schema');
+    assert.deepEqual(opened.schema.tree, [], 'an empty store has an empty tree');
+
+    // A define marks the view out of date and does not reload it (ADR-017 D3).
+    await run(`define
+      attribute name value string;
+      attribute nick sub name;
+      attribute since value integer;
+      entity person @abstract, owns name @key, plays employment:employee;
+      entity employee sub person, owns nick;
+      entity company, owns name, plays employment:employer;
+      relation employment, relates employee, relates employer, owns since;`);
+    const stale = await snapshot();
+    assert.equal(stale.schema.stale, true);
+    assert.equal(stale.schema.loads, base + 1, 'nothing read the schema again');
+    assert.deepEqual(stale.schema.tree, [], 'the view still shows what it was given');
+
+    // Refresh reads it: the tree, and the graph with the declared edges and no inherited ones.
+    await vscode.commands.executeCommand('typedblite.explorer.schema.refresh');
+    const fresh = await snapshot();
+    assert.equal(fresh.schema.stale, false);
+    assert.equal(fresh.schema.loads, base + 2);
+    assert.deepEqual(fresh.schema.tree.map((group) => group.label), ['Entities', 'Relations', 'Attributes']);
+    assert.deepEqual([...new Set(labels(fresh.schema.tree))].filter((label) => ['person', 'employee', 'employment', 'company', 'nick'].includes(label)).sort(), ['company', 'employee', 'employment', 'nick', 'person']);
+    const employeeUnderPerson = fresh.schema.tree[0]!.children.find((type) => type.label === 'person')!.children.some((child) => child.kind === 'entity' && child.label === 'employee');
+    assert.ok(employeeUnderPerson, 'a subtype is nested under its parent');
+    assert.deepEqual(
+      fresh.schema.graph.edges.map((edge) => edge.id).sort(),
+      [
+        'owns:company>name', 'owns:employee>nick', 'owns:employment>since', 'owns:person>name',
+        'plays:company>employment:employer', 'plays:person>employment:employee',
+        'relates:employment>employment:employee', 'relates:employment>employment:employer',
+        'sub:employee>person', 'sub:nick>name',
+      ].sort(),
+      'exactly the declared edges',
+    );
+    assert.ok(!fresh.schema.graph.edges.some((edge) => edge.id === 'owns:employee>name'), 'the subtype does not own what its parent does');
+
+    // The graph panel opens on the same data.
+    assert.equal(fresh.schema.graphPanelOpen, false);
+    await vscode.commands.executeCommand('typedblite.explorer.schema.graph');
+    assert.equal((await snapshot()).schema.graphPanelOpen, true, 'the schema graph panel opened');
+
+    // A Rollback that undoes a define the view had already shown makes it out of date again.
+    await vscode.commands.executeCommand('typedblite.explorer.begin');
+    await run('define entity ghost;');
+    await vscode.commands.executeCommand('typedblite.explorer.schema.refresh');
+    assert.ok(labels((await snapshot()).schema.tree).includes('ghost'));
+    await vscode.commands.executeCommand('typedblite.explorer.rollback');
+    assert.equal((await snapshot()).schema.stale, true);
+    await vscode.commands.executeCommand('typedblite.explorer.schema.refresh');
+    assert.ok(!labels((await snapshot()).schema.tree).includes('ghost'), 'after Rollback and Refresh it is gone');
+
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    const closed = await snapshot();
+    assert.deepEqual(closed.schema.tree, []);
+    assert.deepEqual(closed.schema.graph, { nodes: [], edges: [] });
   },
 
   // Last, because it deletes a file from the workspace.

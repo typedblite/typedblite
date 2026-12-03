@@ -40,6 +40,12 @@ export default defineConfig({
         // The script that runs inside the panel's webview: a browser, not this runner. It paints `renderResults` (tested) and posts
         // the tab chosen; the message it posts is `isFromPanel`'s (tested).
         'src/explorer/webview/panel.ts',
+        // The schema half: the tree view, the graph panel and the commands are `vscode.window` calls; what they show is `schemaTree`
+        // and `schemaGraph` (libs/explorer, tested against a real host's snapshot), and the page is `schemaPanelHtml`, tested here.
+        // `e2e/suite.ts` runs the commands and reads what the view and the panel were given.
+        'src/explorer/schema-view.ts',
+        // Cytoscape's script inside the schema panel's webview: a browser. It draws the graph it is sent (asserted through the state).
+        'src/explorer/webview/schema-graph.ts',
       ],
     },
   },
