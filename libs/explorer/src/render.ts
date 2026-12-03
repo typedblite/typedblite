@@ -1,3 +1,4 @@
+import type { ThingDetail } from './detail.js';
 import type { ResultsModel, ResultsView } from './results.js';
 
 /** The characters HTML gives meaning to. A value from a store is data and must never become markup. */
@@ -26,8 +27,8 @@ function graphHtml(model: ResultsModel): string {
   return (
     `<div class="graph-bar"><input id="graph-search" type="search" placeholder="Search by iid, value, type or label" aria-label="Search the graph">` +
     `<span class="graph-count">${graph.nodes.length} node(s), ${graph.edges.length} edge(s)${hidden}</span></div>` +
-    '<div id="graph-host"></div>' +
-    '<p class="legend">Rounded rectangle: entity. Diamond: relation. Ellipse: attribute. An edge is drawn only where a row of the answer states it; click a node to highlight what it is joined to.</p>'
+    '<div class="graph-body"><div id="graph-host"></div><aside id="detail" class="detail" hidden></aside></div>' +
+    '<p class="legend">Rounded rectangle: entity. Diamond: relation. Ellipse: attribute. An edge is drawn only where a row of the answer states it; click a node to highlight what it is joined to; right-click it to load more, double-click it for its detail.</p>'
   );
 }
 
@@ -46,4 +47,17 @@ export function renderResults(model: ResultsModel, view: ResultsView): string {
           ? graphHtml(model)
           : `<pre class="raw">${escapeHtml(model.raw)}</pre>`;
   return `<nav class="tabs">${tabs}</nav><section class="view view-${view}">${body}</section>`;
+}
+
+/** One thing's detail, as HTML: what it is, what it owns, the relations it plays in and, for a relation, its players. Escaped. */
+export function renderDetail(detail: ThingDetail): string {
+  const list = (items: readonly string[], empty: string): string => (items.length === 0 ? `<p class="empty">${empty}</p>` : `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`);
+  const players = detail.kind === 'relation' ? `<h4>Players</h4>${list(detail.players.map((p) => `${p.role}: ${p.type} ${p.iid}`), 'No players.')}` : '';
+  const more = detail.truncated ? '<p class="more">More exist than are listed (the row limit).</p>' : '';
+  return (
+    `<h3>${escapeHtml(detail.type)}</h3><p class="iid">${escapeHtml(detail.kind)} ${escapeHtml(detail.iid)}</p>` +
+    `<h4>Attributes</h4>${list(detail.attributes.map((a) => `${a.type}: ${a.value}`), 'No attributes.')}` +
+    `<h4>Plays in</h4>${list(detail.playsIn.map((r) => `${r.role} in ${r.relation} ${r.iid}`), 'Plays in no relation.')}` +
+    `${players}${more}`
+  );
 }

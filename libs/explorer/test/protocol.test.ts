@@ -34,3 +34,24 @@ describe('what the schema graph panel may post', () => {
     for (const message of [undefined, null, 'ready', {}, { type: 'view', view: 'log' }, { type: 'run', statement: 'x' }]) expect(isFromSchemaPanel(message)).toBe(false);
   });
 });
+
+describe('what the panel may post to explore', () => {
+  it('accepts an expansion of a kind and a scope it knows, and a detail', () => {
+    for (const what of ['attributes', 'relations', 'links']) for (const scope of ['node', 'type']) expect(isFromPanel({ type: 'expand', id: '0x1', what, scope })).toBe(true);
+    expect(isFromPanel({ type: 'detail', id: '0x1' })).toBe(true);
+  });
+
+  it('refuses an expansion that names something else, and one with no node', () => {
+    for (const message of [
+      { type: 'expand', id: '0x1', what: 'everything', scope: 'node' },
+      { type: 'expand', id: '0x1', what: 'attributes', scope: 'all' },
+      { type: 'expand', what: 'attributes', scope: 'node' },
+      { type: 'expand', id: 7, what: 'attributes', scope: 'node' },
+      { type: 'expand', id: 'x'.repeat(MAX_SEARCH_LENGTH + 1), what: 'attributes', scope: 'node' },
+      { type: 'detail' },
+      { type: 'detail', id: null },
+    ]) {
+      expect(isFromPanel(message)).toBe(false);
+    }
+  });
+});

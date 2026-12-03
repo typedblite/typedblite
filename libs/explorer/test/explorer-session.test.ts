@@ -256,3 +256,63 @@ describe('the schema', () => {
     expect(quiet.state.schemaStale).toBe(false);
   });
 });
+
+describe('expanding', () => {
+  const graphOf = (kind: 'entity' | 'attribute') => ({
+    nodes: [kind === 'entity' ? { id: '0x1', kind, type: 'person', label: 'person', iid: '0x1' } : { id: 'attribute:name:Ada', kind, type: 'name', label: 'Ada', value: 'Ada' }],
+    edges: [],
+    hiddenNodes: 0,
+  });
+  const model = (kind: 'entity' | 'attribute' = 'entity') => ({ state: 'rows' as const, statement: 'match …', log: ['match …'], graph: graphOf(kind), raw: '{}' });
+  const open = async (answer: (call: Call) => unknown) => {
+    const { host, calls } = fakeHost(answer);
+    const session = new ExplorerSession(host);
+    await session.open({ kind: 'memory' });
+    return { session, calls };
+  };
+
+  it('says so, and runs nothing, for a node that is not in the graph', async () => {
+    const { session, calls } = await open(answers(rows));
+    const out = await session.expand(model(), { id: '0xnope', what: 'attributes', scope: 'node' });
+    expect(out.log.at(-1)).toBe('Expand: that node is not in the graph.');
+    expect(calls.map((c) => c.operation)).toEqual(['session.open']);
+  });
+
+  it('refuses an attribute, in the Log, and runs nothing', async () => {
+    const { session, calls } = await open(answers(rows));
+    const out = await session.expand(model('attribute'), { id: 'attribute:name:Ada', what: 'attributes', scope: 'node' });
+    expect(out.log.at(-1)).toMatch(/^Refused: An attribute has nothing to expand/);
+    expect(calls.map((c) => c.operation)).toEqual(['session.open']);
+  });
+
+  it('shows the host’s refusal of the query and leaves the graph as it was', async () => {
+    const refused: RunResult = { kind: 'refused', reason: 'engine', message: 'no such thing', diagnostics: [] };
+    const { session } = await open(answers(refused));
+    const before = model();
+    const out = await session.expand(before, { id: '0x1', what: 'attributes', scope: 'node' });
+    expect(out.graph).toEqual(before.graph);
+    expect(out.log.at(-1)).toBe('Refused (engine): no such thing');
+  });
+
+  it('runs the statement it logs, as a structured read', async () => {
+    const { session, calls } = await open(answers({ kind: 'rows', rows: [], cells: [], diagnostics: [] }));
+    const out = await session.expand(model(), { id: '0x1', what: 'relations', scope: 'node' });
+    const ran = calls.at(-1)!;
+    expect(ran.operation).toBe('session.run');
+    expect(ran.input).toMatchObject({ structured: true, statement: 'match $x iid 0x1; $r links ($role: $x); select $x, $r, $role; limit 101;' });
+    expect(out.log).toContain(ran.input['statement']);
+    expect(out.log.at(-1)).toBe('0 new node(s), 0 new edge(s)');
+  });
+
+  it('opens no transaction and marks nothing uncommitted', async () => {
+    const { session, calls } = await open(answers({ kind: 'rows', rows: [], cells: [], diagnostics: [] }));
+    await session.begin();
+    await session.expand(model(), { id: '0x1', what: 'attributes', scope: 'node' });
+    expect(calls.map((c) => c.operation).filter((o) => o !== 'session.run')).toEqual(['session.open', 'session.begin']);
+    expect(session.state.uncommitted).toBe(false);
+  });
+
+  it('refuses with no store open', async () => {
+    await expect(new ExplorerSession(fakeHost().host).expand(model(), { id: '0x1', what: 'attributes', scope: 'node' })).rejects.toBeInstanceOf(NoStoreError);
+  });
+});
