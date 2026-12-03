@@ -96,11 +96,13 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
 CLAUDE.md asks for the `nx-generate` skill when scaffolding. The sibling `libs/graph-store/{application,infrastructure}` is the
 model for the layout either way.
 
-- [ ] `libs/doc-ingest/application` (`doc-ingest-application`, tags `scope:doc-ingest`, `type:application`) and
+- [x] `libs/doc-ingest/application` (`doc-ingest-application`, tags `scope:doc-ingest`, `type:application`) and
       `libs/doc-ingest/infrastructure` (`doc-ingest-infrastructure`, `type:infrastructure`): package files, tsconfigs, vitest
       config, LICENSE, README, `.gitignore` (so `out/` is not committed again), at the bundle's version
-- [ ] Registered in the four places a published library is (`nx.json`, `tools/publishable.mjs`, `tsconfig.base.json`, root
+      *Evidence:* Both libraries exist with package.json, tsconfigs, vitest config, LICENSE, README and .gitignore at 0.3.4, scaffolded from the graph-store siblings (nx-generate was not used: no generator knows this repository's layout, as in Phase 01). Both build.
+- [x] Registered in the four places a published library is (`nx.json`, `tools/publishable.mjs`, `tsconfig.base.json`, root
       `workspaces`) plus `package-lock.json`; `npm run check-packages` passes; listed in the README and AGENTS.md
+      *Evidence:* nx.json release.projects, tools/publishable.mjs, tsconfig.base.json paths and (already, via libs/doc-ingest/*) workspaces, plus package-lock.json. npm ci --dry-run passes; npm run check-packages: every package ships what it should (17). Listed in README.md and AGENTS.md.
 - [ ] 🔴 **The layering is enforced by a spec, not described:** the application imports no `node:*`, no file system; only the
       infrastructure reads files; the domain gains **no** dependency; the dependencies run one way (infrastructure → application →
       domain, and the application → the document store's application messages). NestJS is allowed in the application and the

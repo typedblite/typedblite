@@ -14,8 +14,10 @@ export const PUBLISHABLE = [
   { project: 'doc-ingest-domain', dir: 'libs/doc-ingest/domain' },
   { project: 'document-store-application', dir: 'libs/document-store/application' },
   { project: 'graph-store-application', dir: 'libs/graph-store/application' },
+  { project: 'doc-ingest-application', dir: 'libs/doc-ingest/application' },
   { project: 'document-store-infrastructure', dir: 'libs/document-store/infrastructure' },
   { project: 'graph-store-infrastructure', dir: 'libs/graph-store/infrastructure' },
+  { project: 'doc-ingest-infrastructure', dir: 'libs/doc-ingest/infrastructure' },
   { project: 'data-store', dir: 'apps/data-store' },
 ];
 
