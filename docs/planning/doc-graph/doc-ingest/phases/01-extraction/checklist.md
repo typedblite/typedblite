@@ -19,7 +19,7 @@ Nothing is written to a store in this phase; the ingest command, the corpus read
 ## Process
 
 - [x] Cut `phase/doc-ingest/01-extraction` from `feat/doc-ingest`
-- [ ] Write this checklist's decisions (below) into the summary as they are taken, not at the end
+- [x] Write this checklist's decisions (below) into the summary as they are taken, not at the end
 
 ## The library exists
 
