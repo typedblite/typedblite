@@ -215,7 +215,7 @@ messages, and asserts the model it reports. Pixel tests are not used.
 | 04 | Answer graph: the graph model, rendering, highlight, search | Complete (2026-12-03), merged in #184 | [summary](phases/04-answer-graph/summary.md) |
 | 05 | Exploring: expansions, browse by type, thing detail, size bounds | Complete (2026-12-03), merged in #185 | [summary](phases/05-exploring/summary.md) |
 | 06 | History, saved queries, export | Complete (2026-12-03), merged in #186 | [summary](phases/06-history-saved-export/summary.md) |
-| 07 | Packaging, the e2e cases that need the finished package, docs | Complete (2026-12-03) | [summary](phases/07-packaging/summary.md) |
+| 07 | Packaging, the e2e cases that need the finished package, docs | Complete (2026-12-03), merged in #187 | [summary](phases/07-packaging/summary.md) |
 
 ## Phase Intent
 
