@@ -28,7 +28,15 @@ export function panelHtml(options: { readonly nonce: string; readonly cspSource:
   .graph-bar { display: flex; gap: 12px; align-items: center; margin: 4px 0 8px; }
   #graph-search { flex: 0 1 320px; padding: 3px 6px; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); }
   .graph-count, .legend { opacity: .8; font-size: 90%; }
-  #graph-host { height: 60vh; min-height: 240px; border: 1px solid var(--vscode-panel-border); }
+  .graph-body { position: relative; display: flex; gap: 8px; min-width: 0; }
+  #graph-host { flex: 1 1 0; min-width: 0; height: 60vh; min-height: 240px; border: 1px solid var(--vscode-panel-border); }
+  .detail { flex: 0 0 280px; max-height: 60vh; overflow: auto; padding: 0 12px; border: 1px solid var(--vscode-panel-border); }
+  .detail h3, .detail h4 { margin: 8px 0 4px; }
+  .detail .iid { opacity: .7; margin: 0; font-family: var(--vscode-editor-font-family); }
+  .detail ul { margin: 0; padding-left: 18px; }
+  .menu { position: absolute; z-index: 5; display: flex; flex-direction: column; background: var(--vscode-menu-background, var(--vscode-editorWidget-background)); color: var(--vscode-menu-foreground, var(--vscode-foreground)); border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border)); box-shadow: 0 2px 8px #0006; }
+  .menu button { background: none; border: none; color: inherit; text-align: left; padding: 4px 12px; cursor: pointer; }
+  .menu button:hover { background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground)); }
 </style>
 </head>
 <body>

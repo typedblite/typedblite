@@ -19,10 +19,21 @@ const widthOf = (label: string): number => Math.max(48, label.length * 7 + 24);
 
 export interface AnswerDrawing {
   focus(focus: GraphFocus | null): void;
+  /** The host element changed size (the detail opened or closed): the canvas follows it. */
+  resize(): void;
   destroy(): void;
 }
 
-export function drawAnswer(host: HTMLElement, graph: AnswerGraph, onSelect: (id: string | null) => void): AnswerDrawing {
+export interface AnswerHandlers {
+  /** A node was clicked, or the background (`null`). */
+  select(id: string | null): void;
+  /** A node was right-clicked, at this place in the host element. */
+  context(id: string, x: number, y: number): void;
+  /** A node was double-clicked. */
+  open(id: string): void;
+}
+
+export function drawAnswer(host: HTMLElement, graph: AnswerGraph, on: AnswerHandlers): AnswerDrawing {
   const text = themeColor('--vscode-foreground', '#cccccc');
   const line = themeColor('--vscode-panel-border', '#808080');
   const fill = themeColor('--vscode-editorWidget-background', '#252526');
@@ -48,9 +59,11 @@ export function drawAnswer(host: HTMLElement, graph: AnswerGraph, onSelect: (id:
     layout: { name: 'cose', animate: false, randomize: false, nodeDimensionsIncludeLabels: true },
   });
   cy.on('tap', (event) => {
-    if (event.target === cy) onSelect(null);
-    else if (event.target.isNode()) onSelect(event.target.id() as string);
+    if (event.target === cy) on.select(null);
+    else if (event.target.isNode()) on.select(event.target.id() as string);
   });
+  cy.on('cxttap', 'node', (event) => on.context(event.target.id() as string, event.renderedPosition.x, event.renderedPosition.y));
+  cy.on('dbltap', 'node', (event) => on.open(event.target.id() as string));
   return {
     focus(focus) {
       cy.elements().removeClass('dim hit');
@@ -59,6 +72,10 @@ export function drawAnswer(host: HTMLElement, graph: AnswerGraph, onSelect: (id:
       const edges = new Set(focus.edges);
       cy.nodes().forEach((node) => void node.addClass(nodes.has(node.id()) ? 'hit' : 'dim'));
       cy.edges().forEach((edge) => void edge.addClass(edges.has(edge.id()) ? 'hit' : 'dim'));
+    },
+    resize() {
+      cy.resize();
+      cy.fit(undefined, 30);
     },
     destroy: () => cy.destroy(),
   };

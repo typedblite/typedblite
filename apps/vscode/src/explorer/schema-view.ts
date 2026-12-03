@@ -58,6 +58,8 @@ export function registerSchemaView(context: vscode.ExtensionContext, session: Ex
       node.id = item.id;
       node.description = item.description;
       node.iconPath = new vscode.ThemeIcon(ICONS[item.kind]);
+      // A type can be browsed; its members and the groups cannot.
+      if (item.kind === 'entity' || item.kind === 'relation' || item.kind === 'attribute') node.contextValue = 'type';
       return node;
     },
   };

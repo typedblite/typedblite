@@ -2,6 +2,8 @@ import * as vscode from 'vscode';
 
 import {
   ExplorerSession,
+  browseStatement,
+  DEFAULT_ROW_LIMIT,
   isFromPanel,
   neighbourhood,
   NoStoreError,
@@ -9,16 +11,22 @@ import {
   statementAt,
   type ExplorerState,
   type GraphFocus,
+  type ExpansionScope,
+  type ExpansionWhat,
   type LocatedStatement,
   type ResultsModel,
   type ResultsView,
   type StoreChoice,
+  type ThingDetail,
   type ToPanel,
 } from '@typedblite/explorer';
 
 import type { HostClient } from '../host/host-client.js';
 import {
   BEGIN_COMMAND,
+  BROWSE_COMMAND,
+  DETAIL_COMMAND,
+  EXPAND_COMMAND,
   CLOSE_STORE_COMMAND,
   COMMIT_COMMAND,
   MENU_COMMAND,
@@ -42,6 +50,8 @@ export interface ExplorerSnapshot {
   readonly view: ResultsView;
   /** What the Graph view highlights now: a clicked node's neighbourhood, or a search's matches. */
   readonly focus: GraphFocus | null;
+  /** The detail open beside the graph, if any. */
+  readonly detail: ThingDetail | null;
   readonly panelOpen: boolean;
   readonly schema: SchemaSnapshotState;
 }
@@ -78,6 +88,14 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
   let model: ResultsModel | undefined;
   let view: ResultsView = 'log';
   let focus: GraphFocus | null = null;
+  let detail: ThingDetail | null = null;
+  /** Expansions and details change the model one after another, never interleaved. */
+  let queue: Promise<unknown> = Promise.resolve();
+  const enqueue = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = queue.then(work, work);
+    queue = next.catch(() => undefined);
+    return next;
+  };
   const post = (message: ToPanel) => void panel?.webview.postMessage(message);
 
   /** The Graph view's highlight is decided here, from the pure functions, and the panel only applies it. */
@@ -97,6 +115,7 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
   function showResults(next: ResultsModel): void {
     model = next;
     focus = null;
+    detail = null;
     if (panel === undefined) {
       panel = vscode.window.createWebviewPanel(PANEL_TYPE, 'TypeDBLite results', { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true }, {
         enableScripts: true,
@@ -110,6 +129,8 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
         if (message.type === 'view') view = message.view;
         else if (message.type === 'select') select(message.id);
         else if (message.type === 'search') search(message.text);
+        else if (message.type === 'expand') void expand(message);
+        else if (message.type === 'detail') void showDetail(message.id);
         else if (model !== undefined) post({ type: 'results', model });
       });
       panel.onDidDispose(() => {
@@ -120,6 +141,38 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
     }
     post({ type: 'results', model: next });
     post({ type: 'view', view });
+    post({ type: 'detail', detail: null });
+  }
+
+  // --- Exploring from a node -----------------------------------------------------------------------------------------------------
+  /** 🔴 A read: `session.expand` runs a `match … select … limit` and joins its answer to the graph; the Log shows the statement. */
+  function expand(request: { id: string; what: ExpansionWhat; scope: ExpansionScope }): Promise<void> {
+    return enqueue(async () => {
+      if (model === undefined) return void vscode.window.showInformationMessage('Run a statement first: there is no graph to expand.');
+      try {
+        model = await session.expand(model, request);
+        post({ type: 'results', model });
+      } catch (error) {
+        if (error instanceof NoStoreError) return void vscode.window.showInformationMessage(error.message);
+        void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+      }
+    });
+  }
+
+  function showDetail(id: string): Promise<void> {
+    return enqueue(async () => {
+      if (model === undefined) return;
+      try {
+        const out = await session.detail(model, id);
+        detail = out.detail ?? null;
+        model = { ...model, log: [...out.log] };
+        post({ type: 'results', model });
+        post({ type: 'detail', detail });
+      } catch (error) {
+        if (error instanceof NoStoreError) return void vscode.window.showInformationMessage(error.message);
+        void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+      }
+    });
   }
 
   // --- The status bar ------------------------------------------------------------------------------------------------------------
@@ -201,6 +254,26 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
     }
   }
 
+  /** Browse the instances of a type: an ordinary run of `match $x isa <type>; select $x; limit N;`, so it is in the Log and can be copied. */
+  async function browse(argument?: unknown): Promise<void> {
+    let type: string | undefined;
+    if (typeof argument === 'string') type = argument;
+    else if (typeof argument === 'object' && argument !== null && typeof (argument as { label?: unknown }).label === 'string') {
+      const item = argument as { label: string; kind?: string };
+      if (item.kind === 'entity' || item.kind === 'relation' || item.kind === 'attribute') type = item.label;
+    }
+    if (type === undefined) {
+      if (!session.state.open && !(await openStore())) return;
+      const snapshot = await session.schema();
+      const pick = await vscode.window.showQuickPick([...snapshot.types, ...snapshot.attributes].sort(), { title: 'Browse the instances of a type' });
+      if (pick === undefined) return;
+      type = pick;
+    }
+    const statement = browseStatement(type, vscode.workspace.getConfiguration().get<number>(ROW_LIMIT_SETTING) ?? DEFAULT_ROW_LIMIT);
+    if (statement === undefined) return void vscode.window.showErrorMessage(`'${type}' is not a type name a statement can carry.`);
+    await run(statement);
+  }
+
   async function control(action: 'begin' | 'commit' | 'rollback'): Promise<void> {
     if (!session.state.open) return void vscode.window.showInformationMessage('No store is open.');
     const outcome = await session[action]();
@@ -247,10 +320,13 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
     vscode.commands.registerCommand(COMMIT_COMMAND, () => control('commit')),
     vscode.commands.registerCommand(ROLLBACK_COMMAND, () => control('rollback')),
     vscode.commands.registerCommand(MENU_COMMAND, menu),
+    vscode.commands.registerCommand(EXPAND_COMMAND, (request: { id: string; what: ExpansionWhat; scope: ExpansionScope }) => expand(request)),
+    vscode.commands.registerCommand(DETAIL_COMMAND, (id: string) => showDetail(id)),
+    vscode.commands.registerCommand(BROWSE_COMMAND, (argument?: unknown) => browse(argument)),
     // What a click on a node and a typed search do, for a script or a test: the same handlers the panel's messages reach.
     vscode.commands.registerCommand(GRAPH_SELECT_COMMAND, (id: string | null) => select(typeof id === 'string' ? id : null)),
     vscode.commands.registerCommand(GRAPH_SEARCH_COMMAND, (text: string) => search(typeof text === 'string' ? text : '')),
-    vscode.commands.registerCommand(STATE_COMMAND, (): ExplorerSnapshot => ({ state: session.state, model, view, focus, panelOpen: panel !== undefined, schema: schemaState() })),
+    vscode.commands.registerCommand(STATE_COMMAND, (): ExplorerSnapshot => ({ state: session.state, model, view, focus, detail, panelOpen: panel !== undefined, schema: schemaState() })),
   );
   return session;
 }
