@@ -125,7 +125,8 @@ ADR-016 sets the bounds; these are inside them.
 
 - [x] An **empty scalar** (`key:` with nothing after it and no list under it): no facet, or a facet with an empty value
       *Evidence:* *Decision:* no facet, no problem (summary, 'An empty scalar gives no facet'). Specs: `yaml-subset.spec.ts` 'a key with nothing after it and no list' and `facets.spec.ts` 'no facet for an empty scalar, an empty list or an empty item'.
-- [ ] A **duplicate key** in one block: the last wins, or a named problem
+- [x] A **duplicate key** in one block: the last wins, or a named problem
+      *Evidence:* *Decision:* a named problem. Specs: `yaml-subset.spec.ts` 'a key that appears twice' (two cases, one ignoring case).
 - [ ] A **comma inside a quoted item** of an inline list: supported, or malformed
 - [x] The **shape of the output** (`extractDocument`'s result: the document, the references, the links, the problems) and of a problem
       (its type, file, line and detail), since Phase 02's report is built from it

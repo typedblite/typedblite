@@ -30,6 +30,8 @@ Each is inside ADR-016's bounds.
   (label lower-cased, spaces as hyphens, the value text as written). Interpreting a value (a status qualifier, a link list) is
   deferred.
 - **A document must open with its H1 for the header fallback to apply**, and a file with no H1 first has no header block.
+- **A duplicate key is a named problem, not last-wins.** Two `status:` lines in one block make the block malformed (the second
+  line is named, keys compared ignoring case), so the author is told rather than one value silently winning.
 - **The shape of the output.** `extractDocument({ path, markdown, namespace? })` returns
   `{ document, source, references, links, problems }`: `document` is a `StoredDocument` ready for `document.add` (tags empty),
   `source` says where the metadata came from (`front-matter`, `header-block` or `none`), `references` are `{ key, token, line }`

@@ -106,3 +106,15 @@ describe('malformed front matter is named, never thrown', () => {
     expect(parsed.problem?.line).toBe(2);
   });
 });
+
+describe('a key that appears twice', () => {
+  it('is malformed, naming the line of the second, rather than letting the last win silently', () => {
+    const parsed = parseFrontMatter(['status: draft', 'owner: x', 'status: accepted'], 2, 'docs/a.md');
+    expect(parsed.entries).toEqual([]);
+    expect(parsed.problem).toMatchObject({ type: 'malformed-front-matter', line: 4, detail: expect.stringContaining('"status" appears twice') });
+  });
+
+  it('compares keys ignoring case, since facet names are lower-cased', () => {
+    expect(parseFrontMatter(['Status: a', 'status: b'], 2, 'docs/a.md').problem?.line).toBe(3);
+  });
+});

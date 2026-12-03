@@ -47,6 +47,7 @@ export function parseFrontMatter(lines: readonly string[], firstLine: number, fi
 
 function readEntries(lines: readonly string[], firstLine: number): FrontMatterEntry[] {
   const entries: FrontMatterEntry[] = [];
+  const seen = new Set<string>();
   for (let index = 0; index < lines.length; index++) {
     const text = lines[index] ?? '';
     const line = firstLine + index;
@@ -61,6 +62,8 @@ function readEntries(lines: readonly string[], firstLine: number): FrontMatterEn
       throw new Malformed(line, 'this line is not a `key: value` pair');
     }
     const key = match[1] as string;
+    if (seen.has(key.toLowerCase())) throw new Malformed(line, `the key "${key}" appears twice in one block`);
+    seen.add(key.toLowerCase());
     const rest = (match[2] ?? '').trim();
 
     if (rest === '') {
