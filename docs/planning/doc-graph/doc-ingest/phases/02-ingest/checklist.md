@@ -141,9 +141,10 @@ model for the layout either way.
       this run, so a single-file ingest can resolve to documents ingested earlier. A reference or link that matches **none or
       several** is in the report and draws no edge (there are no edges yet)
       *Evidence:* Known set = every stored document (document.list, paged) joined with the run's, less those just retired. Spec: a single-file ingest resolves a link to a document ingested earlier, and the same file in an empty store reports it unresolved (line 2); a reference naming two documents is ambiguous and one naming none is unresolved; none draws an edge (there are none yet). Acceptance scenarios cover the same.
-- [ ] **The report** (D10): documents **added, updated, unchanged**, by kind, **retired**, files **read and not ingested** and why,
+- [x] **The report** (D10): documents **added, updated, unchanged**, by kind, **retired**, files **read and not ingested** and why,
       the exclusions, **malformed front matter** by file, **unresolved and ambiguous references and links** (file, line, key or link,
       the token), unknown kinds. **The exit code is 0 unless the ingest could not run**
+      *Evidence:* IngestReport: scope, filesRead, added/updated/unchanged and the same by kind, retired, notIngested (with reason), unreadable, excluded (named), and problems grouped as malformedFrontMatter, unknownKinds, invalidFacetNames, references and links, each with file, line and detail. A file the store or identity refuses goes in notIngested and the run continues. Exit 0 unless the reader refuses or fails (CorpusError: 3 for not found, not markdown and outside the project; 1 for could not run).
 - [ ] *Checked to fail:* a run that **writes an unchanged document**, one that **retires a document outside the folder**, and one that
       **exits non-zero for a problem** each turn a named spec red
 
