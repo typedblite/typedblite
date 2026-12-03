@@ -35,6 +35,9 @@
       "default": "./out/index.js"
     }
   },
+  "dependencies": {
+    "@typedblite/document-store-domain": "0.3.4"
+  },
   "publishConfig": {
     "access": "public"
   }

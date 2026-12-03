@@ -29,7 +29,7 @@ either way.
 - [x] `libs/doc-ingest/domain`: `package.json` (`@typedblite/doc-ingest-domain`, at the bundle's version, `files`/`exports`/`main` as
       the sibling's), `project.json` (Nx project **`doc-ingest-domain`**, tags `scope:doc-ingest` and `type:domain`, the sibling's
       `build`, `typecheck` and `test` targets), the three tsconfigs, `vitest.config.ts`, `LICENSE` (MPL-2.0), `README.md`
-- [ ] Its only dependency is **`@typedblite/document-store-domain`**, exact, for `StoredDocument`, `DocumentFacet`,
+- [x] Its only dependency is **`@typedblite/document-store-domain`**, exact, for `StoredDocument`, `DocumentFacet`,
       `DocumentKind`, `DOCUMENT_KINDS`, `namespacedId`, `assertNamespace` and `normaliseFacet`. The output is a `StoredDocument`
       ready for `document.add`, and the dependency runs one way: **the document store never imports the ingest**
 - [ ] 🔴 No `@nestjs/*` anywhere in its dependencies or imports, and no `node:fs`, `node:path` or any other I/O in `src/` (a spec
