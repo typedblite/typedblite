@@ -1,6 +1,6 @@
 ---
 kind: checklist
-status: in-progress
+status: complete
 feature: graph-explorer
 phase: 04-answer-graph
 ---
@@ -62,5 +62,6 @@ The host already answers structured `cells` (Phase 02); no host change.
 
 - [x] Docs: `AGENTS.md`, the extension README and CHANGELOG
       *Evidence:* AGENTS.md, apps/vscode README and CHANGELOG.
-- [ ] Exit gate: clean-tree `npm run gate` (without `CI=true`), `npm run check-packages`, coverage floor
-- [ ] `summary.md`; feature-doc Phase Plan row 04 → Complete with link
+- [x] Exit gate: clean-tree `npm run gate` (without `CI=true`), `npm run check-packages`, coverage floor
+      *Evidence:* gate passed, 14 of 14, on the second run: the first failed in VS Code e2e on a cursor race in Phase 02's case (summary decision 8), fixed.
+- [x] `summary.md`; feature-doc Phase Plan row 04 → Complete with link
