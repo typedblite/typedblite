@@ -132,7 +132,8 @@ ADR-016 sets the bounds; these are inside them.
 - [x] The **shape of the output** (`extractDocument`'s result: the document, the references, the links, the problems) and of a problem
       (its type, file, line and detail), since Phase 02's report is built from it
       *Evidence:* *Evidence:* recorded in the summary; `extract.spec.ts` (10 specs) pins the document, references, links and problems, determinism, CRLF equality, the throw cases, and `resolveEdges` ids, labels, de-duplication and unresolved problems.
-- [ ] The **reference-style link** (`[text][ref]`): out of this phase and recorded under Deferred, or in
+- [x] The **reference-style link** (`[text][ref]`): out of this phase and recorded under Deferred, or in
+      *Evidence:* *Decision:* Deferred (summary). A grep of `docs/` finds no `[ref]: x.md` definition, so nothing is lost. Added to the feature's Deferred list at the exit gate.
 
 ## Exit gate
 
