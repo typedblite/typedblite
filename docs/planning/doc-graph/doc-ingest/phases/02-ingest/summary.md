@@ -53,4 +53,10 @@ having no revision until its content next changes (ADR-016 D12, *Old stores*).
 
 Each is inside ADR-016's bounds.
 
-*(none yet)*
+### How `revision` appears in the types
+
+A separate read type, `RevisedDocument extends StoredDocument { revision?: string }`, returned by `document.get`; `DocumentSearchHit`
+gains an optional `revision`. `StoredDocument` stays the input type and has no such field. Because TypeScript cannot refuse an extra
+property from an untyped caller (JSON over a transport), the input is **also refused at runtime, by name**: `assertDocumentIsWellFormed`
+(code `revision-supplied`) and the `document.add` descriptor's `validate`. The alternative, one type with an optional field,
+would have let a caller's `revision` reach the store's write path as a plain, well-typed value.

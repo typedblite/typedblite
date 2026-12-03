@@ -157,8 +157,9 @@ ADR-016 sets the bounds; these are inside them.
 - [ ] **`document.list`'s shape:** the paging (limit and cursor, or offset), the order, and which filters it takes. Retiring a
       folder needs "documents under this path", so a path-prefix filter is asked for here
 - [ ] **`document.update` of an id that is not stored:** refused, or treated as an add. And what it returns (the new revision)
-- [ ] **How `revision` appears in the types:** a field on `StoredDocument` that is optional on read and refused on input, or a
+- [x] **How `revision` appears in the types:** a field on `StoredDocument` that is optional on read and refused on input, or a
       separate type for what the store returns
+      *Evidence:* Recorded in summary.md: RevisedDocument as the read type, StoredDocument unchanged, runtime refusal by name in the domain and the descriptor.
 - [ ] **A symbolic link inside the corpus:** skipped silently, or **read and not ingested**, with its reason in the report
 - [ ] **The report's shape,** since Phase 04 shows it and Phase 03 extends it with nodes and edges. And what it says about
       nodes and edges **before** Phase 03 (omitted, or zero)
