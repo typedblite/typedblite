@@ -1,0 +1,10 @@
+{
+  "name": "@typedblite/acceptance",
+  "description": "Cucumber features for every command and query of the stores, written as Screenplay: not published.",
+  "private": true,
+  "license": "MPL-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  }
+}
