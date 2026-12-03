@@ -1,6 +1,6 @@
 ---
 kind: checklist
-status: in-progress
+status: complete
 feature: graph-explorer
 phase: 02-run-and-results
 ---
@@ -20,10 +20,12 @@ it, the engine host answers with structure (ADR-017 D4), which Phase 04's graph 
 
 - [x] Cut `phase/graph-explorer/02-run-and-results` from `feat/graph-explorer`
       *Evidence:* Cut at 367711f (PR #180 merged).
-- [ ] Write this phase's decisions into `summary.md` as they are taken
+- [x] Write this phase's decisions into `summary.md` as they are taken
+      *Evidence:* summary.md: nine decisions, taken as the work went.
 - [x] 🔴 **Every item below that a user can reach has an e2e case in this phase** (ADR-017 D8), or this checklist says why it cannot
       *Evidence:* Open store, Run (cursor, lens), the three views' model, refusal, begin/rollback/commit. Not reachable from the extension API, so asserted by unit test instead: the panel's pixels and the webview's DOM (renderResults escaped and tested), the status bar's text (paintStatus is in register.ts; the state it paints is asserted), the keypress (manifest keybinding).
-- [ ] 🔴 The conformance run is never touched: nothing under `libs/conformance`, `libs/runtime`, `libs/language`, `libs/node-host`
+- [x] 🔴 The conformance run is never touched: nothing under `libs/conformance`, `libs/runtime`, `libs/language`, `libs/node-host`
+      *Evidence:* git diff feat/graph-explorer: nothing under libs/conformance, runtime, language, node-host.
 
 ## The host answers with structure (ADR-017 D4)
 
