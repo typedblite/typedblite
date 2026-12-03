@@ -1148,6 +1148,26 @@ const cases: Record<string, () => Promise<void>> = {
     await vscode.commands.executeCommand('typedblite.explorer.closeStore');
   },
 
+  async 'the installed extension carries the two explorer webview scripts, minified and without source maps, and credits Cytoscape'() {
+    // What only the finished package can show: the files are in the .vsix the editor installed, and they are small enough to have been minified.
+    const root = process.env['TYPEQLITE_E2E_EXTENSION']!;
+    for (const script of ['panel.js', 'schema-graph.js']) {
+      const file = join(root, 'out', 'explorer', script);
+      assert.ok(existsSync(file), `${script} is in the extension`);
+      const bytes = readFileSync(file).length;
+      assert.ok(bytes > 100_000, `${script} holds Cytoscape (${bytes} bytes)`);
+      assert.ok(bytes < 700_000, `${script} is minified (${bytes} bytes; the packaged size was 460 KB)`);
+      assert.equal(existsSync(`${file}.map`), false, `${script} ships no source map`);
+    }
+    assert.match(readFileSync(join(root, 'ThirdPartyNotices.txt'), 'utf8'), /^cytoscape@\d+\.\d+\.\d+$/m, 'the notices name Cytoscape');
+    // The results panel loads its script from that folder, so a run that opens it proves the folder is the one served.
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    await vscode.commands.executeCommand('typedblite.explorer.run', 'define attribute a value string;');
+    assert.equal((await vscode.commands.executeCommand<{ panelOpen: boolean }>('typedblite.explorer.state')).panelOpen, true);
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
   async 'the explorer shows the schema of the open store as a tree and a graph of declared edges, and reloads it only when asked'() {
     interface TreeItem {
       id: string;
