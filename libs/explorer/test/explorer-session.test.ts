@@ -35,9 +35,9 @@ describe('opening a store', () => {
   it('says it is open, in auto mode, with nothing uncommitted', async () => {
     const { host } = fakeHost(answers(rows));
     const session = new ExplorerSession(host);
-    expect(session.state).toEqual({ open: false, mode: 'auto', uncommitted: false });
+    expect(session.state).toEqual({ open: false, mode: 'auto', uncommitted: false, schemaStale: false });
     await session.open({ kind: 'memory' });
-    expect(session.state).toEqual({ open: true, location: ':memory:', mode: 'auto', uncommitted: false });
+    expect(session.state).toEqual({ open: true, location: ':memory:', mode: 'auto', uncommitted: false, schemaStale: false });
   });
 
   it('applies the statements of every schema file, one by one', async () => {
@@ -197,5 +197,62 @@ describe('closing', () => {
     await session.open({ kind: 'memory' });
     await expect(session.close()).resolves.toBeUndefined();
     expect(session.state.open).toBe(false);
+  });
+});
+
+describe('the schema', () => {
+  const define: RunResult = { kind: 'ok', statement: 'define', rows: [], diagnostics: [] };
+  const snapshot = { types: ['person'], relations: [], attributes: [], owns: [], parents: [], valueTypes: [], roles: [], plays: [], annotations: [] };
+  const withSchema = (run: RunResult) => fakeHost((call) => (call.operation === 'schema.get' ? snapshot : answers(run)(call)));
+
+  it('reads schema.get for the open store, and is not asked for until then', async () => {
+    const { host, calls } = withSchema(rows);
+    const session = new ExplorerSession(host);
+    await session.open({ kind: 'memory' });
+    expect(calls.map((c) => c.operation)).toEqual(['session.open']);
+    expect(await session.schema()).toEqual(snapshot);
+    expect(calls[1]).toEqual({ operation: 'schema.get', input: { session: 's1' } });
+  });
+
+  it('refuses with no store open', async () => {
+    await expect(new ExplorerSession(withSchema(rows).host).schema()).rejects.toBeInstanceOf(NoStoreError);
+  });
+
+  it('marks the schema out of date after a define, and does not reload it: only reading it clears the mark', async () => {
+    const { host, calls } = withSchema(define);
+    const session = new ExplorerSession(host);
+    await session.open({ kind: 'memory' });
+    await session.run('define entity thing;');
+    expect(session.state.schemaStale).toBe(true);
+    expect(calls.some((c) => c.operation === 'schema.get')).toBe(false);
+    await session.schema();
+    expect(session.state.schemaStale).toBe(false);
+  });
+
+  it('leaves it current after a read or a write', async () => {
+    for (const run of [rows, write]) {
+      const session = new ExplorerSession(withSchema(run).host);
+      await session.open({ kind: 'memory' });
+      await session.run('…');
+      expect(session.state.schemaStale).toBe(false);
+    }
+  });
+
+  it('marks it out of date again when a Rollback undoes a define it had already shown, and not when the transaction had none', async () => {
+    const session = new ExplorerSession(withSchema(define).host);
+    await session.open({ kind: 'memory' });
+    await session.begin();
+    await session.run('define entity thing;');
+    await session.schema();
+    expect(session.state.schemaStale).toBe(false);
+    await session.rollback();
+    expect(session.state.schemaStale).toBe(true);
+
+    const quiet = new ExplorerSession(withSchema(write).host);
+    await quiet.open({ kind: 'memory' });
+    await quiet.begin();
+    await quiet.run('insert …');
+    await quiet.rollback();
+    expect(quiet.state.schemaStale).toBe(false);
   });
 });

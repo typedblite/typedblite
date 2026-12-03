@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isFromPanel } from '../src/index.js';
+import { isFromPanel, isFromSchemaPanel } from '../src/index.js';
 
 describe('what the panel may post', () => {
   it('accepts ready, and a view of the three it has', () => {
@@ -12,5 +12,12 @@ describe('what the panel may post', () => {
     for (const message of [undefined, null, 'ready', 1, {}, { type: 'view' }, { type: 'view', view: 'graph' }, { type: 'run', statement: 'x' }, { type: 'view', view: 7 }]) {
       expect(isFromPanel(message)).toBe(false);
     }
+  });
+});
+
+describe('what the schema graph panel may post', () => {
+  it('accepts ready, and nothing else', () => {
+    expect(isFromSchemaPanel({ type: 'ready' })).toBe(true);
+    for (const message of [undefined, null, 'ready', {}, { type: 'view', view: 'log' }, { type: 'run', statement: 'x' }]) expect(isFromSchemaPanel(message)).toBe(false);
   });
 });

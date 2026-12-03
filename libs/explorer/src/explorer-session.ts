@@ -1,4 +1,4 @@
-import type { ControlResult, HostCaller, RunResult, SessionInfo } from './host-types.js';
+import type { ControlResult, HostCaller, RunResult, SchemaSnapshot, SessionInfo } from './host-types.js';
 import { resultsOf, type ResultsModel, type ResultsOptions } from './results.js';
 
 /** A schema file's name and text. Its statements are applied one by one, so a workspace's several `.typeqlite` files can be one schema. */
@@ -21,12 +21,17 @@ export interface ExplorerState {
   readonly mode: 'auto' | 'manual';
   /** In manual mode, a write has run since the transaction began: Rollback would discard it. The status bar marks it with `*`. */
   readonly uncommitted: boolean;
+  /**
+   * A statement changed the schema (or a Rollback undid a change) since the schema was last read: what `schema()` last answered is
+   * out of date. The explorer shows that and does not reload by itself (ADR-017 D3: refresh only when asked).
+   */
+  readonly schemaStale: boolean;
 }
 
 /** What `begin`, `commit` and `rollback` came to. A refusal is the host's own and is shown, not thrown. */
 export type ControlOutcome = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
-const CLOSED: ExplorerState = { open: false, mode: 'auto', uncommitted: false };
+const CLOSED: ExplorerState = { open: false, mode: 'auto', uncommitted: false, schemaStale: false };
 
 /**
  * One store the explorer runs statements on, over the engine host. It holds no TypeQLite knowledge: the host runs the statement,
@@ -38,6 +43,8 @@ const CLOSED: ExplorerState = { open: false, mode: 'auto', uncommitted: false };
  */
 export class ExplorerSession {
   private id: string | undefined;
+  /** A `define` ran in the open transaction, so a Rollback undoes it. */
+  private definedInTransaction = false;
   private current: ExplorerState = CLOSED;
   private readonly listeners = new Set<(state: ExplorerState) => void>();
 
@@ -68,7 +75,8 @@ export class ExplorerSession {
       }
     }
     this.id = info.id;
-    this.set({ open: true, location: info.location, mode: info.mode, uncommitted: false });
+    this.definedInTransaction = false;
+    this.set({ open: true, location: info.location, mode: info.mode, uncommitted: false, schemaStale: false });
   }
 
   /**
@@ -99,8 +107,21 @@ export class ExplorerSession {
    */
   async run(statement: string): Promise<ResultsModel> {
     const result = await this.host.call<RunResult>('session.run', { session: this.requireOpen(), statement, structured: true });
-    if (this.current.mode === 'manual' && result.kind === 'ok' && result.statement === 'write') this.set({ ...this.current, uncommitted: true });
+    if (result.kind === 'ok' && result.statement === 'define') {
+      this.definedInTransaction = this.current.mode === 'manual';
+      this.set({ ...this.current, schemaStale: true });
+    } else if (this.current.mode === 'manual' && result.kind === 'ok' && result.statement === 'write') this.set({ ...this.current, uncommitted: true });
     return resultsOf(statement, result, this.options);
+  }
+
+  /**
+   * The open store's schema as the host answers it, declared facts only. Reading it is what clears `schemaStale`: the explorer asks
+   * only when the user opens a store or refreshes.
+   */
+  async schema(): Promise<SchemaSnapshot> {
+    const snapshot = await this.host.call<SchemaSnapshot>('schema.get', { session: this.requireOpen() });
+    if (this.current.schemaStale) this.set({ ...this.current, schemaStale: false });
+    return snapshot;
   }
 
   begin(): Promise<ControlOutcome> {
@@ -126,7 +147,9 @@ export class ExplorerSession {
   private async control(operation: string, mode: 'auto' | 'manual'): Promise<ControlOutcome> {
     const result = await this.host.call<ControlResult>(operation, { session: this.requireOpen() });
     if (result.kind === 'refused') return { ok: false, message: result.message };
-    this.set({ ...this.current, mode, uncommitted: false });
+    const undone = operation === 'session.rollback' && this.definedInTransaction;
+    this.definedInTransaction = false;
+    this.set({ ...this.current, mode, uncommitted: false, schemaStale: this.current.schemaStale || undone });
     return { ok: true };
   }
 

@@ -52,3 +52,20 @@ export interface SessionInfo {
 
 /** What `session.begin`, `session.commit` and `session.rollback` answer. */
 export type ControlResult = { readonly kind: 'ok' } | { readonly kind: 'refused'; readonly reason: string; readonly message: string };
+
+/**
+ * The host's `schema.get`: the engine's `schemaSnapshot()`. Every list holds **declared** facts only: a subtype's `owns` does not
+ * include its parent's (ADR-017 D6, verified against a real host). `plays` names its role as `relation:role`; an annotation's
+ * `subject` is a type, or `type/owns/attribute`, as written.
+ */
+export interface SchemaSnapshot {
+  readonly types: readonly string[];
+  readonly relations: readonly string[];
+  readonly attributes: readonly string[];
+  readonly owns: readonly { readonly owner: string; readonly attribute: string }[];
+  readonly parents: readonly { readonly type: string; readonly parent: string }[];
+  readonly valueTypes: readonly { readonly attribute: string; readonly valueType: string }[];
+  readonly roles: readonly { readonly relation: string; readonly role: string }[];
+  readonly plays: readonly { readonly player: string; readonly role: string }[];
+  readonly annotations: readonly { readonly subject: string; readonly category: string; readonly text: string }[];
+}
