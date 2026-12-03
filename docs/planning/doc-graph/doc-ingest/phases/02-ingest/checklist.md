@@ -24,10 +24,12 @@ of the phase, it is the natural place to split; decide that at its exit evidence
 ## Process
 
 - [x] Cut `phase/doc-ingest/02-ingest` from `feat/doc-ingest`
-- [ ] Write this checklist's decisions (below) into `summary.md` as they are taken, not at the end
-- [ ] 🔴 **Every new command and query ships with a Cucumber/Screenplay feature** (`libs/acceptance`, [its README](../../../../../../libs/acceptance/README.md)):
+- [x] Write this checklist's decisions (below) into `summary.md` as they are taken, not at the end
+      *Evidence:* All eight decisions are in summary.md, each written when it was taken: revision types, update of an absent id, list's shape, then the five above.
+- [x] 🔴 **Every new command and query ships with a Cucumber/Screenplay feature** (`libs/acceptance`, [its README](../../../../../../libs/acceptance/README.md)):
       the document update, the document list and the ingest each get `features/<context>/<name>.feature` with a refusal scenario and an
       action in `features/support/<context>.ts`, and `npm run check-acceptance` passes. The guard fails by name for a command or query without both.
+      *Evidence:* UpdateDocumentCommand (update-document.feature, 6 scenarios), ListDocumentsQuery (list-documents.feature, 8) and IngestDocumentationCommand (ingest-documentation.feature, 16); npm run check-acceptance reports all 15 commands and queries covered; acceptance is at 63 scenarios.
 
 ## Measurements first
 
