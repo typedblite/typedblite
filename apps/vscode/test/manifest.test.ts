@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { TEXTMATE_OUT } from '../../../libs/language/src/typeqlite-textmate';
+import { DATA_STORE_PATH_SETTING, INGEST_COMMAND } from '../src/data-store/constants';
 import { HOST_NODE_SETTING, HOST_REQUEST_COMMAND } from '../src/host/constants';
 import { NOTEBOOK_TYPE, NOTEBOOK_TYPE_MARKDOWN } from '../src/notebook/constants';
 import { RESTART_COMMAND } from '../src/notebook/controller';
@@ -159,6 +160,7 @@ describe('the manifest agrees with langium-config.json', () => {
   it('contributes the engine host command, hidden from the palette, and the setting that names its node', () => {
     expect(manifest.contributes.commands.map((c: { command: string }) => c.command)).toEqual([
       HOST_REQUEST_COMMAND,
+      INGEST_COMMAND,
       RESTART_COMMAND,
       OPEN_STORE_COMMAND,
       COMMIT_COMMAND,
@@ -235,5 +237,22 @@ describe('the Theme Bridge manifest', () => {
     for (const field of ['version', 'license', 'publisher', 'engines'] as const) {
       expect(bridge[field], field).toEqual(manifest[field]);
     }
+  });
+});
+
+describe('Ingest Documentation', () => {
+  const entries = manifest.contributes.menus['explorer/context'].filter((entry: { command: string }) => entry.command === INGEST_COMMAND);
+
+  it('is a contributed command, on the palette without a `when` that hides it', () => {
+    expect(manifest.contributes.commands.some((c: { command: string }) => c.command === INGEST_COMMAND)).toBe(true);
+    expect(manifest.contributes.menus.commandPalette.some((e: { command: string; when?: string }) => e.command === INGEST_COMMAND && e.when === 'false')).toBe(false);
+  });
+
+  it('is on the Explorer menu for a folder and for a Markdown file, and for nothing else', () => {
+    expect(entries.map((entry: { when: string }) => entry.when).sort()).toEqual(['!explorerResourceIsFolder && resourceExtname == .md', 'explorerResourceIsFolder']);
+  });
+
+  it('has a setting for the data-store binary', () => {
+    expect(manifest.contributes.configuration.properties[DATA_STORE_PATH_SETTING].type).toBe('string');
   });
 });
