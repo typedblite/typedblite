@@ -34,8 +34,7 @@
     }
   },
   "dependencies": {
-    "@typedblite/doc-ingest-application": "0.3.4",
-    "@typedblite/doc-ingest-domain": "0.3.4"
+    "@typedblite/doc-ingest-application": "0.3.4"
   },
   "peerDependencies": {
     "@nestjs/common": "^11.0.0",

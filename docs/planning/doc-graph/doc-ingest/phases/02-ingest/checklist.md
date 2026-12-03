@@ -112,13 +112,16 @@ model for the layout either way.
 
 ## Reading the corpus (infrastructure)
 
-- [ ] **`.md` files under the path, depth-first in a stable order.** `node_modules` and `.git` are excluded and **named in the
+- [x] **`.md` files under the path, depth-first in a stable order.** `node_modules` and `.git` are excluded and **named in the
       report**. A file's path is stored **relative to the project root** with forward slashes, on Windows too
-- [ ] 🔴 **Nothing outside the path is read, and no file is ever written.** A path outside the project root is refused (`..`, an
+      *Evidence:* FileSystemCorpusReader.read over a scratch tree: .md files in code-unit order of their relative paths (docs/a.md, docs/a/inner.md, docs/b.md, docs/z/deep.md), a second read identical, node_modules and .git skipped and named in excluded, paths project-relative with forward slashes (split on path.sep, so Windows gives the same; Windows CI is the check).
+- [x] 🔴 **Nothing outside the path is read, and no file is ever written.** A path outside the project root is refused (`..`, an
       absolute path elsewhere, a symlink whose target is outside); **symbolic links are not followed**. A spec runs the ingest on a
       scratch tree and asserts the tree is byte-for-byte what it was
-- [ ] **A missing path is refused** with "not found" (Q2), an unreadable root is an "ingest could not run" error, and a single
+      *Evidence:* Refused: .., ../outside, docs/../../outside, ../does-not-exist, an absolute path elsewhere (existing or not), a symlink as the path, and a symlinked ancestor; symlinks met in the walk are not followed and are named. A scratch tree is asserted byte for byte unchanged (paths, sizes, sha256, links) across reads and refusals; a source scan finds no write API and the import list is lstat/readFile/readdir/realpath. Planting a writeFile failed 3 specs; disabling the lexical check failed 2; treating links as directories failed 1.
+- [x] **A missing path is refused** with "not found" (Q2), an unreadable root is an "ingest could not run" error, and a single
       file that is not `.md` is refused by name
+      *Evidence:* path-not-found ('was not found', exit 3), a non-.md file refused by name (not-markdown, exit 3), a missing project root and an unlistable folder are ingest-could-not-run (exit 1); an unreadable file is listed in unreadable and the rest is read (the two chmod specs skip when run as root or on Windows).
 - [ ] The project root and the namespace come **from the marker**, as every other operation finds them
 
 ## `documentation.ingest` (application)

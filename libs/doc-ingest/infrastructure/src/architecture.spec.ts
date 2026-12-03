@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * 🔴 This is **the only layer that touches the file system** (ADR-016 D1, ADR-015 S3). It may import the Node file-system and path modules,
- * NestJS, and the application and domain it serves. Nothing may depend on it: no library but a composition root imports it.
+ * NestJS, and the application it serves. Nothing may depend on it: no library but a composition root imports it.
  *
  * An allow-list, not a deny-list: every import in `src/` must be relative or one of the specifiers below. A deny-list of
  * `node:fs` would let `fs`, `node:fs/promises` and the next file-system module through.
@@ -17,11 +17,10 @@ const ALLOWED = new Set<string>([
   '@nestjs/common',
   '@nestjs/cqrs',
   '@typedblite/doc-ingest-application',
-  '@typedblite/doc-ingest-domain',
 ]);
 
 /** The `@typedblite/*` packages this library declares as dependencies, each at the bundle version and nothing else. */
-const DECLARED = ['@typedblite/doc-ingest-application', '@typedblite/doc-ingest-domain'];
+const DECLARED = ['@typedblite/doc-ingest-application'];
 
 /** Every module specifier a source text imports, re-exports or `import()`s or `require()`s. */
 export function specifiersOf(text: string): string[] {
