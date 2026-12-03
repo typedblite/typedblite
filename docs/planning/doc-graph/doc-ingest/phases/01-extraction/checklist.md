@@ -82,8 +82,9 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
       goes through `normaliseFacet`; a key that cannot be a facet name (it contains `:`, or is empty) is a named problem, not a
       throw
       *Evidence:* *Evidence:* `facets.spec.ts`: scalar gives one, list of three gives three, `normaliseFacet` lower-casing, empty values give none, a name with `:` or empty is an `invalid-facet-name` problem and the other keys are kept.
-- [ ] *Checked to fail:* a memory file named `adr-052-…` is `memory` and not `adr`; a front-matter `kind: nonsense` is a problem and
+- [x] *Checked to fail:* a memory file named `adr-052-…` is `memory` and not `adr`; a front-matter `kind: nonsense` is a problem and
       falls back to the path; a list of three gives three facets and not one
+      *Evidence:* *Evidence:* three mutations, each restored: checking `adr-NNN` before the directories failed 'a memory named adr-052-… is a memory'; accepting an unknown kind without a fallback failed 'names an unknown kind and falls back to the path'; joining a list into one facet failed 'one facet per item of a list' and the repeat spec. 103 specs pass after.
 
 ## References and links
 
