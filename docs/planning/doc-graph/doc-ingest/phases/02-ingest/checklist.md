@@ -79,8 +79,9 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
 - [x] **`document.update` refuses a supplied revision, by name**, as `document.add` does (the domain guard is shared; the descriptor
       `validate` needs its own, with a spec)
       *Evidence:* documentFrom is shared by document.add and document.update, so the descriptor refuses document.revision by name for both; specs for update in document-store-tool-operations.spec.ts and the infrastructure test, plus the acceptance scenario 'A caller cannot supply a revision'.
-- [ ] **`document.list`** (query, handler, descriptor): paged, **no body**, in a stable order, carrying id, title, kind, path,
+- [x] **`document.list`** (query, handler, descriptor): paged, **no body**, in a stable order, carrying id, title, kind, path,
       revision and facets. `document.search` still refuses empty criteria, unchanged
+      *Evidence:* ListDocumentsQuery, handler, descriptor, repository.list: id order, limit and offset, kind and path-prefix filters, no body, carrying id, title, kind, path, revision and facets; document.search still refuses empty criteria (asserted in the infrastructure test). Acceptance feature list-documents.feature (8 scenarios).
 - [ ] A document stored **before** revisions: `document.get` and `list` read it as having **no** revision, an unchanged old
       document is left alone, and its next write gives it `1-…`. Proved on an old-schema store, as the first measurement
 - [ ] Both operations are on **every transport**: in `--help`, the REPL, the sidecar, HTTP and the MCP tool list. The MCP
