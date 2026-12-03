@@ -35,18 +35,22 @@ whether an in-place node update is safe.
 ADR-016 D8 and its Consequences leave these **unchecked**. Each is a script in `measurements/`, run on scratch stores in the OS temp
 directory against the built libraries, and each records its result in `summary.md` before any code depends on it.
 
-- [ ] 🔴 **A node can be updated in place and keep its incoming edges.** Replace a node's label, its facet attributes and its revision
+- [x] 🔴 **A node can be updated in place and keep its incoming edges.** Replace a node's label, its facet attributes and its revision
       in one transaction, with an edge pointing **at** the node and one pointing **from** it; both edges are still there afterwards
       and a throw before the commit leaves the node as it was. Which TypeQLite statements do it (`update`, or `delete has` and `insert
       has`) is what this measures
-- [ ] 🔴 **`graph.node.delete` leaves the node's edges behind today**, and a relation delete over the node's roles removes them.
+      *Evidence:* node-update-and-delete.mjs: commit gives the new content with both edges; a throw and a SIGKILL inside the transaction leave the old content; the same kill with no transaction leaves the node with no facets and no revision. Tabled in the summary.
+- [x] 🔴 **`graph.node.delete` leaves the node's edges behind today**, and a relation delete over the node's roles removes them.
       Record both, and what the edge looks like when read by its own id once its node is gone
-- [ ] 🔴 **A peer that has not applied the new schema receives a node with facets, a label on an edge and a node revision.** Two
+      *Evidence:* Same script: a plain delete leaves both edge rows stored and readable by id, with 0 edges wired to a node; deleting the edges by both roles then the node in one transaction leaves none.
+- [x] 🔴 **A peer that has not applied the new schema receives a node with facets, a label on an edge and a node revision.** Two
       stores replicating through a hub: one opened under the new schema, one still under the old. Record whether the replicated
       revision is **applied, held back, or refused**, whether the old peer's own writes still replicate, and what the peer holds after
       it opens under the new schema
-- [ ] A graph store written **before** the addition opens under the new schema, keeps its nodes and edges, and takes facets, a label
+      *Evidence:* old-schema-peer.mjs: the old peer applies all 4 changes with no throw and no conflict, refuses to read the new attributes by name, its own writes still replicate, and after reopening under the new schema it reads every facet, revision and label. Applied, not held back or refused.
+- [x] A graph store written **before** the addition opens under the new schema, keeps its nodes and edges, and takes facets, a label
       and a revision on old rows and on new ones (re-checked on the real schema file, not a stand-in)
+      *Evidence:* graph-schema.mjs on the real schema text: opens, keeps 1 graph, 2 nodes and 1 edge, old rows have none of the new attributes, and all three take writes on old and new rows.
 
 ## The graph store, additions (D8)
 
