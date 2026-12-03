@@ -42,3 +42,8 @@ nothing under `libs/runtime`.
 
 - Phase 07 packages the finished explorer: the .vsix holds `out/explorer/panel.js` and `schema-graph.js` (two Cytoscape copies); measure
   the packaged size and decide whether to share one bundle. The e2e that installs the .vsix already runs every explorer case, 38 now.
+
+## Exit gate
+
+`npm run gate` passed 14/14 on the second run. The first failed at the extension's manifest spec, which lists every contributed command
+and had not been given the five new ones; fixed in the same phase.

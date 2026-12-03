@@ -48,5 +48,5 @@ here runs a statement the user did not choose, and nothing leaves the machine.
 ## Close
 
 - [x] Docs: `AGENTS.md`, the extension README and CHANGELOG
-- [ ] Exit gate: clean-tree `npm run gate` (without `CI=true`), `npm run check-packages`, coverage floor
+- [x] Exit gate: clean-tree `npm run gate` (without `CI=true`), `npm run check-packages`, coverage floor
 - [x] `summary.md`; feature-doc Phase Plan row 06 → Complete with link
