@@ -175,6 +175,22 @@ is a bundle inside the `.vsix` (`out/host/sidecar.cjs`), and the extension **nev
 
 The operations are the host's: see [its README](https://github.com/typedblite/typedblite/blob/main/apps/engine-host/README.md).
 
+## The explorer: run a statement, read its answer
+
+Open a store, put the cursor in a statement in a `.tql` file and press **Ctrl+Enter** (Cmd+Enter on a Mac), or click the **Run** lens
+above it. The answer opens in a panel beside the editor as **Log** (the statement, then the engine's own account of the run, and
+a refusal's reason), **Table** (a row for each answer, a thing as its type and iid, an attribute as its value) and **Raw** (the
+host's answer as JSON). The Graph view comes later.
+
+- **Explorer: Open a Store…** offers a store in memory with the workspace's schema (every `.typeqlite` file in the workspace,
+  applied in an order that works), one in memory and empty (define the schema from a `.tql` file), or a SQLite file.
+- **Nothing is written unless you chose to write.** A store is opened only by your choice. In **auto** mode each statement is its
+  own transaction, so a write is permanent, and the status bar says `auto`. **Begin** opens a transaction (`manual`): a write inside it
+  marks the status bar `manual*`, and is gone after **Rollback** and permanent after **Commit**. A read never opens a transaction.
+- **The Table shows up to 100 rows** (`typedblite.explorer.rowLimit`, 1 to 100,000) and says how many it did not show.
+- **Columns follow the order the engine answers them**, which is not always the order of the `select`.
+- It runs on the engine host (above), one session for the explorer's store.
+
 ## Ingest Documentation
 
 **TypeDBLite: Ingest Documentation** reads a folder of Markdown into the project's document store and documentation graph, with

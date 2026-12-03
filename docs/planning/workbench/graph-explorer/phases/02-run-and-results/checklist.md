@@ -21,7 +21,8 @@ it, the engine host answers with structure (ADR-017 D4), which Phase 04's graph 
 - [x] Cut `phase/graph-explorer/02-run-and-results` from `feat/graph-explorer`
       *Evidence:* Cut at 367711f (PR #180 merged).
 - [ ] Write this phase's decisions into `summary.md` as they are taken
-- [ ] 🔴 **Every item below that a user can reach has an e2e case in this phase** (ADR-017 D8), or this checklist says why it cannot
+- [x] 🔴 **Every item below that a user can reach has an e2e case in this phase** (ADR-017 D8), or this checklist says why it cannot
+      *Evidence:* Open store, Run (cursor, lens), the three views' model, refusal, begin/rollback/commit. Not reachable from the extension API, so asserted by unit test instead: the panel's pixels and the webview's DOM (renderResults escaped and tested), the status bar's text (paintStatus is in register.ts; the state it paints is asserted), the keypress (manifest keybinding).
 - [ ] 🔴 The conformance run is never touched: nothing under `libs/conformance`, `libs/runtime`, `libs/language`, `libs/node-host`
 
 ## The host answers with structure (ADR-017 D4)
@@ -51,21 +52,28 @@ it, the engine host answers with structure (ADR-017 D4), which Phase 04's graph 
 
 ## The extension
 
-- [ ] An explorer session: **open a store** (in-memory with the workspace's schema applied, or a file) and close it, one session
+- [x] An explorer session: **open a store** (in-memory with the workspace's schema applied, or a file) and close it, one session
       per store, through the engine host, never importing it
-- [ ] **Run** on the statement under the cursor: a command, a CodeLens on each statement and Ctrl+Enter, the statement found by the
+      *Evidence:* ExplorerSession.open (memory with schema files applied statement by statement and retried until an order works, or a file) and close; one session per store over HostCaller; never imports the host. 49 specs incl. the real host.
+- [x] **Run** on the statement under the cursor: a command, a CodeLens on each statement and Ctrl+Enter, the statement found by the
       host's `statement.locate`
-- [ ] A results panel (a webview, plain DOM) with **Log**, **Table** and **Raw**, driven by a message protocol the panel and the
+      *Evidence:* register.ts: command, CodeLens on each statement (statement.locate), Ctrl+Enter keybinding (manifest.test). e2e: lens lines [0,4,6], the statement under the cursor ran, and a mutated 'first statement' makes it fail.
+- [x] A results panel (a webview, plain DOM) with **Log**, **Table** and **Raw**, driven by a message protocol the panel and the
       extension share
-- [ ] **Transaction control in the status bar:** auto or manual always shown; Begin, Commit and Rollback; a `*` for uncommitted
+      *Evidence:* panel.ts (browser IIFE) + panel-html.ts (CSP, one nonce script) + renderResults (escaped, hostile values tested); messages ToPanel/FromPanel with isFromPanel.
+- [x] **Transaction control in the status bar:** auto or manual always shown; Begin, Commit and Rollback; a `*` for uncommitted
       changes (invariant 3)
-- [ ] 🔴 **Nothing is written unless the user chose to write** (invariant 3): a read never opens a write, the mode is always visible
-- [ ] e2e: open a store, run a read from a `.tql` file, and assert the panel's model through its messages (Log has the statement,
+      *Evidence:* Status bar: store, auto|manual, * when a transaction holds a write; menu for Begin, Commit, Rollback, Close; commands begin/commit/rollback. e2e asserts the state through typedblite.explorer.state.
+- [x] 🔴 **Nothing is written unless the user chose to write** (invariant 3): a read never opens a write, the mode is always visible
+      *Evidence:* ExplorerSession never begins or commits itself (specs: a write in auto opens nothing; a read in manual leaves nothing waiting); e2e: gone after Rollback, present after Commit.
+- [x] e2e: open a store, run a read from a `.tql` file, and assert the panel's model through its messages (Log has the statement,
       Table the rows and columns, Raw the JSON); run a write in manual mode and see it gone after Rollback and present after Commit
+      *Evidence:* Two cases in e2e/suite.ts (34 passed, 0 failed): the Log, Table and Raw through the explorer state; a refusal; Rollback and Commit.
 
 ## Close
 
-- [ ] Docs: `AGENTS.md`, the extension README and CHANGELOG, the engine-host README
+- [x] Docs: `AGENTS.md`, the extension README and CHANGELOG, the engine-host README
+      *Evidence:* AGENTS.md, apps/vscode README and CHANGELOG, root CHANGELOG, libs/session README, engine-host README.
 - [ ] Exit gate: clean-tree `npm run gate` (without `CI=true`), `npm run check-packages`, coverage floor
 - [ ] `summary.md`; feature-doc Phase Plan row 02 → Complete with link
 - [ ] PR into `feat/graph-explorer`, CI and PR title, merge
