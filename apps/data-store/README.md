@@ -2,7 +2,7 @@
 
 One binary over the **document store** and the **graph store**. It stores documents (with full-text
 search) and graphs (nodes and directed edges) in embedded SQLite files beneath your project, and
-exposes the same eleven operations over five transports: a one-shot CLI, a REPL, a newline-delimited
+exposes the same fourteen operations over five transports: a one-shot CLI, a REPL, a newline-delimited
 JSON sidecar, an HTTP API and an MCP server for agents.
 
 ```bash
@@ -226,9 +226,9 @@ or, in any client's configuration (from a checkout, use `node apps/data-store/ou
 The client starts it from the project's directory, which is how the marker is found; set
 `DATA_STORE_ROOT` in the entry's `env` if it does not.
 
-**It is read-only unless you ask.** A store holds real documents, so `--mcp` offers the five queries
-(`document.get`, `document.search`, `graph.get`, `graph.node.list`, `graph.edge.list`) and refuses a
-command by name. `--mcp --mcp-write` offers all eleven. The line is each operation's `kind`, so a
+**It is read-only unless you ask.** A store holds real documents, so `--mcp` offers the six queries
+(`document.get`, `document.list`, `document.search`, `graph.get`, `graph.node.list`, `graph.edge.list`) and refuses a
+command by name. `--mcp --mcp-write` offers all fourteen. The line is each operation's `kind`, so a
 command added later is write-tier without anyone remembering to list it. `--mcp-write` alone is
 refused (exit 2): it is a tier, not a mode.
 
@@ -287,6 +287,9 @@ and are replicated.
 | `document.add` | command | `document` | none |
 | `document.get` | query | `document-id` | the document, or nothing |
 | `document.remove` | command | `document-id` | none |
+| `document.update` | command | `document` | `{ changed, revision }` |
+| `documentation.ingest` | command | `path` | the ingest report |
+| `document.list` | query | none of `kind`, `path-prefix`, `limit`, `offset` required | `{ documents, total, limit, offset }` |
 | `document.search` | query | `criteria` | `{ hits, total, limit }` |
 | `graph.create` | command | `graph` | none |
 | `graph.get` | query | `graph-id` | the graph, or nothing |
@@ -333,7 +336,7 @@ data-store document.add --json '{
 ```
 
 `add` **refuses a duplicate id** (exit 3, code `duplicate-document`) instead of overwriting, because
-the id is a real key. To replace a document, `document.remove` it and `document.add` the new version.
+the id is a real key. To replace a document, use `document.update`.
 
 #### `document.get`
 
@@ -344,6 +347,31 @@ unknown id is **not an error**: the envelope is a success with no `data`.
 
 Removes a document so its id can be added again. Removing an id that is absent is a no-op and
 succeeds, so a re-ingest does not need to know what it has seen before.
+
+#### `document.update`
+
+Replaces a stored document's content, **the whole document**: title, kind, path, body, facets and tags, so send every field,
+not only the one that changed. It is one transaction, so a failure (or a killed process) leaves the old content and never a
+missing or half-written document. The result is `{ "changed": true, "revision": "2-…" }`.
+
+- An id nothing holds is refused (`document-not-found`, exit 3), not added. Use `document.add`.
+- Identical content writes nothing and answers `{ "changed": false, "revision": <the one it already has> }`.
+- A `revision` in the input is refused by name: the store calculates it from the content.
+
+#### `document.list`
+
+Pages through documents **without their bodies**, in id order. Every input is optional, and none at all lists the corpus
+(unlike `document.search`, which refuses empty criteria).
+
+| Input | Type | Meaning |
+|---|---|---|
+| `kind` | string | documents of that kind |
+| `path-prefix` | string | documents whose path starts with this, e.g. `docs/planning/` |
+| `limit` | whole number | page size. Default 100. Must be positive |
+| `offset` | whole number | documents to skip. Default 0 |
+
+Each entry carries `documentId`, `title`, `kind`, `path`, `facets` and, when the document has one, `revision`. As with search,
+**check `total` against the number of entries**: it is everything that matched before `limit` and `offset`.
 
 #### `document.search`
 
@@ -381,6 +409,33 @@ data-store document.search --json '{
   Lucene operators people type out of habit, fuzzy or proximity `~` and boost `^`, are refused by name
   instead of being silently misread.
 - Hits carry no body. Fetch the document with `document.get`.
+
+### Documentation ingest
+
+#### `documentation.ingest`
+
+`--path docs` reads the Markdown under a path, **inside the project root**, into the document store, using each file's front
+matter ([ADR-016](../../docs/architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md)). It is a write, so
+the MCP read-only tier does not offer it.
+
+- A new document is **added**, a changed one is **updated** in place, an identical one is **not written**: running the same ingest
+  twice changes no revision.
+- A **file** replaces that document and sweeps nothing. A **folder** also **retires** each stored document under it whose file is
+  gone, and touches nothing outside the folder. A file that exists but could not be read, and anything under an excluded
+  directory, is not retired.
+- Document ids are `<project>:<local id>`, the project being the marker's name.
+- `node_modules`, `.git` and symbolic links are not entered, and the report names them. Nothing outside the project is read, and
+  no file is ever written.
+
+The result is a report: `filesRead`, `added`, `updated`, `unchanged` (and the same three `byKind`), `retired`, `notIngested` (read
+but not stored, with the reason), `unreadable`, `excluded`, and `problems`: `malformedFrontMatter`, `unknownKinds`,
+`invalidFacetNames`, `references` (unresolved or ambiguous) and `links`, each with the file, the line and what was wrong.
+**Problems are data: the run succeeded and exits 0.** It exits non-zero only when it could not run: a path that is not found, not
+Markdown, or outside the project is refused (exit 3), and an unreadable project root fails (exit 1).
+
+```bash
+data-store documentation.ingest --path docs
+```
 
 ### Graphs
 

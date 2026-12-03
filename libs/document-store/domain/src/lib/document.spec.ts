@@ -131,6 +131,12 @@ describe('assertDocumentIsWellFormed', () => {
     ).toThrow(/An empty string is valid/);
   });
 
+  it('refuses a supplied revision, by name', () => {
+    expect(() =>
+      assertDocumentIsWellFormed({ ...checklist, revision: '1-abc' } as never),
+    ).toThrow(/carries a revision.*cannot be supplied/);
+  });
+
   it('refuses an id that was not built through namespacedId', () => {
     expect(() =>
       assertDocumentIsWellFormed({ ...checklist, documentId: 'adr-024' }),

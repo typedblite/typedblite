@@ -9,13 +9,18 @@ import {
 import { DocumentAddedEvent } from '@typedblite/document-store-domain';
 import type {
   DocumentRepository,
+  DocumentListResult,
   DocumentSearchResult,
+  DocumentUpdateOutcome,
+  RevisedDocument,
   StoredDocument,
 } from '@typedblite/document-store-domain';
 
 import {
   AddDocumentCommand,
   GetDocumentQuery,
+  ListDocumentsQuery,
+  UpdateDocumentCommand,
   CompactDocumentsCommand,
   RemoveDocumentCommand,
   SearchDocumentsQuery,
@@ -43,6 +48,28 @@ export class AddDocumentHandler implements ICommandHandler<AddDocumentCommand> {
   }
 }
 
+@CommandHandler(UpdateDocumentCommand)
+export class UpdateDocumentHandler implements ICommandHandler<UpdateDocumentCommand> {
+  public constructor(
+    @Inject(DOCUMENT_REPOSITORY) private readonly repository: DocumentRepository,
+  ) {}
+
+  public async execute({ document }: UpdateDocumentCommand): Promise<DocumentUpdateOutcome> {
+    return this.repository.update(document);
+  }
+}
+
+@QueryHandler(ListDocumentsQuery)
+export class ListDocumentsHandler implements IQueryHandler<ListDocumentsQuery> {
+  public constructor(
+    @Inject(DOCUMENT_REPOSITORY) private readonly repository: DocumentRepository,
+  ) {}
+
+  public async execute({ criteria }: ListDocumentsQuery): Promise<DocumentListResult> {
+    return this.repository.list(criteria);
+  }
+}
+
 @QueryHandler(GetDocumentQuery)
 export class GetDocumentHandler implements IQueryHandler<GetDocumentQuery> {
   public constructor(
@@ -51,7 +78,7 @@ export class GetDocumentHandler implements IQueryHandler<GetDocumentQuery> {
 
   public async execute({
     documentId,
-  }: GetDocumentQuery): Promise<StoredDocument | undefined> {
+  }: GetDocumentQuery): Promise<RevisedDocument | undefined> {
     return this.repository.get(documentId);
   }
 }
@@ -99,6 +126,8 @@ export class CompactDocumentsHandler
 
 export const DOCUMENT_STORE_HANDLERS = [
   AddDocumentHandler,
+  UpdateDocumentHandler,
+  ListDocumentsHandler,
   GetDocumentHandler,
   SearchDocumentsHandler,
   RemoveDocumentHandler,

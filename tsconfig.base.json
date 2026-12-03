@@ -30,7 +30,9 @@
       "@typedblite/graph-store-domain": ["./libs/graph-store/domain/src/index.ts"],
       "@typedblite/graph-store-application": ["./libs/graph-store/application/src/index.ts"],
       "@typedblite/graph-store-infrastructure": ["./libs/graph-store/infrastructure/src/index.ts"],
-      "@typedblite/doc-ingest-domain": ["./libs/doc-ingest/domain/src/index.ts"]
+      "@typedblite/doc-ingest-domain": ["./libs/doc-ingest/domain/src/index.ts"],
+      "@typedblite/doc-ingest-application": ["./libs/doc-ingest/application/src/index.ts"],
+      "@typedblite/doc-ingest-infrastructure": ["./libs/doc-ingest/infrastructure/src/index.ts"]
     }
   }
 }

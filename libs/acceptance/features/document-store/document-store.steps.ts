@@ -2,17 +2,19 @@ import assert from 'node:assert/strict';
 
 import { Then, When, type DataTable } from '@cucumber/cucumber';
 import type { Actor } from '@cucumber/screenplay';
-import type { DocumentFacet, DocumentKind, DocumentSearchResult, CompactionOutcome, StoredDocument } from '@typedblite/document-store-domain';
+import type { DocumentFacet, DocumentKind, DocumentListResult, DocumentSearchResult, DocumentUpdateOutcome, CompactionOutcome, RevisedDocument } from '@typedblite/document-store-domain';
 import { namespacedId } from '@typedblite/document-store-domain';
 
 import { attempt } from '../support/attempt.js';
 import {
   addDocument,
   compactDocuments,
+  documentListFor,
   documentOf,
   documentWithId,
   removeDocument,
   searchResultFor,
+  updateDocument,
 } from '../support/document-store.js';
 import type { StoresWorld } from '../support/world.js';
 
@@ -25,7 +27,7 @@ const both = (action: string, hasAction: string, rest: string, body: (this: Stor
 };
 
 const facetsOf = (table: DataTable): DocumentFacet[] => table.hashes().map((row) => ({ name: row['name'] as string, value: row['value'] as string }));
-const read = (world: StoresWorld, id: string): Promise<StoredDocument | undefined> => world.observer.ask(documentWithId(id));
+const read = (world: StoresWorld, id: string): Promise<RevisedDocument | undefined> => world.observer.ask(documentWithId(id));
 
 // --- Add -------------------------------------------------------------------------------------------------------------------
 
@@ -93,6 +95,101 @@ Then('the store refuses it', function (this: StoresWorld) {
 Then('the store refuses it, saying {string}', function (this: StoresWorld, words: string) {
   assert.ok(this.refusal instanceof Error, 'expected the store to refuse, but it accepted');
   assert.match(this.refusal.message, new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+});
+
+// --- Update ----------------------------------------------------------------------------------------------------------------
+
+both('updates', 'has updated', 'the document {string} to the title {string}', async function (actor: Who, id: string, title: string) {
+  await actor.attemptsTo(attempt(updateDocument({ id, title })));
+});
+both('updates', 'has updated', 'the document {string} to the body {string}', async function (actor: Who, id: string, body: string) {
+  await actor.attemptsTo(attempt(updateDocument({ id, body })));
+});
+both('updates', 'has updated', 'the document {string} to the kind {string}', async function (actor: Who, id: string, kind: string) {
+  await actor.attemptsTo(attempt(updateDocument({ id, kind: kind as DocumentKind })));
+});
+both('updates', 'has updated', 'the document {string} to have the facets:', async function (actor: Who, id: string, table: DataTable) {
+  await actor.attemptsTo(attempt(updateDocument({ id, facets: facetsOf(table) })));
+});
+both('updates', 'has updated', 'the document {string} to have the tag {string}', async function (actor: Who, id: string, tag: string) {
+  await actor.attemptsTo(attempt(updateDocument({ id, tags: [tag] })));
+});
+When('{actor} updates the document {string} to its own content again', async function (actor: Who, id: string) {
+  await actor.attemptsTo(attempt(updateDocument({ id })));
+});
+When('{actor} updates the document {string} supplying the revision {string}', async function (actor: Who, id: string, revision: string) {
+  await actor.attemptsTo(attempt(updateDocument({ ...documentOf({ id }), revision } as never)));
+});
+
+const generationOf = (revision: string | undefined): number => Number(/^(\d+)-[0-9a-f]{32}$/.exec(revision ?? '')?.[1]);
+
+Then('the update changed the document', function (this: StoresWorld) {
+  assert.ok(this.refusal === undefined, `the update was refused: ${String(this.refusal)}`);
+  assert.equal((this.answer as DocumentUpdateOutcome).changed, true);
+});
+Then('the update changed nothing', function (this: StoresWorld) {
+  assert.ok(this.refusal === undefined, `the update was refused: ${String(this.refusal)}`);
+  assert.equal((this.answer as DocumentUpdateOutcome).changed, false);
+});
+Then('the document {string} is at revision generation {int}', async function (this: StoresWorld, id: string, generation: number) {
+  assert.equal(generationOf((await read(this, id))?.revision), generation);
+});
+Then('the update reports the revision the document now has', async function (this: StoresWorld) {
+  const outcome = this.answer as DocumentUpdateOutcome;
+  assert.ok(outcome.revision, 'the update reported no revision');
+});
+
+// --- List ------------------------------------------------------------------------------------------------------------------
+
+const list = (criteria: Parameters<typeof documentListFor>[0]) =>
+  async function (actor: Who) {
+    await actor.attemptsTo(attempt(documentListFor(criteria)));
+  };
+
+When('{actor} lists the documents', async function (actor: Who) {
+  await list({}).call(this, actor);
+});
+When('{actor} lists the documents with a limit of {int} and an offset of {int}', async function (actor: Who, limit: number, offset: number) {
+  await list({ limit, offset }).call(this, actor);
+});
+When('{actor} lists the documents of kind {string}', async function (actor: Who, kind: string) {
+  await list({ kind: kind as DocumentKind }).call(this, actor);
+});
+When('{actor} lists the documents under the path {string}', async function (actor: Who, pathPrefix: string) {
+  await list({ pathPrefix }).call(this, actor);
+});
+When('{actor} lists the documents with a limit of {int}', async function (actor: Who, limit: number) {
+  await list({ limit }).call(this, actor);
+});
+
+const listed = (world: StoresWorld): DocumentListResult => world.answer as DocumentListResult;
+
+Then('the listing shows, in order: {string}', function (this: StoresWorld, ids: string) {
+  assert.ok(this.refusal === undefined, `the listing was refused: ${String(this.refusal)}`);
+  assert.deepEqual(
+    listed(this).documents.map((entry) => entry.documentId),
+    ids === '' ? [] : ids.split(',').map((id) => namespacedId(id.trim())),
+  );
+});
+Then('the listing matched {int} document(s) in all', function (this: StoresWorld, total: number) {
+  assert.equal(listed(this).total, total);
+});
+Then('the listing entry {string} carries no body', function (this: StoresWorld, id: string) {
+  const entry = listed(this).documents.find((candidate) => candidate.documentId === namespacedId(id));
+  assert.ok(entry, `no listing entry for ${id}`);
+  assert.equal('body' in entry, false);
+});
+Then('the listing entry {string} carries its title {string}, kind {string} and path {string}', function (this: StoresWorld, id: string, title: string, kind: string, path: string) {
+  const entry = listed(this).documents.find((candidate) => candidate.documentId === namespacedId(id));
+  assert.deepEqual({ title: entry?.title, kind: entry?.kind, path: entry?.path }, { title, kind, path });
+});
+Then('the listing entry {string} carries the facet {string} with the value {string}', function (this: StoresWorld, id: string, name: string, value: string) {
+  const entry = listed(this).documents.find((candidate) => candidate.documentId === namespacedId(id));
+  assert.deepEqual(entry?.facets, [{ name, value }]);
+});
+Then('the listing entry {string} is at revision generation {int}', function (this: StoresWorld, id: string, generation: number) {
+  const entry = listed(this).documents.find((candidate) => candidate.documentId === namespacedId(id));
+  assert.equal(generationOf(entry?.revision), generation);
 });
 
 // --- Remove ----------------------------------------------------------------------------------------------------------------

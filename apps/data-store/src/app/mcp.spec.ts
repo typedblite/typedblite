@@ -6,7 +6,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { dataStoreOperations } from './data-store-tool.js';
 import { createMcpServer, toolsFor, type McpTier } from './mcp.js';
 
-const QUERIES = ['document.get', 'document.search', 'graph.get', 'graph.node.list', 'graph.edge.list'];
+const QUERIES = ['document.get', 'document.list', 'document.search', 'graph.get', 'graph.node.list', 'graph.edge.list'];
 
 const success = (data: unknown): ToolEnvelope =>
   ({ status: 'success', data }) as unknown as ToolEnvelope;
@@ -34,6 +34,11 @@ describe('toolsFor', () => {
   it('offers the queries in the read tier and every operation in the write tier', () => {
     expect(toolsFor('read', operations).map((tool) => tool.name).sort()).toEqual([...QUERIES].sort());
     expect(toolsFor('write', operations)).toHaveLength(operations.length);
+  });
+
+  it('keeps documentation.ingest out of the read tier and in the write tier', () => {
+    expect(toolsFor('read', operations).map((tool) => tool.name)).not.toContain('documentation.ingest');
+    expect(toolsFor('write', operations).map((tool) => tool.name)).toContain('documentation.ingest');
   });
 
   it('offers a command only in the write tier, whatever its name', () => {

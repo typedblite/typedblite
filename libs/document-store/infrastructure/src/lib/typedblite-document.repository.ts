@@ -14,9 +14,16 @@ import type { SqliteEngine } from '@typedblite/runtime';
 import {
   assertCriteriaAreUsable,
   assertDocumentIsWellFormed,
+  DEFAULT_LIST_LIMIT,
   DEFAULT_SEARCH_LIMIT,
+  DocumentNotFoundError,
+  type DocumentListCriteria,
+  type DocumentListResult,
+  type DocumentSummary,
+  type DocumentUpdateOutcome,
   type DocumentSearchResult,
   DocumentRepository,
+  DocumentStoreError,
   DuplicateDocumentError,
   facetFromAttribute,
   facetToAttribute,
@@ -29,7 +36,9 @@ import {
   type DocumentSearchCriteria,
   type DocumentSearchHit,
   type DocumentWriteOutcome,
+  type RevisedDocument,
   type StoredDocument,
+  documentRevision,
 } from '@typedblite/document-store-domain';
 
 /**
@@ -109,7 +118,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
     // anything except its message. `isUniqueConstraintViolation` already existed for exactly this —
     // other stores use it — and this store should have used it from the start.
     try {
-      return await this.insert(clean);
+      return await this.database.execute(this.insertQuery(clean, documentRevision(clean)));
     } catch (error) {
       if (isUniqueConstraintViolation(error, 'doc-id')) {
         throw new DuplicateDocumentError(clean.documentId);
@@ -118,7 +127,8 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
     }
   }
 
-  private async insert(clean: StoredDocument): Promise<DocumentWriteOutcome> {
+  /** The write of one document's row. `protected` so a spec can break it and watch what `update` leaves behind. */
+  protected insertQuery(clean: StoredDocument, revision: string): string {
     const facets = clean.facets
       .map((facet) => `\n        has doc-facet ${typeQLiteValue(facetToAttribute(facet))},`)
       .join('');
@@ -126,14 +136,83 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
       .map((tag) => `\n        has doc-tag ${typeQLiteValue(tag)},`)
       .join('');
 
-    return this.database.execute(`
+    return `
       insert $d isa document,
         has doc-id ${typeQLiteValue(clean.documentId)},
         has doc-title ${typeQLiteValue(clean.title)},
         has doc-kind ${typeQLiteValue(clean.kind)},
         has doc-path ${typeQLiteValue(clean.path)},${facets}${tags}
+        has doc-revision ${typeQLiteValue(revision)},
         has doc-body ${typeQLiteValue(clean.body)};
+    `;
+  }
+
+  /**
+   * 🔴 **Delete and insert inside one `database.transaction`, because outside one a failure between them loses the document.**
+   * Measured in Phase 02: the same kill with no transaction left 0 documents; inside one it left the old content.
+   *
+   * Identical content writes nothing and answers the revision it already has (or none, for a document stored before revisions
+   * existed: its next *changed* write is `1-…`, ADR-016 D12). The comparison is of digests over the content with no parent, so
+   * it is the same question the revision itself answers.
+   */
+  public async update(document: StoredDocument): Promise<DocumentUpdateOutcome> {
+    const clean = normalised(document);
+    assertDocumentIsWellFormed(clean);
+    const current = await this.get(clean.documentId);
+    if (!current) throw new DocumentNotFoundError(clean.documentId);
+    if (documentRevision(current) === documentRevision(clean)) {
+      return { changed: false, ...(current.revision ? { revision: current.revision } : {}) };
+    }
+    const revision = documentRevision(clean, current.revision);
+    await this.database.transaction(async (tx) => {
+      await tx.execute(`
+        match $d isa document, has doc-id ${typeQLiteValue(clean.documentId)};
+        delete $d;
+      `);
+      await tx.execute(this.insertQuery(clean, revision));
+    });
+    return { changed: true, revision };
+  }
+
+  /** Everything but the body, in id order. Facets and revision are read for the page only, not for every match. */
+  public async list(criteria: DocumentListCriteria): Promise<DocumentListResult> {
+    const limit = criteria.limit ?? DEFAULT_LIST_LIMIT;
+    const offset = criteria.offset ?? 0;
+    if (!Number.isInteger(limit) || limit <= 0) {
+      throw new DocumentStoreError(`List limit must be a positive whole number; received ${limit}.`);
+    }
+    if (!Number.isInteger(offset) || offset < 0) {
+      throw new DocumentStoreError(`List offset must be zero or a positive whole number; received ${offset}.`);
+    }
+    const kind = criteria.kind ? `\n        has doc-kind ${typeQLiteValue(criteria.kind)},` : '';
+    const result = await this.database.query(`
+      match $d isa document,${kind}
+        has doc-id $id,
+        has doc-title $title,
+        has doc-kind $kind,
+        has doc-path $path;
+      select $id, $title, $kind, $path;
     `);
+    const prefix = criteria.pathPrefix;
+    const matched = result.rows
+      .map((row: TypeDBLiteRow) => ({
+        documentId: requiredRowString(row, 'id'),
+        title: requiredRowString(row, 'title'),
+        kind: requiredRowString(row, 'kind') as DocumentKind,
+        path: requiredRowString(row, 'path'),
+      }))
+      .filter((row) => prefix === undefined || row.path.startsWith(prefix))
+      .sort((a, b) => (a.documentId < b.documentId ? -1 : a.documentId > b.documentId ? 1 : 0));
+    const documents: DocumentSummary[] = [];
+    for (const row of matched.slice(offset, offset + limit)) {
+      const revision = await this.revisionOf(row.documentId);
+      documents.push({
+        ...row,
+        facets: (await this.repeated(row.documentId, 'doc-facet')).map(facetFromAttribute),
+        ...(revision ? { revision } : {}),
+      });
+    }
+    return { documents, total: matched.length, limit, offset };
   }
 
   /**
@@ -144,7 +223,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
    * the base match would make every document without facets look absent, which is 158 of the 225
    * in this corpus: the normal case, silently reported as missing.
    */
-  public async get(documentId: string): Promise<StoredDocument | undefined> {
+  public async get(documentId: string): Promise<RevisedDocument | undefined> {
     const base = await this.database.query(`
       match $d isa document,
         has doc-id ${typeQLiteValue(documentId)},
@@ -157,6 +236,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
     const row = base.rows[0];
     if (!row) return undefined;
 
+    const revision = await this.revisionOf(documentId);
     return {
       documentId,
       title: requiredRowString(row, 'title'),
@@ -165,6 +245,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
       body: requiredRowString(row, 'body'),
       facets: (await this.repeated(documentId, 'doc-facet')).map(facetFromAttribute),
       tags: await this.repeated(documentId, 'doc-tag'),
+      ...(revision ? { revision } : {}),
     };
   }
 
@@ -308,14 +389,24 @@ ${patterns.join('\n')}
       select $title, $kind, $path;
     `);
     const row = result.rows[0];
-    return row
-      ? {
-          documentId,
-          title: requiredRowString(row, 'title'),
-          kind: requiredRowString(row, 'kind') as DocumentKind,
-          path: requiredRowString(row, 'path'),
-        }
-      : undefined;
+    if (!row) return undefined;
+    const revision = await this.revisionOf(documentId);
+    return {
+      documentId,
+      title: requiredRowString(row, 'title'),
+      kind: requiredRowString(row, 'kind') as DocumentKind,
+      path: requiredRowString(row, 'path'),
+      ...(revision ? { revision } : {}),
+    };
+  }
+
+  /**
+   * 🔴 **Its own query, because the attribute is optional.** A match that asked for `has doc-revision`
+   * alongside the rest would return no row at all for a document written before revisions — the
+   * same trap `get` documents for facets, here with the whole document going missing.
+   */
+  private async revisionOf(documentId: string): Promise<string | undefined> {
+    return (await this.repeated(documentId, 'doc-revision'))[0];
   }
 
   /** Removing something absent is a no-op — a re-ingest has no reason to know what it has seen. */
@@ -358,7 +449,7 @@ ${patterns.join('\n')}
   /** One row per value, or none. Sorted, so a round trip is comparable rather than merely equal. */
   private async repeated(
     documentId: string,
-    attribute: 'doc-facet' | 'doc-tag',
+    attribute: 'doc-facet' | 'doc-tag' | 'doc-revision',
   ): Promise<readonly string[]> {
     const result = await this.database.query(`
       match $d isa document,

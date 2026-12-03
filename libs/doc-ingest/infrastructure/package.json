@@ -1,0 +1,46 @@
+{
+  "name": "@typedblite/doc-ingest-infrastructure",
+  "description": "The documentation ingest's file-system corpus reader and the runtime module a composition root imports.",
+  "version": "0.3.4",
+  "license": "MPL-2.0",
+  "keywords": [
+    "typedblite",
+    "doc-ingest",
+    "infrastructure"
+  ],
+  "homepage": "https://github.com/typedblite/typedblite/tree/main/libs/doc-ingest/infrastructure#readme",
+  "bugs": {
+    "url": "https://github.com/typedblite/typedblite/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/typedblite/typedblite.git",
+    "directory": "libs/doc-ingest/infrastructure"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "files": [
+    "out",
+    "src",
+    "!src/**/*.spec.ts"
+  ],
+  "main": "./out/index.js",
+  "exports": {
+    ".": {
+      "types": "./out/index.d.ts",
+      "default": "./out/index.js"
+    }
+  },
+  "dependencies": {
+    "@typedblite/doc-ingest-application": "0.3.4"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/cqrs": "^11.0.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

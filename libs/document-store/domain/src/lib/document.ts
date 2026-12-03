@@ -55,6 +55,54 @@ export interface StoredDocument {
   readonly tags: readonly string[];
 }
 
+/**
+ * A document as read back: the input, plus the revision the store calculated for it.
+ *
+ * 🔴 **A separate type from `StoredDocument`, so the input cannot carry one.** `revision` is optional
+ * because a document written before revisions existed has none until its next changed write (ADR-016
+ * D12). It is not a facet and not a search criterion.
+ */
+export interface RevisedDocument extends StoredDocument {
+  readonly revision?: string;
+}
+
+/** What `update` answers: the revision the document now has (none if an old, unrevised document was left alone), and whether the write changed anything. */
+export interface DocumentUpdateOutcome {
+  readonly revision?: string;
+  /** `false` when the content was identical, so nothing was written and the revision is the existing one. */
+  readonly changed: boolean;
+}
+
+/** One row of a listing: everything but the body, which is what makes a listing cheap enough to page. */
+export interface DocumentSummary {
+  readonly documentId: string;
+  readonly title: string;
+  readonly kind: DocumentKind;
+  readonly path: string;
+  readonly revision?: string;
+  readonly facets: readonly DocumentFacet[];
+}
+
+/** Every field is optional: unlike `search`, listing with nothing set is the whole corpus, paged. */
+export interface DocumentListCriteria {
+  readonly kind?: DocumentKind;
+  /** Documents whose path starts with this, e.g. `docs/planning/` to retire a folder. */
+  readonly pathPrefix?: string;
+  readonly limit?: number;
+  /** How many documents to skip, in id order. */
+  readonly offset?: number;
+}
+
+export const DEFAULT_LIST_LIMIT = 100;
+
+export interface DocumentListResult {
+  readonly documents: readonly DocumentSummary[];
+  /** Everything the criteria matched, before `limit` and `offset`. */
+  readonly total: number;
+  readonly limit: number;
+  readonly offset: number;
+}
+
 export interface DocumentWriteOutcome {
   readonly diagnostics: readonly ExecutionDiagnostic[];
 }
@@ -82,6 +130,8 @@ export interface DocumentSearchHit {
   readonly title: string;
   readonly kind: DocumentKind;
   readonly path: string;
+  /** The store's calculation over the content; absent on a document written before revisions. */
+  readonly revision?: string;
   /** BM25 score where full text was involved, `undefined` where the match was structural only. */
   readonly rank?: number;
 }
@@ -182,7 +232,15 @@ export function assertNoLuceneSyntax(text: string | undefined): void {
 /** The port. Infrastructure implements it; nothing here knows about SQLite or TypeQLite. */
 export abstract class DocumentRepository {
   abstract add(document: StoredDocument): Promise<DocumentWriteOutcome>;
-  abstract get(documentId: string): Promise<StoredDocument | undefined>;
+  abstract get(documentId: string): Promise<RevisedDocument | undefined>;
+  /**
+   * Replace a stored document's content in **one transaction** and store its next revision. Never partly: a failure leaves the
+   * old content, and so does a process killed part-way (measured, Phase 02). Identical content writes nothing. Refuses an id
+   * nothing holds with `DocumentNotFoundError`.
+   */
+  abstract update(document: StoredDocument): Promise<DocumentUpdateOutcome>;
+  /** Page through documents without their bodies, in id order. */
+  abstract list(criteria: DocumentListCriteria): Promise<DocumentListResult>;
   abstract search(
     criteria: DocumentSearchCriteria,
   ): Promise<DocumentSearchResult>;
@@ -246,6 +304,18 @@ export class DocumentStoreError extends Error {
   ) {
     super(message);
     this.name = 'DocumentStoreError';
+  }
+}
+
+/** `update` names an id nothing holds. Refused rather than treated as an add: a caller that meant to change something and typed the wrong id must hear it. */
+export class DocumentNotFoundError extends DocumentStoreError {
+  public constructor(documentId: string) {
+    super(
+      `No document with id "${documentId}" is stored, so there is nothing to update. Use document.add to create it.`,
+      'document-not-found',
+      REFUSED,
+    );
+    this.name = 'DocumentNotFoundError';
   }
 }
 
@@ -382,6 +452,18 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
 ];
 
 export function assertDocumentIsWellFormed(document: StoredDocument): void {
+  // 🔴 A revision is calculated by the store from the content (ADR-016 D12), never supplied. A caller
+  // that supplies one could make two different contents share a revision, or the same content two,
+  // and replication compares revisions. Refused by name rather than ignored: an ignored field is a
+  // caller believing it took effect.
+  if ('revision' in (document as object)) {
+    throw new DocumentStoreError(
+      `Document "${document.documentId}" carries a revision. A revision is calculated by the store ` +
+        'from the content and cannot be supplied; remove `revision` from the input.',
+      'revision-supplied',
+      REFUSED,
+    );
+  }
   if (!document.documentId.trim()) {
     throw new DocumentStoreError(
       'A document needs a document-id — it is the key replication agrees on.',

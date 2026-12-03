@@ -12,7 +12,7 @@ import { runJsonLinesDriver } from '@devx-micro/app-sidecar';
 import { AppModule } from './app/app.module.js';
 import {
   createDataStoreTool,
-  resolveRoot,
+  resolveProject,
   runtimeOptionsFor,
   type CreateDataStoreToolOptions,
 } from './app/data-store-tool.js';
@@ -109,9 +109,10 @@ export async function runApi(
   options?: CreateDataStoreToolOptions,
 ): Promise<INestApplication> {
   const marker = markerFor(options?.markerDirectory);
-  const root = await resolveRoot(options, marker);
+  const project = await resolveProject(options, marker);
+  const root = project?.root;
   const app = await NestFactory.create(
-    await AppModule.forWorkspace(runtimeOptionsFor(root, marker), root, marker),
+    await AppModule.forWorkspace(runtimeOptionsFor(project, marker), root, marker),
   );
   app.setGlobalPrefix('api');
   const requestedPort = process.env['DATA_STORE_PORT'] || 3400;

@@ -1,3 +1,4 @@
+import { DocIngestRuntimeModule, type DocIngestRuntimeOptions } from '@typedblite/doc-ingest-infrastructure';
 import {
   DocumentStoreRuntimeModule,
   type DocumentStoreRuntimeOptions,
@@ -13,6 +14,8 @@ export interface DataStoreRuntimeOptions {
   /** Absent in an unmarked directory, where there is no root to place a store beneath. */
   readonly documents?: DocumentStoreRuntimeOptions;
   readonly graphs?: GraphStoreRuntimeOptions;
+  /** The project's root and namespace, from its marker. Absent in an unmarked directory, which has neither. */
+  readonly docIngest?: DocIngestRuntimeOptions;
 }
 
 /**
@@ -47,6 +50,7 @@ export class DataStoreRuntimeModule {
         ...(options.graphs
           ? [await GraphStoreRuntimeModule.forRepository(options.graphs)]
           : []),
+        ...(options.docIngest && options.documents ? [DocIngestRuntimeModule.forProject(options.docIngest)] : []),
       ],
       // 🔴 Exported so a module importing this one can inject `CommandBus` and `QueryBus`.
       //
