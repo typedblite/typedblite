@@ -44,7 +44,7 @@ and get an ADR accepted, so Phase 02 has nothing to decide. This phase writes no
 
 ## Outputs
 
-- [x] ADR-017 drafted ([ADR-017](../../../../architecture/adr-017-the-graph-explorer-reads-through-the-engine-host-and-draws-with-cytoscape.md), Proposed)
+- [x] ADR-017 drafted ([ADR-017](../../../../../architecture/adr-017-the-graph-explorer-reads-through-the-engine-host-and-draws-with-cytoscape.md), Proposed)
 - [ ] ADR-017 accepted by the founder
 - [ ] The feature document updated: status, the "what exists" table, the Phase Plan, the Phase intent (including what the measurements add: structured answers and a schema operation on the host)
 - [ ] `summary.md`

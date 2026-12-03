@@ -1,7 +1,7 @@
 ---
 kind: feature
-status: proposed
-decided-by: []
+status: in-progress
+decided-by: [adr-017]
 title: TypeQLite Graph Explorer
 feature: graph-explorer
 branch: feat/graph-explorer
@@ -11,9 +11,9 @@ depends-on: [editor, engine-host]
 
 # TypeQLite Graph Explorer — Feature Doc
 
-> **Status:** 📋 Proposed, not started · **Written:** 2026-11-12 · **Branch:** `feat/graph-explorer`,
-> from `main`, not yet cut · **Depends on:** [TypeQLite Editor](../../editor/editor.feature.md)
-> (complete) · **Governed by:** an ADR that Phase 00 writes
+> **Status:** 🚧 Phase 00 in progress, [ADR-017](../../../architecture/adr-017-the-graph-explorer-reads-through-the-engine-host-and-draws-with-cytoscape.md) proposed · **Written:** 2026-11-12 · **Branch:** `feat/graph-explorer`,
+> from `main` (cut 2026-12-03 at `5c77e33`) · **Depends on:** [TypeQLite Editor](../../editor/editor.feature.md)
+> (complete) · **Governed by:** [ADR-017](../../../architecture/adr-017-the-graph-explorer-reads-through-the-engine-host-and-draws-with-cytoscape.md) (proposed)
 >
 > Request, 2026-11-12: *a graph explorer, modelled after TypeDB Studio.*
 >
@@ -78,17 +78,17 @@ This is load-bearing. Check it again before relying on it.
 
 | Thing | State |
 | ----- | ----- |
-| Answers | `query()` returns `rows` of `TypeDBLiteValue` cells. An entity or relation carries its `iid` and its actual `type`. An attribute carries its `type` and value. A `fetch` returns `documents` (JSON). **A thing cell is already a node** |
+| Answers | `query()` returns `rows` of `TypeDBLiteValue` cells, each carrying its kind, `type` and `iid` (an attribute: `type` and value). **Re-checked 2026-12-03: through the engine host every cell is a string** (`entity:person:#1`; an attribute is only its value, `Ada`), so the structure is lost at `libs/session`'s `render`. ADR-017 D4 adds a structured form beside `rows`. A `fetch` returns `documents` (JSON) |
 | Attribute identity | Stored once per type and value ([ADR-006](../../../architecture/adr-006-an-attribute-is-stored-once-per-type-and-value.md)) and has **no iid**. Its node key is `(type, value)` |
-| Pinning by iid | The grammar admits `$x iid 0x…` (`typeqlite.langium`, at line 639) and `iid($x)`. So "expand this node" can be written as a query |
-| Role names in answers | **Not verified.** For a `links` edge to carry its role label, a query must be able to return the role a player plays. Phase 00 checks whether a role-type variable works in TypeQLite. If it does not, the graph is a real caller for that construct ([AGENTS.md](../../../../AGENTS.md), caller-first) |
-| Schema | `schemaSnapshot()` returns `types`, `relations`, `attributes`, `owns`, `parents`, `valueTypes`, `roles`, `plays` and `annotations`. **This is the schema graph, already as data** |
+| Pinning by iid | **Verified 2026-12-03:** `let $i = iid($x)` answers an iid (`0x1e0000000000000001`) and `match $x iid 0x1e0000000000000001; select $x;` returns the thing. The `#1` in a cell is the engine's row number, not that iid |
+| Role names in answers | **Verified 2026-12-03:** `match $e isa employment, links ($r: $x); select $e, $r, $x;` answers one row per player with the role (`type:employment:employee`). No grammar change |
+| Schema | `schemaSnapshot()` returns `types`, `relations`, `attributes`, `owns`, `parents`, `valueTypes`, `roles`, `plays` and `annotations`, and the engine host's `schema.get` answers it. **Verified 2026-12-03: declared edges only (a subtype does not inherit its parent's `owns`). This is the schema graph, already as data** |
 | Reading a thing | `attributesOf(iid, attribute)` is public. Reading a relation's role players, or the relations a thing plays in, goes through a query |
 | Transactions | `beginTransaction`, `commitTransaction` and `rollbackTransaction` on the interpreter. `SqliteEngine` wraps them, and the async `define`, `execute` and `query` |
-| Statement classification | [`apps/cli/src/session.ts`](../../../../apps/cli/src/session.ts) chooses between define, read and write by the leading keyword and the write stages. It lives in the CLI, and the [debugger](../debugger/debugger.feature.md) needs it too |
+| Statement classification | Now in `@typedblite/session` and answered by the host's `statement.classify` (the engine host feature moved it out of the CLI) |
 | Live changes | The change log and change stream (ADR-003) publish every write as a revision over SSE. **A graph could refresh when the store changes**, but nothing uses them for that yet |
 | SQLite outside Node | `SqliteDatabase` is an interface. The runtime README says "a WASM SQLite binding running synchronously inside a Web Worker satisfies this interface", so **the engine could run inside a browser** |
-| Extension | [`apps/vscode`](../../../../apps/vscode) has no webview, no tree view, no commands besides the language server's, and never loads the runtime |
+| Extension | [`apps/vscode`](../../../../apps/vscode) has notebooks, a debugger and *Ingest Documentation*, and still **no webview, no tree view and no CodeLens** (checked 2026-12-03). It never loads the runtime |
 
 ## What the engine host gives it, and what it adds
 
@@ -187,13 +187,10 @@ These are for the founder.
 
 1. ~~**Initiative or feature?**~~ **Decided 2026-11-17:** the [Workbench initiative](../workbench.initiative.md).
 2. ~~**Where the engine runs.**~~ Moved to the [engine host](../engine-host/engine-host.feature.md).
-3. **Graph library.** Candidates: Sigma.js with Graphology (WebGL, built for large graphs),
-   Cytoscape.js (rich layouts and styling), or vis-network. Choose on the size bound
-   (invariant 4) and license. Which library Studio uses was not confirmed.
-4. **The UI's framework inside the webview:** none (plain DOM), or a small one. Studio uses
-   Angular, which would be heavy here.
-5. **Live refresh:** should a graph update when the store changes, using the change log (ADR-003)?
-   Or only when asked?
+3. ~~**Graph library.**~~ **Decided 2026-12-03: Cytoscape.js** (MIT), over Syncfusion Diagram (proprietary, per-developer
+   registration, redistribution in a `.vsix` unconfirmed) and Sigma.js ([the comparison](phases/00-scope-and-adr/options-graph-library.md)).
+4. ~~**The UI's framework inside the webview.**~~ **Decided 2026-12-03: none**, plain DOM and TypeScript.
+5. ~~**Live refresh.**~~ **Decided 2026-12-03: only when asked.** Revisit after the explorer ships.
 
 ## How this gets proven
 
@@ -211,7 +208,7 @@ messages, and asserts the model it reports. Pixel tests are not used.
 
 | # | Phase | Status | Summary |
 | - | ----- | ------ | ------- |
-| 00 | Scope, the Studio mapping, the shared engine host, and the ADR | Not started | |
+| 00 | [Scope, the Studio mapping, the shared engine host, and the ADR](phases/00-scope-and-adr/summary.md) | In progress: ADR-017 awaits acceptance | [summary](phases/00-scope-and-adr/summary.md) |
 | 01 | ~~Engine host~~ — now the [engine-host feature](../engine-host/engine-host.feature.md), built first | Moved | |
 | 02 | Run and results: Run on a statement, and the Log, Table and Raw views | Not started | |
 | 03 | Schema: the type tree and the schema graph | Not started | |
@@ -231,7 +228,7 @@ Electron Node. Choose the graph library and the webview stack.
 **01 — Moved.** The engine host is its own feature, built first. This phase is kept so the
 numbers below stay stable.
 
-**02 — Run and results.** A **Run** command, a CodeLens and Ctrl+Enter on a statement in a `.tql`
+**02 — Run and results.** First, **the host answers with structure** (ADR-017 D4: a structured form of each cell beside `rows`, in `libs/session` and `apps/engine-host`, with the notebook's and debugger's tests unchanged as the proof it is additive). Then a **Run** command, a CodeLens and Ctrl+Enter on a statement in a `.tql`
 file. A results panel with the Log, Table and Raw views. A transaction control in the status bar.
 
 **03 — Schema.** A tree view of types in the sidebar. A schema graph from `schemaSnapshot()` with
