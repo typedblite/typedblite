@@ -195,6 +195,46 @@
         "category": "TypeDBLite"
       },
       {
+        "command": "typedblite.explorer.openStore",
+        "title": "Explorer: Open a Store\u2026",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.closeStore",
+        "title": "Explorer: Close the Store",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.run",
+        "title": "Explorer: Run the Statement at the Cursor",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.begin",
+        "title": "Explorer: Begin a Transaction",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.commit",
+        "title": "Explorer: Commit",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.rollback",
+        "title": "Explorer: Rollback",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.menu",
+        "title": "Explorer: Store Menu",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.state",
+        "title": "Explorer: State",
+        "category": "TypeDBLite"
+      },
+      {
         "command": "typedblite.notebook.restart",
         "title": "Restart the Notebook's Store",
         "category": "TypeQLite",
@@ -233,6 +273,14 @@
       "commandPalette": [
         {
           "command": "typedblite.host.request",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.explorer.state",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.explorer.menu",
           "when": "false"
         },
         {
@@ -316,6 +364,13 @@
           "default": "",
           "scope": "machine",
           "markdownDescription": "The `data-store` binary (`main.mjs`) that *Ingest Documentation* runs: a path, or empty for the one bundled in the extension. For development and for a checkout."
+        },
+        "typedblite.explorer.rowLimit": {
+          "type": "integer",
+          "default": 100,
+          "minimum": 1,
+          "maximum": 100000,
+          "markdownDescription": "How many rows the explorer's Table shows. A run that answers more says how many it did not show."
         }
       }
     },
@@ -339,6 +394,14 @@
           }
         ],
         "priority": "option"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "typedblite.explorer.run",
+        "key": "ctrl+enter",
+        "mac": "cmd+enter",
+        "when": "editorTextFocus && editorLangId == typeqlite"
       }
     ]
   },

@@ -6,6 +6,9 @@ packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **The explorer: Run, and the results.** *Explorer: Open a Store…*, then Ctrl+Enter or a Run lens on a statement in a `.tql` file:
+  the answer opens beside the editor as Log, Table and Raw. The status bar shows the store and its transaction (`auto`, `manual`,
+  `manual*` when a transaction holds a write), with Begin, Commit and Rollback. Setting `typedblite.explorer.rowLimit`.
 - **TypeDBLite: Ingest Documentation**, on the Command Palette and on the Explorer menu for a folder and for a Markdown file. It
   runs the data store's `documentation.ingest` over a sidecar process the extension starts for the project, and shows the report
   in a notification and the *TypeDBLite documentation* output channel. The setting `typedblite.dataStore.path` names the

@@ -1,6 +1,7 @@
 import {
   diagnosticOf,
   TypeDBLiteInterpreter,
+  TypeDBLiteValue,
   type ExecutionReport,
   type JsonValue,
   type SqliteOpener,
@@ -29,16 +30,43 @@ export type RefusalReason = 'engine' | 'no-schema' | 'locked' | 'closed' | 'tran
 export type Row = Readonly<Record<string, string>>;
 
 /**
+ * One answer cell with its structure, for a client that draws or links what it was answered (the graph explorer, ADR-017 D4).
+ * Asked for with `run(source, { structured: true })`; `rows` carries the same cells as strings either way.
+ *
+ * - `entity` and `relation`: the instance's own `type` and its `iid` as TypeQL writes it (`0x…`), which `$x iid 0x…` pins.
+ * - `attribute`: its `type` and `value`. An attribute is identified by that pair (ADR-006), so it has no `iid` here.
+ * - `value`: an expression's or a reducer's result, with its `valueType` and `value`.
+ * - `type`: a schema type by its `label` (`person`, or a role as `employment:employee`).
+ * - `text`: anything else the engine answered, as its `toString()`.
+ */
+export type Cell =
+  | { readonly kind: 'entity' | 'relation'; readonly type: string; readonly iid: string }
+  | { readonly kind: 'attribute'; readonly type: string; readonly value: string }
+  | { readonly kind: 'value'; readonly valueType: string; readonly value: string }
+  | { readonly kind: 'type'; readonly label: string }
+  | { readonly kind: 'text'; readonly value: string };
+
+/** One answer row with structured cells, by variable. */
+export type CellRow = Readonly<Record<string, Cell>>;
+
+/** What `run` can be asked for. Nothing is the default, and then the answer is exactly what it was before these existed. */
+export interface RunOptions {
+  /** Also answer `cells`, one `CellRow` for each of `rows`, in the same order. */
+  readonly structured?: boolean;
+}
+
+/**
  * What a statement answered. Returned, never thrown: a session that dies on a typo is unusable.
  *
  * `rows` and `documents` are what a read or a write pipeline answers (`documents` when it ends in `fetch`).
  */
 export type RunResult =
-  | { readonly kind: 'rows'; readonly rows: readonly Row[]; readonly documents?: readonly JsonValue[]; readonly diagnostics: Diagnostics }
+  | { readonly kind: 'rows'; readonly rows: readonly Row[]; readonly cells?: readonly CellRow[]; readonly documents?: readonly JsonValue[]; readonly diagnostics: Diagnostics }
   | {
       readonly kind: 'ok';
       readonly statement: 'define' | 'write';
       readonly rows: readonly Row[];
+      readonly cells?: readonly CellRow[];
       readonly documents?: readonly JsonValue[];
       readonly diagnostics: Diagnostics;
     }
@@ -136,7 +164,7 @@ export class Session {
   }
 
   /** Run one statement. */
-  async run(source: string): Promise<RunResult> {
+  async run(source: string, options: RunOptions = {}): Promise<RunResult> {
     const interpreter = this.interpreter;
     if (!interpreter) return refused('closed', 'The session is closed.');
 
@@ -154,10 +182,10 @@ export class Session {
       }
       if (kind === 'read') {
         const answer = interpreter.query(text);
-        return { kind: 'rows', rows: answer.rows.map(render), ...documentsOf(answer.documents), diagnostics: answer.diagnostics };
+        return { kind: 'rows', rows: answer.rows.map(render), ...cellsOf(answer.rows, options), ...documentsOf(answer.documents), diagnostics: answer.diagnostics };
       }
       const report = interpreter.execute(text);
-      return { kind: 'ok', statement: 'write', rows: report.rows.map(render), ...documentsOf(report.documents), diagnostics: report.diagnostics };
+      return { kind: 'ok', statement: 'write', rows: report.rows.map(render), ...cellsOf(report.rows, options), ...documentsOf(report.documents), diagnostics: report.diagnostics };
     } catch (error) {
       return refusalOf(error);
     }
@@ -284,6 +312,27 @@ function refusalOf(error: unknown): { kind: 'refused'; reason: RefusalReason; me
 
 function documentsOf(documents: readonly JsonValue[] | undefined): { documents?: readonly JsonValue[] } {
   return documents === undefined ? {} : { documents };
+}
+
+/** The structured cells of a result, when they were asked for, and nothing at all when they were not. */
+function cellsOf(rows: readonly Readonly<Record<string, unknown>>[], options: RunOptions): { cells?: readonly CellRow[] } {
+  return options.structured === true ? { cells: rows.map(structure) } : {};
+}
+
+function structure(row: Readonly<Record<string, unknown>>): CellRow {
+  const out: Record<string, Cell> = {};
+  for (const [variable, value] of Object.entries(row)) out[variable] = cellOf(value);
+  return out;
+}
+
+function cellOf(value: unknown): Cell {
+  if (!(value instanceof TypeDBLiteValue)) return { kind: 'text', value: String(value) };
+  if (value.isEntity()) return { kind: 'entity', type: value.type, iid: value.iidHex };
+  if (value.isRelation()) return { kind: 'relation', type: value.type, iid: value.iidHex };
+  if (value.isAttribute()) return { kind: 'attribute', type: value.type, value: value.asString() };
+  if (value.isValue()) return { kind: 'value', valueType: value.type, value: value.asString() };
+  if (value.isType()) return { kind: 'type', label: value.label };
+  return { kind: 'text', value: value.toString() };
 }
 
 /** Result cells arrive as concepts; the shells want plain strings. `toString()` is the one rendering every kind has. */

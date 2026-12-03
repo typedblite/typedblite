@@ -17,6 +17,7 @@ import { registerNotebookControllers } from './notebook/controller.js';
 import { registerNotebookStoreCommands } from './notebook/store-commands.js';
 import { NotebookSessions } from '@typedblite/notebook';
 import type { DataStoreClient } from './data-store/data-store-client.js';
+import { registerExplorer } from './explorer/register.js';
 import { registerDataStore } from './data-store/register.js';
 import { registerDebugger } from './debug/register.js';
 import { TypeQLiteNotebookSerializer } from './notebook/serializer.js';
@@ -77,6 +78,9 @@ export async function activate(
   registerNotebookStoreCommands(context, notebookSessions);
   // The debugger (ADR-014): an inline adapter over the same host, each session in a `:memory:` store of its own.
   registerDebugger(context, hostClient);
+  // The graph explorer's run-and-results half: a store, Run on a statement, the results panel and the transaction in the status bar
+  // (feature graph-explorer, Phase 02). Over the same engine host.
+  registerExplorer(context, hostClient);
   // *Ingest documentation*: the data store as a second process, one per project, started on the first ingest (feature doc-ingest, Phase 04).
   dataStore = registerDataStore(context);
 

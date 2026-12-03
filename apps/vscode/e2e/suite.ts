@@ -782,6 +782,83 @@ const cases: Record<string, () => Promise<void>> = {
     assert.equal(read('graph.node.list').data.length, 2);
   },
 
+  async 'the explorer runs the statement at the cursor, and shows its Log, Table and Raw in the results panel'() {
+    interface Snapshot {
+      state: { open: boolean; location?: string; mode: 'auto' | 'manual'; uncommitted: boolean };
+      model?: { state: string; statement: string; log: string[]; table?: { columns: string[]; rows: string[][]; total: number; hidden: number }; raw: string };
+      view: string;
+      panelOpen: boolean;
+    }
+    const snapshot = () => vscode.commands.executeCommand<Snapshot>('typedblite.explorer.state');
+    const document = await open('explore.tql');
+    const editor = await vscode.window.showTextDocument(document);
+
+    // A store is opened only by a choice: with none open, nothing is open and the status says so.
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    assert.equal((await snapshot()).state.open, false);
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    assert.deepEqual((await snapshot()).state, { open: true, location: ':memory:', mode: 'auto', uncommitted: false });
+
+    // One Run lens on each statement, found by the host.
+    const lenses = (await vscode.commands.executeCommand<vscode.CodeLens[]>('vscode.executeCodeLensProvider', document.uri)) ?? [];
+    const runs = lenses.filter((lens) => lens.command?.command === 'typedblite.explorer.run');
+    assert.deepEqual(runs.map((lens) => lens.range.start.line), [0, 4, 6]);
+
+    // Run with the cursor in each statement, the way Ctrl+Enter does.
+    for (const line of [0, 4]) {
+      editor.selection = new vscode.Selection(line, 1, line, 1);
+      await vscode.commands.executeCommand('typedblite.explorer.run');
+      assert.equal((await snapshot()).model?.state, 'ok', `statement on line ${line} ran`);
+    }
+    editor.selection = new vscode.Selection(6, 3, 6, 3);
+    await vscode.commands.executeCommand('typedblite.explorer.run');
+    const after = await snapshot();
+    assert.equal(after.panelOpen, true, 'the results panel opened');
+    const model = after.model!;
+    assert.equal(model.state, 'rows');
+    assert.ok(model.statement.startsWith('match $p isa xperson'), 'the statement under the cursor, and not the one before it');
+    assert.deepEqual(model.table?.columns, ['n']);
+    assert.deepEqual(model.table?.rows, [['Ada']]);
+    assert.equal(model.log[0], model.statement);
+    assert.ok(model.log.some((line) => line.startsWith('Matched 1 row(s)')), 'the engine\'s own account of the run is in the Log');
+    assert.equal((JSON.parse(model.raw) as { kind: string }).kind, 'rows', 'the Raw view is the host\'s answer');
+
+    // A refusal is a model with its reason, not an error, and the next statement still runs.
+    await vscode.commands.executeCommand('typedblite.explorer.run', 'match $x isa nothing; select $x;');
+    assert.equal((await snapshot()).model?.state, 'refused');
+    assert.match((await snapshot()).model!.log.at(-1)!, /^Refused \(engine\)/);
+    await vscode.commands.executeCommand('typedblite.explorer.run', 'match $p isa xperson; select $p;');
+    assert.equal((await snapshot()).model?.state, 'rows');
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
+  async 'the explorer writes nothing unless the user chose to: a write in manual mode is gone after Rollback and present after Commit'() {
+    const snapshot = () => vscode.commands.executeCommand<{ state: { mode: string; uncommitted: boolean }; model?: { table?: { rows: string[][] } } }>('typedblite.explorer.state');
+    const run = (statement: string) => vscode.commands.executeCommand('typedblite.explorer.run', statement);
+    const names = async () => {
+      await run('match $p isa xperson, has xname $n; select $n;');
+      return ((await snapshot()).model?.table?.rows ?? []).map((row) => row[0]).sort();
+    };
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    await run('define attribute xname value string; entity xperson, owns xname;');
+    assert.equal((await snapshot()).state.mode, 'auto');
+
+    await vscode.commands.executeCommand('typedblite.explorer.begin');
+    assert.deepEqual((await snapshot()).state, { open: true, location: ':memory:', mode: 'manual', uncommitted: false });
+    await run('insert $p isa xperson, has xname "Rolled";');
+    assert.equal((await snapshot()).state.uncommitted, true, 'the status bar marks a transaction that holds a write');
+    assert.deepEqual(await names(), ['Rolled'], 'inside the transaction the write is visible');
+    await vscode.commands.executeCommand('typedblite.explorer.rollback');
+    assert.deepEqual((await snapshot()).state, { open: true, location: ':memory:', mode: 'auto', uncommitted: false });
+    assert.deepEqual(await names(), [], 'after Rollback it is gone');
+
+    await vscode.commands.executeCommand('typedblite.explorer.begin');
+    await run('insert $p isa xperson, has xname "Kept";');
+    await vscode.commands.executeCommand('typedblite.explorer.commit');
+    assert.deepEqual(await names(), ['Kept'], 'after Commit it is there');
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
   // Last, because it deletes a file from the workspace.
   async 'a schema split across files resolves, and deleting the defining file unresolves it'() {
     // `split-attributes.typeqlite` is never opened: the server found it by indexing the workspace.

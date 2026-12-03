@@ -22,6 +22,8 @@ export class RunStatementCommand {
     readonly sessionId: string | undefined,
     readonly statement: string,
     readonly location?: string,
+    /** Also answer `cells`: each cell with its kind, type and iid (ADR-017 D4). Absent, the answer is exactly what it was. */
+    readonly structured?: boolean,
   ) {}
 }
 

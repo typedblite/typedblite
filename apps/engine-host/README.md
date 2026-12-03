@@ -15,7 +15,7 @@ does nothing else.
 | Kind | Operation | Class |
 | ---- | --------- | ----- |
 | Command | `session.open` | `OpenSessionCommand(location = ':memory:', schema?)` |
-| Command | `session.run` | `RunStatementCommand(sessionId, statement)`, exactly one statement |
+| Command | `session.run` | `RunStatementCommand(sessionId, statement)`, exactly one statement; with `structured: true` the answer also has `cells`, each cell's kind, type and iid |
 | Command | `session.begin`, `session.commit`, `session.rollback` | `BeginTransactionCommand` and the like |
 | Command | `session.restart`, `session.close` | `RestartSessionCommand`, `CloseSessionCommand` |
 | Query | `session.get`, `session.list` | `GetSessionQuery`, `ListSessionsQuery` |
