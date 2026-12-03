@@ -155,8 +155,9 @@ Against a project **outside this repository**, through the real buses (the data-
 
 - [x] **All five transports** run `documentation.ingest` on a folder and on a file: CLI, REPL, sidecar, HTTP and MCP
       *Evidence:* test/ingest-end-to-end.test.mts: each of the CLI (spawned), REPL, sidecar, HTTP and MCP (spawned, --mcp --mcp-write) ingests a 9-document folder in a project in the OS temp directory (9 added, scope folder), then one file of it (1 unchanged, scope file).
-- [ ] **Twice leaves the counts and every revision as the first run did**, and the second run writes nothing (a repository spy
+- [x] **Twice leaves the counts and every revision as the first run did**, and the second run writes nothing (a repository spy
       counts zero writes)
+      *Evidence:* 30 documents: run 1 added 30; run 2 added 0, updated 0, unchanged 30, retired none, and spies on TypeDBLiteDocumentRepository.prototype add, update and remove were never called; a before/after snapshot of every document including its revision is equal.
 - [ ] **Edit one byte of a body** and only that document moves to the next generation; **delete a file** and a folder run retires
       it while a file run does not
 - [ ] 🔴 **The kill test.** A child process running the ingest over a corpus of many documents is **killed at staggered points**,
