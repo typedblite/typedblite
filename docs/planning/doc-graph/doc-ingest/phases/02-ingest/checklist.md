@@ -221,7 +221,8 @@ The standard's gate, with new libraries, a new dependency edge and a schema chan
       *Evidence:* Written: goal, scope, built, exit evidence, 8 decisions, 2 measurements, handoff.
 - [x] The feature document's Phase Plan row becomes `Complete` and links the summary; Deferred is updated
       *Evidence:* Row is Complete (pending merge) and links the summary; Deferred gained the link-noise item.
-- [ ] Merged into `feat/doc-ingest`, and the phase branch deleted
+- [x] Merged into `feat/doc-ingest`, and the phase branch deleted
+      *Evidence:* PR #175 merged 2026-12-03; phase branch deleted locally and on origin.
 
 ## Out of scope
 

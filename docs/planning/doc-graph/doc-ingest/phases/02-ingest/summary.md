@@ -7,7 +7,7 @@ phase: 02-ingest
 
 # Phase 02 — The ingest, documents only: Summary
 
-**Closed:** 2026-12-03 (build, local gate and CI; the merge into `feat/doc-ingest` follows) ·
+**Closed:** 2026-12-03 (build, local gate, CI and the merge, PR #175) ·
 **Branch:** `phase/doc-ingest/02-ingest`, PR #175 · **Checklist:** [checklist.md](checklist.md)
 
 ## Goal
