@@ -68,7 +68,8 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
 
 ## `document.update` and `document.list`
 
-- [ ] **The schema:** `doc-revision` as an optional attribute `document` owns, applied on open like every other schema change
+- [x] **The schema:** `doc-revision` as an optional attribute `document` owns, applied on open like every other schema change
+      *Evidence:* doc-revision is an optional attribute document owns in document-store.schema.typeqlite (added with the read side); an old-schema store takes it (measurements/revision-schema.mjs) and the infrastructure tests read an unrevised document as having none.
 - [ ] **`document.update`** (command, handler, descriptor with `validate`, repository method): replaces a document's title, kind,
       path, body, facets and tags **in one transaction** and stores the next revision. Never partly
 - [ ] 🔴 *Checked to fail:* a repository whose update **removes then adds** in two steps, with a failure between them, leaves the
