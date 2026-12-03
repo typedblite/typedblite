@@ -1,7 +1,7 @@
 ---
 kind: feature
-status: proposed
-decided-by: []
+status: accepted
+decided-by: [adr-016]
 title: Documentation Ingest
 feature: doc-ingest
 branch: feat/doc-ingest
@@ -11,10 +11,10 @@ depends-on: [data-store]
 
 # Documentation Ingest — Feature Doc
 
-> **Status:** 📋 Proposed, not started · **Written:** 2026-12-02 · **Branch:** `feat/doc-ingest`, from `main`, not yet
-> cut · **Depends on:** the [`data-store` app](../../../../apps/data-store/README.md) (merged) · **Governed by:**
-> [ADR-016](../../../architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md) (Proposed:
-> the founder accepts it before Phase 01)
+> **Status:** ✅ Accepted 2026-12-02, Phase 00 in progress: ADR-016 is accepted and the open questions are answered; the branch is
+> not yet cut · **Written:** 2026-12-02 · **Branch:** `feat/doc-ingest`, from `main`, not yet cut · **Depends on:** the [`data-store` app](../../../../apps/data-store/README.md) (merged) · **Governed by:**
+> [ADR-016](../../../architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md) (Accepted
+> 2026-12-02)
 >
 > Request, 2026-12-02: *a documentation ingest into a data-store, as a command from the Command Palette and the Explorer
 > context menu, at folder level and at single `.md` document level, modelled on how a production application ingests
@@ -187,22 +187,18 @@ Each item names where it is to be proven. "e2e" means `nx run typeqlite-vscode:e
 - **Editing a document through the stores**, or writing back to a file.
 - **Natural-language questions over the documents.** The MCP server already exposes search to an agent.
 
-## Open questions for Phase 00
+## Decisions taken in Phase 00 (the founder's, 2026-12-02)
 
-These are for the founder, besides accepting ADR-016.
+The founder accepted ADR-016 as written and answered the five questions the first draft left open. All five took the
+recommendation.
 
-1. **The operation's name and shape.** *Recommend `documentation.ingest` with one `path` input.* The alternative is two
-   operations, one for a folder and one for a file, which says more in `--help` and makes the sweep rule impossible to
-   mistake. The cost is two descriptors for one idea.
-2. **Ingesting a file that no longer exists.** A file's ingest sweeps nothing, so a path that is not there is an error
-   ("not found"), not a retirement of its document. *Recommend: refuse, and say to ingest the folder to retire it.*
-3. **Whether a front-matter `title` or the H1 is the title when they differ.** *Recommend the front matter's, since it is
-   the metadata the model indexes by.*
-4. **Whether a node carries the document's revision.** *Recommend yes (ADR-016 D12):* the graph then shows which version of a
-   document it was drawn from, and a stale projection is visible. The cost is one more attribute on `graph-node`, and a re-ingest
-   that updates a node whose revision moved.
-5. **The extension's default folder.** The palette command could default to the workspace's `docs/` and ask when there is
-   none, or always ask. *Recommend: default to `docs/` when it exists.*
+| # | Question | Decision | What it means for the build |
+| - | -------- | -------- | --------------------------- |
+| 1 | The operation's name and shape | **`documentation.ingest`, one `path` input** | One descriptor. A folder and a file are told apart by what the path is. Rejected: two operations (more words in `--help`, two descriptors for one idea) and `document.ingest` (it also writes the graph, so the name understates it) |
+| 2 | Ingesting a file that no longer exists | **Refused with "not found"** | The error says to ingest the containing folder to retire a deleted file's document. Retirement happens only in a folder ingest, so a mistyped path can never remove a document |
+| 3 | The title when the front matter and the H1 differ | **The front matter's `title`, then the H1, then the file name** | The front matter is the metadata both stores are indexed by, so it wins |
+| 4 | Whether a node carries the document's revision | **Yes** | `node-revision` on `graph-node` (ADR-016 D8 and D12). A stale projection is visible, and a re-ingest corrects a node whose revision moved |
+| 5 | The extension's default folder | **The workspace's `docs/` when it exists, else ask** | The palette command offers `docs/` in one step and shows a folder picker when there is none. The Explorer context-menu entries always use the item that was clicked |
 
 ## How this gets proven
 
@@ -221,7 +217,7 @@ packaged `.vsix` and reads the report back; it does not assert pixels.
 
 | # | Phase | Status | Summary |
 | - | ----- | ------ | ------- |
-| 00 | Scope, accept ADR-016, answer the open questions, re-verify the table above | Not started | |
+| 00 | Scope, accept ADR-016, answer the open questions, re-verify the table above | In progress: ADR-016 accepted and the questions answered (2026-12-02); the table still to re-verify | |
 | 01 | Extraction: front matter, header fallback, kind, id, references, links; the sweep over `docs/` | Not started | |
 | 02 | The ingest, documents only: folder and file, report, update and retire, the document `revision` and `document.update`, `document.list`, all five transports | Not started | |
 | 03 | The graph: node facets, edge labels, `graph.node.update`, `graph.edge.delete`, the cascade, `graph.list`, the projection, replication | Not started | |
@@ -232,8 +228,9 @@ packaged `.vsix` and reads the report back; it does not assert pixels.
 
 This is a forward plan. Each phase's checklist is written when that phase starts.
 
-**00: Scope and the ADR.** The founder accepts ADR-016 or changes it. The open questions above are answered. The table of
-what exists is checked again against `main`, and the front-matter survey is re-run.
+**00: Scope and the ADR.** *Done:* the founder accepted ADR-016 and answered the open questions (above). *Left:* the table of what
+exists is checked again against `main`, the front-matter survey is re-run, `feat/doc-ingest` is cut, and the phase's checklist and
+summary are written.
 
 **01: Extraction.** A new `libs/doc-ingest/domain` with no framework and no file system. The small YAML subset, the
 header-block fallback, the closed reference-key list, the path rules, id rules, link extraction that ignores fenced code,
