@@ -1,6 +1,6 @@
 ---
 kind: checklist
-status: in-progress
+status: complete
 feature: graph-explorer
 phase: 07-packaging
 ---
@@ -16,12 +16,12 @@ already has its own e2e; this adds only what needs the finished package.
 
 ## Items
 
-- [ ] Package (`nx run typeqlite-vscode:package`) and record the `.vsix` size and each webview script's size
-- [ ] Decide whether the two Cytoscape copies are shared, with the numbers
-- [ ] e2e: the installed extension holds both webview scripts, minified, no source maps, and `ThirdPartyNotices.txt` names Cytoscape
-- [ ] `README.md` (Studio row no longer "proposed"), `AGENTS.md` (done in Phases 02-06), `docs/memories/project-overview.md` name the explorer
-- [ ] Feature doc: Definition of done ticked item by item with where each is proven; Phase Plan row 07
-- [ ] 🔴 The conformance run is unchanged (nothing under `libs/runtime`, `libs/conformance`, `libs/language`, `libs/node-host` changed in the
+- [x] Package (`nx run typeqlite-vscode:package`) and record the `.vsix` size and each webview script's size
+- [x] Decide whether the two Cytoscape copies are shared, with the numbers
+- [x] e2e: the installed extension holds both webview scripts, minified, no source maps, and `ThirdPartyNotices.txt` names Cytoscape
+- [x] `README.md` (Studio row no longer "proposed"), `AGENTS.md` (done in Phases 02-06), `docs/memories/project-overview.md` name the explorer
+- [x] Feature doc: Definition of done ticked item by item with where each is proven; Phase Plan row 07
+- [x] 🔴 The conformance run is unchanged (nothing under `libs/runtime`, `libs/conformance`, `libs/language`, `libs/node-host` changed in the
       whole feature: `git diff` of `main...feat/graph-explorer` for those paths, run now)
-- [ ] Exit gate: clean-tree `npm run gate` (without `CI=true`)
-- [ ] `summary.md`
+- [x] Exit gate: clean-tree `npm run gate` (without `CI=true`)
+- [x] `summary.md`

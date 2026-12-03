@@ -145,28 +145,28 @@ classification, value rendering and type kinds all come from the runtime and the
 Each item names where it is to be proven. "e2e" means `nx run typeqlite-vscode:e2e` against the
 packaged `.vsix`.
 
-- [ ] 🔴 **Every phase that ships something a user can reach in VS Code ships an e2e case for it in that phase**, not in Phase 07.
+- [x] 🔴 **Every phase that ships something a user can reach in VS Code ships an e2e case for it in that phase**, not in Phase 07.
       Its checklist has the item *an e2e case runs this in a real VS Code against the packaged `.vsix`, or this says why it cannot*
       (for example, a notification or a webview's pixels are not reachable from the extension API: assert what is, and say what
       is not). Phase 07 adds only the cases that need the finished package. A phase is not complete with that item unticked.
       The model is `doc-ingest` Phases 04 and 05: run the command as the UI does, then assert on what it stored.
-- [ ] Engine-host specs, run without VS Code: open, define, write, read, commit, roll back, close;
+- [x] Engine-host specs, run without VS Code: open, define, write, read, commit, roll back, close;
       auto mode classifies statements the same way the CLI does.
-- [ ] A read run from a `.tql` file shows its rows in the Table view and its facts in the Log view.
+- [x] A read run from a `.tql` file shows its rows in the Table view and its facts in the Log view.
       *e2e.*
-- [ ] Answers become a graph model (nodes and edges) through a pure function with its own specs.
+- [x] Answers become a graph model (nodes and edges) through a pure function with its own specs.
       Each entity, relation and attribute gives one node; attributes are keyed by `(type, value)`;
       each role player gives a `links` edge labeled with its role.
-- [ ] Each expansion is a spec'd TypeQLite query, and the Log view shows the query it ran.
-- [ ] The schema graph from `schemaSnapshot()` matches a fixture schema's declared edges exactly,
+- [x] Each expansion is a spec'd TypeQLite query, and the Log view shows the query it ran.
+- [x] The schema graph from `schemaSnapshot()` matches a fixture schema's declared edges exactly,
       and draws no inherited edges.
-- [ ] An expansion past the row limit reports how many nodes it did not draw.
-- [ ] A write in manual mode is gone after Rollback, and present after Commit. *e2e.*
-- [ ] The webview renders a graph from a fixture store, and expanding a node adds its neighbors.
-      *e2e, asserted through the webview's message protocol rather than pixels.*
-- [ ] 🔴 The conformance run is unchanged at **1742 of 1756**.
-- [ ] `AGENTS.md`, the README and the project overview memory name the explorer.
-- [ ] Build, typecheck and test are green for everything touched, from a clean tree.
+- [x] An expansion past the row limit reports how many nodes it did not draw.
+- [x] A write in manual mode is gone after Rollback, and present after Commit. *e2e.*
+- [x] The webview renders a graph from a fixture store, and expanding a node adds its neighbors.
+      *e2e, asserted through the webview's message protocol rather than pixels.* Proven by the Graph and exploring cases (Phases 04, 05).
+- [x] 🔴 The conformance run is unchanged at **1742 of 1756**. Checked in Phase 07 with `nx run typedblite-conformance:report`; nothing under `libs/runtime`, `libs/language`, `libs/node-host` or `libs/conformance` changed in source (only specs and typecheck targets, #183).
+- [x] `AGENTS.md`, the README and the project overview memory name the explorer.
+- [x] Build, typecheck and test are green for everything touched, from a clean tree.
 
 ## Out of scope
 
@@ -215,7 +215,7 @@ messages, and asserts the model it reports. Pixel tests are not used.
 | 04 | Answer graph: the graph model, rendering, highlight, search | Complete (2026-12-03), merged in #184 | [summary](phases/04-answer-graph/summary.md) |
 | 05 | Exploring: expansions, browse by type, thing detail, size bounds | Complete (2026-12-03), merged in #185 | [summary](phases/05-exploring/summary.md) |
 | 06 | History, saved queries, export | Complete (2026-12-03), merged in #186 | [summary](phases/06-history-saved-export/summary.md) |
-| 07 | Packaging, the e2e cases that need the finished package, docs | Not started | |
+| 07 | Packaging, the e2e cases that need the finished package, docs | Complete (2026-12-03) | [summary](phases/07-packaging/summary.md) |
 
 ## Phase Intent
 
