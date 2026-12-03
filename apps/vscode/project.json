@@ -50,12 +50,31 @@
         "{projectRoot}/out/host"
       ]
     },
+    "sync-data-store": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        "data-store:bundle"
+      ],
+      "options": {
+        "commands": [
+          "node ../../tools/copy-file.mjs ../data-store/dist/main.mjs out/data-store/main.mjs",
+          "node ../../tools/copy-file.mjs ../data-store/dist/document-store.schema.typeqlite out/data-store/document-store.schema.typeqlite",
+          "node ../../tools/copy-file.mjs ../data-store/dist/graph-store.schema.typeqlite out/data-store/graph-store.schema.typeqlite"
+        ],
+        "parallel": false,
+        "cwd": "apps/vscode"
+      },
+      "outputs": [
+        "{projectRoot}/out/data-store"
+      ]
+    },
     "build": {
       "executor": "nx:run-commands",
       "dependsOn": [
         "sync-grammar",
         "sync-icon",
         "sync-host",
+        "sync-data-store",
         "^build"
       ],
       "options": {
@@ -104,6 +123,7 @@
         "sync-grammar",
         "sync-icon",
         "sync-host",
+        "sync-data-store",
         "^build"
       ],
       "options": {
@@ -111,7 +131,7 @@
           "node esbuild.mjs --minify",
           "mkdir -p dist",
           "cp ../../LICENSE LICENSE",
-          "node ../../tools/third-party-notices.mjs ThirdPartyNotices.txt dist/meta.json ../engine-host/dist/meta.json",
+          "node ../../tools/third-party-notices.mjs ThirdPartyNotices.txt dist/meta.json ../engine-host/dist/meta.json ../data-store/dist/meta.json",
           "vsce package --no-dependencies --out dist/",
           "node ../../tools/copy-file.mjs ../../LICENSE theme-bridge/LICENSE",
           "cd theme-bridge && vsce package --no-dependencies --out ../dist/"

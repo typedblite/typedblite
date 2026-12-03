@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # Performance
 
 What the engine costs on generated data of realistic size, what the load test found, and what is still open.

@@ -1,0 +1,51 @@
+{
+  "name": "@typedblite/doc-ingest-application",
+  "description": "The documentation ingest's use case: the documentation.ingest command, its handler and its tool operation, over a corpus-reader port. No file system.",
+  "version": "0.3.4",
+  "license": "MPL-2.0",
+  "keywords": [
+    "typedblite",
+    "doc-ingest",
+    "application"
+  ],
+  "homepage": "https://github.com/typedblite/typedblite/tree/main/libs/doc-ingest/application#readme",
+  "bugs": {
+    "url": "https://github.com/typedblite/typedblite/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/typedblite/typedblite.git",
+    "directory": "libs/doc-ingest/application"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "files": [
+    "out",
+    "src",
+    "!src/**/*.spec.ts"
+  ],
+  "main": "./out/index.js",
+  "exports": {
+    ".": {
+      "types": "./out/index.d.ts",
+      "default": "./out/index.js"
+    }
+  },
+  "dependencies": {
+    "@devx-micro/app-runtime": "^0.4.1",
+    "@typedblite/doc-ingest-domain": "0.3.4",
+    "@typedblite/document-store-application": "0.3.4",
+    "@typedblite/document-store-domain": "0.3.4",
+    "@typedblite/graph-store-application": "0.3.4",
+    "@typedblite/graph-store-domain": "0.3.4"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/cqrs": "^11.0.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

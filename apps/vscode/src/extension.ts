@@ -16,11 +16,14 @@ import { NOTEBOOK_TYPE, NOTEBOOK_TYPE_MARKDOWN } from './notebook/constants.js';
 import { registerNotebookControllers } from './notebook/controller.js';
 import { registerNotebookStoreCommands } from './notebook/store-commands.js';
 import { NotebookSessions } from '@typedblite/notebook';
+import type { DataStoreClient } from './data-store/data-store-client.js';
+import { registerDataStore } from './data-store/register.js';
 import { registerDebugger } from './debug/register.js';
 import { TypeQLiteNotebookSerializer } from './notebook/serializer.js';
 
 let client: LanguageClient | undefined;
 let host: HostClient | undefined;
+let dataStore: DataStoreClient | undefined;
 
 /** What the extension hands to the features and extensions built on it, beside the Markdown plugin. */
 export interface TypeDBLiteApi {
@@ -74,6 +77,8 @@ export async function activate(
   registerNotebookStoreCommands(context, notebookSessions);
   // The debugger (ADR-014): an inline adapter over the same host, each session in a `:memory:` store of its own.
   registerDebugger(context, hostClient);
+  // *Ingest documentation*: the data store as a second process, one per project, started on the first ingest (feature doc-ingest, Phase 04).
+  dataStore = registerDataStore(context);
 
   const serverModule = context.asAbsolutePath('out/language-server/main.cjs');
   // The server is a separate process, so a debugger can only attach to it if ITS argv carries
@@ -130,5 +135,6 @@ export async function activate(
 
 export async function deactivate(): Promise<void> {
   await host?.stop();
+  await dataStore?.stop();
   await client?.stop();
 }

@@ -24,11 +24,11 @@ import { openGraphStore } from '../src/lib/typedblite-graph.repository.js';
  */
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
-const runNode = (args: string[]) =>
+const runNode = (args: string[], fixture = 'graph-store-node.mts') =>
   new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) => {
     const child = spawn(
       process.execPath,
-      ['--experimental-strip-types', '--no-warnings', join(HERE, 'fixtures', 'graph-store-node.mts'), ...args],
+      ['--experimental-strip-types', '--no-warnings', join(HERE, 'fixtures', fixture), ...args],
       { env: process.env },
     );
     let stdout = '';
@@ -68,6 +68,35 @@ describe('two graph-store processes converge through a hub', () => {
         `node ${names[index]} saw ${result.stdout}`,
       );
     }
+
+    await stream.close();
+    await hubEngine.close();
+  });
+});
+
+describe('two graph-store processes converge on what ADR-016 D8 added', () => {
+  it('🔴 a node with facets and a revision, and an edge with a label, arrive identical on both', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'graph-store-rich-sync-'));
+    const hubEngine = new SqliteEngine(join(dir, 'hub.db'));
+    await openGraphStore({ engine: hubEngine });
+    const stream = serveChangeStream(hubEngine.changeLog, { pollMs: 40 });
+    const url = `http://127.0.0.1:${await stream.port}`;
+
+    const names = ['alpha', 'beta'];
+    const results = await Promise.all(
+      names.map((prefix) => runNode([join(dir, `${prefix}.db`), url, prefix, String(names.length)], 'graph-store-rich-node.mts')),
+    );
+    for (const [index, result] of results.entries()) {
+      assert.equal(result.code, 0, `node ${names[index]} did not converge — stdout=${result.stdout} stderr=${result.stderr}`);
+    }
+
+    const [alpha, beta] = results.map((result) => JSON.parse(result.stdout));
+    assert.deepEqual(alpha, beta, 'both nodes hold the same nodes, facets, revisions and labels');
+    assert.deepEqual(alpha.nodes, [
+      { nodeId: 'alpha', graphId: 'shared', label: 'alpha', facets: [{ name: 'kind', value: 'adr' }, { name: 'owner', value: 'alpha' }], revision: '1-alpha' },
+      { nodeId: 'beta', graphId: 'shared', label: 'beta', facets: [{ name: 'kind', value: 'adr' }, { name: 'owner', value: 'beta' }], revision: '1-beta' },
+    ]);
+    assert.deepEqual(alpha.edges, [{ edgeId: 'alpha|extends|beta', sourceNodeId: 'alpha', targetNodeId: 'beta', label: 'extends' }]);
 
     await stream.close();
     await hubEngine.close();

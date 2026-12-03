@@ -12,7 +12,7 @@ import { runJsonLinesDriver } from '@devx-micro/app-sidecar';
 import { AppModule } from './app/app.module.js';
 import {
   createDataStoreTool,
-  resolveRoot,
+  resolveProject,
   runtimeOptionsFor,
   type CreateDataStoreToolOptions,
 } from './app/data-store-tool.js';
@@ -109,9 +109,10 @@ export async function runApi(
   options?: CreateDataStoreToolOptions,
 ): Promise<INestApplication> {
   const marker = markerFor(options?.markerDirectory);
-  const root = await resolveRoot(options, marker);
+  const project = await resolveProject(options, marker);
+  const root = project?.root;
   const app = await NestFactory.create(
-    await AppModule.forWorkspace(runtimeOptionsFor(root, marker), root, marker),
+    await AppModule.forWorkspace(runtimeOptionsFor(project, marker), root, marker),
   );
   app.setGlobalPrefix('api');
   const requestedPort = process.env['DATA_STORE_PORT'] || 3400;
@@ -192,6 +193,21 @@ function isEntryPoint(): boolean {
 
 if (isEntryPoint()) {
   const argv = process.argv.slice(2);
+  // 🔴 `--root <directory>` is `DATA_STORE_ROOT` for a long-lived mode, and only for one: a client that starts the sidecar (the editor) cannot
+  // set the working directory or the environment of the process it starts, only its arguments. After a mode flag the flag is the client's,
+  // anywhere else it is left to the operation, whose own flags are not this file's to take.
+  if (MODES.includes(argv[0] as (typeof MODES)[number]) && ['--sidecar', '--mcp', '--repl'].includes(argv[0] as string)) {
+    const at = argv.indexOf('--root');
+    const root = at >= 0 ? argv[at + 1] : undefined;
+    if (at >= 0) {
+      if (!root || root.startsWith('--')) {
+        process.stderr.write('data-store: --root needs a directory.\n');
+        process.exit(2);
+      }
+      process.env['DATA_STORE_ROOT'] = root;
+      argv.splice(at, 2);
+    }
+  }
   // Only the first argument can be a mode. Everything after it belongs to the operation.
   const first = argv[0];
   const unknownMode =

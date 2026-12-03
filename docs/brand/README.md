@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # TypeDBLite logo
 
 <p>

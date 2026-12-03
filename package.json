@@ -11,6 +11,7 @@
     "libs/persistence/*",
     "libs/document-store/*",
     "libs/graph-store/*",
+    "libs/doc-ingest/*",
     "apps/*"
   ],
   "scripts": {

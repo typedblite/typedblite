@@ -11,8 +11,9 @@ depends-on: [data-store]
 
 # Documentation Ingest — Feature Doc
 
-> **Status:** ✅ Accepted 2026-12-02, Phase 00 in progress: ADR-016 is accepted and the open questions are answered; the branch is
-> not yet cut · **Written:** 2026-12-02 · **Branch:** `feat/doc-ingest`, from `main`, not yet cut · **Depends on:** the [`data-store` app](../../../../apps/data-store/README.md) (merged) · **Governed by:**
+> **Status:** ✅ Accepted 2026-12-02. Phase 00 is complete (ADR-016 accepted, the open questions answered, the table below
+> re-verified); Phases 01 to 05 are built · **Written:** 2026-12-02 · **Branch:** `feat/doc-ingest`, from `main` (cut 2026-12-02
+> at `ef251f8`) · **Depends on:** the [`data-store` app](../../../../apps/data-store/README.md) (merged) · **Governed by:**
 > [ADR-016](../../../architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md) (Accepted
 > 2026-12-02)
 >
@@ -83,7 +84,8 @@ store stays generic.
 
 ## What already exists: verified on disk 2026-12-02
 
-This is load-bearing. Check it again before relying on it.
+This is load-bearing. Check it again before relying on it. It was **re-verified in Phase 00 against `main` at `ef251f8`**:
+every row held, and only the front-matter counts moved.
 
 | Thing | State |
 | ----- | ----- |
@@ -92,11 +94,11 @@ This is load-bearing. Check it again before relying on it.
 | Deleting | **`graph.node.delete` leaves the node's edges behind** (checked on a scratch store), and **there is no `graph.edge.delete`**. A relation can be deleted by a TypeQLite `delete $e`, so the engine allows it |
 | Schema changes | Re-applying the graph schema with two extra attributes to a store that already held nodes and an edge **succeeded and kept the rows**. The schema applies on open, so no migration step is needed |
 | Listing | `document.search` refuses empty criteria. There is no `graph.list` and no `document.list` |
-| Front matter in this repository | 92 of 118 Markdown files under `docs/`. Keys seen: `status`, `kind`, `feature`, `phase`, `decision-owners`, `date`, `extends`, `title`, `initiative`, `decided-by`, `branch`, `depends-on`, `operationalises`, `features`, `applies-to`, `amends`. Kinds seen: `adr`, `checklist`, `feature`, `initiative`, `standard`, `summary`. Value forms: scalars and inline lists (`[a, b]`, `[]`). No block lists, no nested maps |
+| Front matter in this repository | 94 of 120 Markdown files under `docs/` (re-counted in Phase 00). Keys seen: `status`, `kind`, `feature`, `phase`, `decision-owners`, `date`, `extends`, `title`, `initiative`, `decided-by`, `branch`, `depends-on`, `operationalises`, `features`, `applies-to`, `amends`. Kinds seen: `adr`, `checklist`, `feature`, `initiative`, `standard`, `summary`. Value forms: scalars and inline lists (`[a, b]`, `[]`). No block lists, no nested maps. Statuses seen: `complete` 76, `accepted` 13, `active` 2, `in-progress` 2, `proposed` 1 |
 | Revisions | `@typedblite/content-revision` (published, no framework) gives `computeRevision({ state, parent })`, a `generation-digest` string, from an entity state of `{ type, attributes: [{type, value}], roles }`. The runtime's change log already uses it for every entity. The encoder sorts attributes, so facets and tags (repeated attributes) fit as they are, and the digest **includes the parent**: identical content written again would still produce a new generation, so an unchanged document must be detected, not rewritten |
 | Transactions | `TypeDBLiteDatabase.transaction(work)` exists on the Node host, so an update can be one transaction |
 | A project's name | The marker's `project.json` carries it (`data-store init` writes it) |
-| The extension | `apps/vscode` has **no data-store client and no Explorer context menu**. It spawns the engine host over a sidecar client, which is the shape the data-store client takes |
+| The extension | `apps/vscode` has **no data-store client and no Explorer context menu** (its menus are `commandPalette` and `notebook/toolbar`). It spawns the engine host over a sidecar client, which is the shape the data-store client takes |
 
 ## 🔴 The invariants every phase is bound by
 
@@ -145,38 +147,54 @@ nothing here changes the engine's answers.
 
 Each item names where it is to be proven. "e2e" means `nx run typeqlite-vscode:e2e` against the packaged `.vsix`.
 
-- [ ] Extraction specs, run without a store: front matter (scalars, inline lists, `[]`, quoted values), the header-block
+- [x] Extraction specs, run without a store: front matter (scalars, inline lists, `[]`, quoted values), the header-block
       fallback, a malformed block, kind and id rules, reference resolution, link resolution, fenced code ignored.
-- [ ] 🔴 **A sweep over this repository's `docs/`**: every file extracts, every `status` is in the vocabulary the test owns,
+      *Evidence:* Phase 01 checklist.
+- [x] 🔴 **A sweep over this repository's `docs/`**: every file extracts, every `status` is in the vocabulary the test owns,
       every `kind` is one of the store's, and the count by kind is asserted so an under-extraction shows as a shape.
       *Checked to fail:* a deliberately wrong status, kind or reference key makes it fail by name.
-- [ ] `documentation.ingest` on a folder and on a file, through the real buses on all five transports, against a project
+      *Evidence:* Phase 01 checklist (the sweep and its checked-to-fail cases).
+- [x] `documentation.ingest` on a folder and on a file, through the real buses on all five transports, against a project
       outside this repository (the data-store's own binary test shape).
-- [ ] Running it twice leaves the document and graph counts unchanged. A file's ingest sweeps nothing; a folder's retires a
+      *Evidence:* Phase 02 checklist (all five transports).
+- [x] Running it twice leaves the document and graph counts unchanged. A file's ingest sweeps nothing; a folder's retires a
       deleted file's document, its node and every edge touching it, and touches nothing outside the folder.
-- [ ] 🔴 **A run killed part-way** leaves every document at its old content or its new one (never missing, never half written),
+      *Evidence:* Phases 02 and 03 checklists.
+- [x] 🔴 **A run killed part-way** leaves every document at its old content or its new one (never missing, never half written),
       and the next run finishes the job.
-- [ ] A reference that matches nothing, or several documents, is in the report and draws no edge.
-- [ ] 🔴 **Revisions**, in the document store's domain specs: a new document is `1-…`; an update is the parent's generation plus one;
+      *Evidence:* Phase 02 kill test, extended in Phase 03 to the graph phase (it found the node-before-document order).
+- [x] A reference that matches nothing, or several documents, is in the report and draws no edge.
+      *Evidence:* Phase 01 and 02 checklists.
+- [x] 🔴 **Revisions**, in the document store's domain specs: a new document is `1-…`; an update is the parent's generation plus one;
       the state hashed excludes the id and the revision, so changing either alone changes nothing; facet and tag order do not
       change a revision; **the same content on the same parent gives the same revision on two stores**; a caller cannot supply
       a revision. *Checked to fail:* hashing the id, or leaving a tag out, makes a spec fail.
-- [ ] Ingesting twice changes **no revision** and writes nothing the second time (the report says `unchanged`); changing one
+      *Evidence:* Phase 02 checklist.
+- [x] Ingesting twice changes **no revision** and writes nothing the second time (the report says `unchanged`); changing one
       byte of a body gives a new generation; a node's revision equals its document's after an ingest and differs from it before
       the ingest corrects a stale node.
-- [ ] A document stored **before** revisions existed is read as having none, gets `1-…` on its next changed write, and is left
+      *Evidence:* Phases 02 and 03 checklists.
+- [x] A document stored **before** revisions existed is read as having none, gets `1-…` on its next changed write, and is left
       alone while unchanged.
-- [ ] `document.update` is one transaction. `graph.node.update` keeps the node's incoming edges; `graph.node.delete` removes every edge touching the node;
+      *Evidence:* Phase 02 checklist.
+- [x] `document.update` is one transaction. `graph.node.update` keeps the node's incoming edges; `graph.node.delete` removes every edge touching the node;
       `graph.edge.delete` removes one. All three appear in `--help`, the REPL and the MCP tool list, and the MCP
       read-only tier lists none of the writes.
-- [ ] A store created **before** the schema addition opens, keeps its rows, and takes node facets and edge labels. 🔴 **Two
+      *Evidence:* Phases 02 and 03 checklists; acceptance covers every command and query.
+- [x] A store created **before** the schema addition opens, keeps its rows, and takes node facets and edge labels. 🔴 **Two
       nodes replicate a node with facets and an edge with a label**, including one that has not yet applied the new
       schema (ADR-016 leaves what it does unchecked).
-- [ ] The palette command and the Explorer context-menu entries run the ingest and show its report. *e2e.*
-- [ ] The packaged `.vsix` runs `data-store` with no global install. *e2e, on a fresh runner.*
-- [ ] 🔴 The conformance run is unchanged at **1742 of 1756**.
-- [ ] `AGENTS.md`, the README, the data-store README and the project overview memory name the ingest.
-- [ ] Build, typecheck and test are green for everything touched, from a clean tree.
+      *Evidence:* Phase 03 measurements (old-schema-peer, graph-schema).
+- [x] The palette command and the Explorer context-menu entries run the ingest and show its report. *e2e.*
+      *Evidence:* The Explorer entries by the Phase 05 e2e case; the palette's `docs/` default and folder picker by `ingest.test.ts`, since a picker cannot be driven from the extension API.
+- [x] The packaged `.vsix` runs `data-store` with no global install. *e2e, on a fresh runner.*
+      *Evidence:* Phase 05: the e2e installs the `.vsix`, and the CI `vscode e2e` job ran it on a fresh runner.
+- [x] 🔴 The conformance run is unchanged at **1742 of 1756**.
+      *Evidence:* No file under conformance, runtime, language, session or node-host changed in any phase.
+- [x] `AGENTS.md`, the README, the data-store README and the project overview memory name the ingest.
+      *Evidence:* AGENTS.md, the data-store and extension READMEs (Phase 05), and the project overview.
+- [x] Build, typecheck and test are green for everything touched, from a clean tree.
+      *Evidence:* Phase 05 gate 14 of 14 on a clean tree; CI green on #178.
 
 ## Out of scope
 
@@ -217,20 +235,19 @@ packaged `.vsix` and reads the report back; it does not assert pixels.
 
 | # | Phase | Status | Summary |
 | - | ----- | ------ | ------- |
-| 00 | Scope, accept ADR-016, answer the open questions, re-verify the table above | In progress: ADR-016 accepted and the questions answered (2026-12-02); the table still to re-verify | |
-| 01 | Extraction: front matter, header fallback, kind, id, references, links; the sweep over `docs/` | Not started | |
-| 02 | The ingest, documents only: folder and file, report, update and retire, the document `revision` and `document.update`, `document.list`, all five transports | Not started | |
-| 03 | The graph: node facets, edge labels, `graph.node.update`, `graph.edge.delete`, the cascade, `graph.list`, the projection, replication | Not started | |
-| 04 | VS Code: the data-store client, the palette command, the Explorer context menu, the report | Not started | |
-| 05 | Packaging (the data-store in the `.vsix`), e2e, docs | Not started | |
+| 00 | [Scope, accept ADR-016, answer the open questions, re-verify the table above](phases/00-scope-and-adr/summary.md) | Complete (2026-12-02) | |
+| 01 | [Extraction: front matter, header fallback, kind, id, references, links; the sweep over `docs/`](phases/01-extraction/summary.md) | Complete (2026-12-02), pending CI and merge | [summary](phases/01-extraction/summary.md) |
+| 02 | The ingest, documents only: folder and file, report, update and retire, the document `revision` and `document.update`, `document.list`, all five transports | Complete (2026-12-03), merged in #175 | [summary](phases/02-ingest/summary.md) |
+| 03 | The graph: node facets, edge labels, `graph.node.update`, `graph.edge.delete`, the cascade, `graph.list`, the projection, replication | Complete (2026-12-03), merged in #176 | [summary](phases/03-graph/summary.md) |
+| 04 | VS Code: the data-store client, the palette command, the Explorer context menu, the report | Complete (2026-12-03), merged in #177 | [summary](phases/04-vscode/summary.md) |
+| 05 | Packaging (the data-store in the `.vsix`), e2e, docs | Complete (2026-12-03), merged in #178 | [summary](phases/05-packaging/summary.md) |
 
 ## Phase intent
 
 This is a forward plan. Each phase's checklist is written when that phase starts.
 
-**00: Scope and the ADR.** *Done:* the founder accepted ADR-016 and answered the open questions (above). *Left:* the table of what
-exists is checked again against `main`, the front-matter survey is re-run, `feat/doc-ingest` is cut, and the phase's checklist and
-summary are written.
+**00: Scope and the ADR.** *Done:* the founder accepted ADR-016 and answered the open questions (above), the table of what exists
+was re-checked against `main` and the front-matter survey re-run, and `feat/doc-ingest` was cut.
 
 **01: Extraction.** A new `libs/doc-ingest/domain` with no framework and no file system. The small YAML subset, the
 header-block fallback, the closed reference-key list, the path rules, id rules, link extraction that ignores fenced code,
@@ -242,7 +259,8 @@ lives here**: `doc-revision` and `document.update` in the document store, calcul
 with the unchanged-content rule and the old-store check. The graph is not written yet. The kill test lives here.
 
 **03: The graph.** The store additions of ADR-016 D8, each on every transport, then the projection in the ingest, with each
-node carrying the revision of the document it was projected from.
+node carrying the revision of the document it was projected from. The sidecar spec in `apps/data-store` that sends `graph.list` as a
+throwaway unknown request changes to a different unknown name, since the operation will exist.
 The old-store and two-node replication checks live here, because they decide whether D8 is safe to ship.
 
 **04: VS Code.** A data-store client in the extension, shaped like its engine-host client. *Ingest documentation* on the
@@ -255,7 +273,15 @@ README, `AGENTS.md`, and the guide the `doc-graph-docs` feature writes.
 
 Anything a phase defers is recorded here, not only in a commit message.
 
-- *(none yet)*
+- **The reference-style link** (`[text][ref]` with a `[ref]: target.md` definition), from Phase 01. No document in `docs/` writes one
+  to a Markdown file. Trigger: a corpus that uses them.
+- **Interpreting a header block's values** (a status qualifier, a list of links under `Extends:`), from Phase 01. The fallback
+  reads each value as text; only front matter draws reference edges. Trigger: a header-block document that must be an edge.
+- **Telling a link to a file outside the corpus from a link to a file that is gone**, from Phase 02. Both are an `unresolved-link`;
+  all 51 on `docs/` name files that exist. Phase 04 showed the report and did **not** split them in the data store: the extension
+  counts links apart from problems and lists them last ([summary](phases/04-vscode/summary.md) decision 4). Trigger: a real dangling
+  link that the list hides, or a second consumer of the report that cannot take that line.
+- **`amended-by` as a reference key**, from Phase 01. It is a facet today. Trigger: a decision to extend ADR-016 D7's list.
 
 ## Key documents
 

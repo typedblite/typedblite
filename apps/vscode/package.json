@@ -190,6 +190,11 @@
         "category": "TypeDBLite"
       },
       {
+        "command": "typedblite.documentation.ingest",
+        "title": "Ingest Documentation",
+        "category": "TypeDBLite"
+      },
+      {
         "command": "typedblite.notebook.restart",
         "title": "Restart the Notebook's Store",
         "category": "TypeQLite",
@@ -276,6 +281,18 @@
           "when": "typedblite.notebook.holdsChanges",
           "group": "navigation@4"
         }
+      ],
+      "explorer/context": [
+        {
+          "command": "typedblite.documentation.ingest",
+          "when": "explorerResourceIsFolder",
+          "group": "typedblite@1"
+        },
+        {
+          "command": "typedblite.documentation.ingest",
+          "when": "!explorerResourceIsFolder && resourceExtname == .md",
+          "group": "typedblite@1"
+        }
       ]
     },
     "configuration": {
@@ -293,6 +310,12 @@
           "minimum": 1,
           "scope": "window",
           "markdownDescription": "How many rows of an answer a notebook cell shows. The rest are counted, never dropped silently."
+        },
+        "typedblite.dataStore.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "The `data-store` binary (`main.mjs`) that *Ingest Documentation* runs: a path, or empty for the one bundled in the extension. For development and for a checkout."
         }
       }
     },

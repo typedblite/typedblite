@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # TypeDBLite documentation
 
 TypeDBLite is a TypeScript implementation of the TypeDB graph database engine, backed by SQLite. It

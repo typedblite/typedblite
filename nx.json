@@ -24,10 +24,13 @@
       "persistence-domain",
       "document-store-domain",
       "graph-store-domain",
+      "doc-ingest-domain",
       "document-store-application",
       "graph-store-application",
+      "doc-ingest-application",
       "document-store-infrastructure",
       "graph-store-infrastructure",
+      "doc-ingest-infrastructure",
       "data-store"
     ],
     "projectsRelationship": "fixed",

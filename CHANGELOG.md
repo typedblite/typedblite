@@ -12,6 +12,13 @@ they are listed here.
 - **`data-store --mcp`**, an MCP server over stdio for the document and graph stores. It offers the five queries as tools, and all eleven operations with `--mcp --mcp-write`. Every document and graph operation now declares an `inputSchema`, which MCP needs and no other transport reads.
 - **`data-store init [directory] [--project <name>]`** marks a directory as a project: it writes the marker (never rewriting an existing one) and a `.gitignore` in the marker directory that keeps the stores out of version control. A command-line command only, not an operation, so no other transport can create a project. The error for an unmarked directory now points at it.
 - **`data-store status [directory]`** says whether a directory is a project: the root, the project name and which stores exist, or why it is not one. It exits 1 when it is not, so a script can run `data-store status || data-store init`. A command-line command only, like `init`.
+- **Node facets and a node revision, and an edge label** (ADR-016 D8): `facets` and `revision` on `graph.node.add`, `label` on `graph.edge.connect`, all optional on input and absent on data written before, so an existing store opens, keeps its rows and reads as it did. The schema applies on open. A peer that has not upgraded applies replicated facets, revisions and labels and keeps them unread until it opens the store under the new schema.
+- **`graph.node.update`** replaces a node's label, facets and revision in one transaction and keeps its edges. **`graph.edge.delete`** removes one edge by id. **`graph.list`** pages through the graphs.
+
+- **`--root <directory>`** after `--sidecar`, `--mcp` or `--repl` names the project root, the same as `DATA_STORE_ROOT`, for a client that can pass arguments to the process it starts but cannot set its working directory or environment.
+
+### Changed
+- **`graph.node.delete` now removes every edge that touches the node**, outgoing and incoming, in one transaction. It used to remove the node row only, which left the edge rows stored, readable by their own id and wired to nothing. Nothing in this repository relied on the left-behind edge. ([ADR-016](docs/architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md) D8)
 
 ## [0.3.4] - 2026-11-29
 

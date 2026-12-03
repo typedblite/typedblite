@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # Architecture
 
 This page is a map of TypeDBLite for people changing it: what each package is for, how a statement

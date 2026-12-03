@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # Getting started
 
 This guide takes you from a fresh clone to running a schema and queries, first from the command

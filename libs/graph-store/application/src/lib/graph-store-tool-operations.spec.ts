@@ -11,10 +11,13 @@ import {
   AddNodeCommand,
   ConnectNodesCommand,
   CreateGraphCommand,
+  DeleteEdgeCommand,
   DeleteNodeCommand,
   GetGraphQuery,
   ListEdgesQuery,
+  ListGraphsQuery,
   ListNodesQuery,
+  UpdateNodeCommand,
 } from './graph-store-messages.js';
 import { createGraphStoreToolOperations } from './graph-store-tool-operations.js';
 
@@ -33,12 +36,15 @@ const VALID_INPUT: Record<string, Record<string, unknown>> = {
   'graph.create': { graph: { graphId: 'g-1', graphName: 'First' } },
   'graph.get': { 'graph-id': 'g-1' },
   'graph.node.add': { node: { nodeId: 'n-1', graphId: 'g-1', label: 'Node' } },
+  'graph.node.update': { node: { nodeId: 'n-1', graphId: 'g-1', label: 'Node', facets: [{ name: 'status', value: 'draft' }], revision: '2-abc' } },
   'graph.node.delete': { 'node-id': 'n-1' },
   'graph.node.list': { 'graph-id': 'g-1' },
   'graph.edge.connect': {
-    edge: { edgeId: 'e-1', sourceNodeId: 'n-1', targetNodeId: 'n-2' },
+    edge: { edgeId: 'e-1', sourceNodeId: 'n-1', targetNodeId: 'n-2', label: 'extends' },
   },
+  'graph.edge.delete': { 'edge-id': 'e-1' },
   'graph.edge.list': { 'graph-id': 'g-1' },
+  'graph.list': { limit: 5, offset: 0 },
 };
 
 describe('createGraphStoreToolOperations', () => {
@@ -67,10 +73,13 @@ describe('createGraphStoreToolOperations', () => {
         AddNodeCommand.name,
         ConnectNodesCommand.name,
         CreateGraphCommand.name,
+        DeleteEdgeCommand.name,
         DeleteNodeCommand.name,
         GetGraphQuery.name,
         ListEdgesQuery.name,
+        ListGraphsQuery.name,
         ListNodesQuery.name,
+        UpdateNodeCommand.name,
       ].sort(),
     );
   });
@@ -90,11 +99,14 @@ describe('createGraphStoreToolOperations', () => {
     const examples: Record<string, Record<string, unknown>> = {
       'graph.create': { graph: { graphId: 'g', graphName: 'G' } },
       'graph.get': { 'graph-id': 'g' },
-      'graph.node.add': { node: { nodeId: 'n', graphId: 'g', label: 'N' } },
+      'graph.node.add': { node: { nodeId: 'n', graphId: 'g', label: 'N', facets: [{ name: 'a', value: 'b' }], revision: '1-x' } },
+      'graph.node.update': { node: { nodeId: 'n', graphId: 'g', label: 'N', facets: [{ name: 'a', value: 'b' }], revision: '1-x' } },
       'graph.node.delete': { 'node-id': 'n' },
       'graph.node.list': { 'graph-id': 'g' },
-      'graph.edge.connect': { edge: { edgeId: 'e', sourceNodeId: 'a', targetNodeId: 'b' } },
+      'graph.edge.connect': { edge: { edgeId: 'e', sourceNodeId: 'a', targetNodeId: 'b', label: 'extends' } },
+      'graph.edge.delete': { 'edge-id': 'e' },
       'graph.edge.list': { 'graph-id': 'g' },
+      'graph.list': { limit: 5, offset: 0 },
     };
 
     for (const operation of operations) {
@@ -110,10 +122,13 @@ describe('createGraphStoreToolOperations', () => {
       ['graph.create', 'command', CreateGraphCommand],
       ['graph.get', 'query', GetGraphQuery],
       ['graph.node.add', 'command', AddNodeCommand],
+      ['graph.node.update', 'command', UpdateNodeCommand],
       ['graph.node.delete', 'command', DeleteNodeCommand],
       ['graph.node.list', 'query', ListNodesQuery],
       ['graph.edge.connect', 'command', ConnectNodesCommand],
+      ['graph.edge.delete', 'command', DeleteEdgeCommand],
       ['graph.edge.list', 'query', ListEdgesQuery],
+      ['graph.list', 'query', ListGraphsQuery],
     ] as const)('dispatches %s on the %s bus', async (name, kind, Message) => {
       const { commandBus, queryBus, tool } = runtime();
 
@@ -127,15 +142,15 @@ describe('createGraphStoreToolOperations', () => {
       expect(other.received).toHaveLength(0);
     });
 
-    it('declares a kind for every operation and dispatches all seven', async () => {
+    it('declares a kind for every operation and dispatches all ten', async () => {
       const { commandBus, queryBus, tool } = runtime();
 
       for (const operation of operations) {
         await tool.dispatch(operation.name, VALID_INPUT[operation.name]);
       }
 
-      expect(commandBus.received).toHaveLength(4);
-      expect(queryBus.received).toHaveLength(3);
+      expect(commandBus.received).toHaveLength(6);
+      expect(queryBus.received).toHaveLength(4);
     });
   });
 
@@ -145,7 +160,8 @@ describe('createGraphStoreToolOperations', () => {
       input: Record<string, unknown>,
     ): Promise<ToolEnvelope> => runtime().tool.dispatch(name, input);
 
-    it.each(Object.keys(VALID_INPUT))(
+    // `graph.list` takes only optional paging, so an empty payload is a valid call.
+    it.each(Object.keys(VALID_INPUT).filter((name) => name !== 'graph.list'))(
       'rejects an empty payload for %s with a usable message, not a stack trace',
       async (name) => {
         const envelope = await errorFor(name, {});
@@ -157,6 +173,60 @@ describe('createGraphStoreToolOperations', () => {
         expect(envelope.error?.message).toContain('received nothing');
       },
     );
+
+    describe('the optional node and edge fields (ADR-016 D8)', () => {
+      const node = (extra: Record<string, unknown>) => ({ node: { nodeId: 'n', graphId: 'g', label: 'N', ...extra } });
+
+      it.each(['graph.node.add', 'graph.node.update'])('%s refuses facets that are not an array of name and value strings, by path', async (name) => {
+        expect((await errorFor(name, node({ facets: 'status:draft' }))).error?.message).toContain("array 'node.facets'");
+        expect((await errorFor(name, node({ facets: ['x'] }))).error?.message).toContain("'node.facets[0]'");
+        expect((await errorFor(name, node({ facets: [{ name: '', value: 'x' }] }))).error?.message).toContain("'node.facets[0].name'");
+        expect((await errorFor(name, node({ facets: [{ name: 'a', value: 3 }] }))).error?.message).toContain("'node.facets[0].value'");
+      });
+
+      it.each(['graph.node.add', 'graph.node.update'])('%s refuses a blank or non-string revision, by path', async (name) => {
+        expect((await errorFor(name, node({ revision: ' ' }))).error?.message).toContain("'node.revision'");
+        expect((await errorFor(name, node({ revision: 7 }))).error?.message).toContain('received a number');
+      });
+
+      it('graph.edge.connect refuses a blank or non-string label, by path', async () => {
+        const edge = (label: unknown) => ({ edge: { edgeId: 'e', sourceNodeId: 'a', targetNodeId: 'b', label } });
+        expect((await errorFor('graph.edge.connect', edge(' '))).error?.message).toContain("'edge.label'");
+        expect((await errorFor('graph.edge.connect', edge(1))).error?.message).toContain("'edge.label'");
+      });
+
+      it('a node and an edge without the optional fields still validate, and build no empty keys', async () => {
+        const { commandBus, tool } = runtime();
+        await tool.dispatch('graph.node.update', node({}));
+        await tool.dispatch('graph.edge.connect', { edge: { edgeId: 'e', sourceNodeId: 'a', targetNodeId: 'b' } });
+        expect(commandBus.received[0]).toEqual(new UpdateNodeCommand({ nodeId: 'n', graphId: 'g', label: 'N' }));
+        expect('facets' in (commandBus.received[0] as UpdateNodeCommand).node).toBe(false);
+        expect('label' in (commandBus.received[1] as ConnectNodesCommand).edge).toBe(false);
+      });
+
+      it('carries facets and the revision through to the command', async () => {
+        const { commandBus, tool } = runtime();
+        await tool.dispatch('graph.node.update', VALID_INPUT['graph.node.update']);
+        expect(commandBus.received[0]).toEqual(
+          new UpdateNodeCommand({ nodeId: 'n-1', graphId: 'g-1', label: 'Node', facets: [{ name: 'status', value: 'draft' }], revision: '2-abc' }),
+        );
+      });
+    });
+
+    describe('graph.list', () => {
+      it('takes no input at all, and digit strings from a flag', async () => {
+        const { queryBus, tool } = runtime();
+        expect((await tool.dispatch('graph.list', {})).status).toBe('success');
+        await tool.dispatch('graph.list', { limit: '3', offset: '1' });
+        expect(queryBus.received[1]).toEqual(new ListGraphsQuery({ limit: 3, offset: 1 }));
+      });
+
+      it('refuses a zero limit, a negative offset and a word', async () => {
+        expect((await errorFor('graph.list', { limit: 0 })).error?.message).toContain("positive 'limit'");
+        expect((await errorFor('graph.list', { offset: -1 })).error?.message).toContain("'offset' of zero or more");
+        expect((await errorFor('graph.list', { limit: 'many' })).error?.message).toContain("whole number 'limit'");
+      });
+    });
 
     it('names the missing nested field rather than the whole object', async () => {
       const envelope = await errorFor('graph.node.add', {

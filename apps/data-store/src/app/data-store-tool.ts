@@ -2,6 +2,7 @@ import {
   CqrsToolRuntime,
   type ToolOperationDescriptor,
 } from '@devx-micro/app-runtime';
+import { createDocIngestToolOperations } from '@typedblite/doc-ingest-application';
 import { createDocumentStoreToolOperations } from '@typedblite/document-store-application';
 import { createGraphStoreToolOperations } from '@typedblite/graph-store-application';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
@@ -77,6 +78,7 @@ export function dataStoreOperations(): readonly ToolOperationDescriptor[] {
   return [
     ...createDocumentStoreToolOperations(),
     ...createGraphStoreToolOperations(),
+    ...createDocIngestToolOperations(),
   ];
 }
 
@@ -98,14 +100,37 @@ export async function resolveRoot(
   return options.cwd ?? (await tryResolveWorkspace(marker))?.root;
 }
 
+/** The project a run serves: its root and the namespace its documents take, both from the marker. */
+export interface DataStoreProject {
+  readonly root: string;
+  readonly namespace: string;
+}
+
+/**
+ * The root and the marker's project name, or nothing in an unmarked directory.
+ *
+ * 🔴 The namespace is **the project the marker names**, the same rule `namespacedId` documents. An override that names an unmarked
+ * directory is trusted by the marker package and gets its synthetic project name, so a run is never without one.
+ */
+export async function resolveProject(
+  options: CreateDataStoreToolOptions = {},
+  marker: ProjectMarker = markerFor(options.markerDirectory),
+): Promise<DataStoreProject | undefined> {
+  const root = await resolveRoot(options, marker);
+  if (!root) return undefined;
+  const workspace = await marker.resolveWorkspace({ override: root });
+  return { root, namespace: workspace.marker.project };
+}
+
 export const runtimeOptionsFor = (
-  root: string | undefined,
+  project: DataStoreProject | undefined,
   marker: ProjectMarker = markerFor(),
 ): DataStoreRuntimeOptions =>
-  root
+  project
     ? {
-        documents: { storagePath: marker.appStatePathOf(root, 'document-store') },
-        graphs: { storagePath: marker.appStatePathOf(root, 'graph-store') },
+        documents: { storagePath: marker.appStatePathOf(project.root, 'document-store') },
+        graphs: { storagePath: marker.appStatePathOf(project.root, 'graph-store') },
+        docIngest: { root: project.root, namespace: project.namespace },
       }
     : {};
 
@@ -133,10 +158,11 @@ export async function createDataStoreTool(
   // 🔴 Built first and outside any `try`: a refused directory is a `WorkspaceError`, which
   // `tryResolveWorkspace` would otherwise read as "no project here" and hide the real mistake.
   const marker = markerFor(options.markerDirectory);
-  const root = await resolveRoot(options, marker);
+  const project = await resolveProject(options, marker);
+  const root = project?.root;
 
   const application = await NestFactory.createApplicationContext(
-    await DataStoreRuntimeModule.forWorkspace(runtimeOptionsFor(root, marker)),
+    await DataStoreRuntimeModule.forWorkspace(runtimeOptionsFor(project, marker)),
     // 🔴 `abortOnError: false` is not optional. With Nest's default a bootstrap failure calls
     // `process.exit(1)` itself, and combined with `logger: false` it prints NOTHING — the first run
     // of a composition root like this one exited 1 with zero bytes on both streams.

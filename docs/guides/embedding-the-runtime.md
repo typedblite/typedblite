@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # Embedding the runtime
 
 `@typedblite/runtime` is the database engine. It runs inside your process, stores everything in one

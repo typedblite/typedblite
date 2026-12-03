@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # The TypeQLite language
 
 TypeQLite is the dialect of [TypeQL 3.x](https://typedb.com/docs/typeql) that TypeDBLite runs. If you

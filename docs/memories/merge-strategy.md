@@ -1,3 +1,7 @@
+---
+kind: memory
+---
+
 # Merge strategy
 
 Pull requests into `main` are merged with a **merge commit**. Never squash and never rebase-merge.

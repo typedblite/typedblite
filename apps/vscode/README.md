@@ -175,6 +175,25 @@ is a bundle inside the `.vsix` (`out/host/sidecar.cjs`), and the extension **nev
 
 The operations are the host's: see [its README](https://github.com/typedblite/typedblite/blob/main/apps/engine-host/README.md).
 
+## Ingest Documentation
+
+**TypeDBLite: Ingest Documentation** reads a folder of Markdown into the project's document store and documentation graph, with
+the data store's `documentation.ingest` operation, and shows what it did. It is on the Command Palette and on the Explorer's
+right-click menu for a folder and for a `.md` file.
+
+- **From the palette** it ingests the workspace's `docs/` when there is one, and asks for a folder when there is not. **From the
+  Explorer** it ingests exactly what you clicked.
+- **The project** is the workspace folder that holds the path, and it needs `.data/project.json`. A folder without one gets an
+  error with a **Create project** button, which runs `data-store init` there.
+- **The report** is a one-line notification (files read, added, updated, unchanged, retired) with **Show report**, which opens the
+  *TypeDBLite documentation* output channel: the graph's counts, then what was not stored, malformed front matter, unknown kinds,
+  references that did not resolve, and last the links to no known document, each with file and line. The notification warns for
+  the first kinds of problem and only *counts* links to no known document: a link to a file outside `docs/` and one to a file that
+  is gone read the same, and the first kind is most of them.
+- **It runs the data store as a second process** (`--sidecar --root <project>`), one per project, started on the first ingest, with
+  the same `node` as the engine host (`typedblite.host.node`). The extension never imports it.
+- **`typedblite.dataStore.path`** names a `data-store` binary to run instead of the one bundled in the extension (`out/data-store/main.mjs`): the path of an `out/main.js` from a checkout.
+
 ## Install
 
 The extension is published on [Open VSX](https://open-vsx.org/extension/typedblite/typedblite-workbench). An editor that

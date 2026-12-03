@@ -3,12 +3,15 @@ import {
   AddNodeCommand,
   ConnectNodesCommand,
   CreateGraphCommand,
+  DeleteEdgeCommand,
   DeleteNodeCommand,
   GetGraphQuery,
   ListEdgesQuery,
+  ListGraphsQuery,
   ListNodesQuery,
+  UpdateNodeCommand,
 } from '@typedblite/graph-store-application';
-import type { Graph, GraphEdge, GraphNode } from '@typedblite/graph-store-domain';
+import type { Graph, GraphEdge, GraphListCriteria, GraphListResult, GraphNode } from '@typedblite/graph-store-domain';
 
 import type { StoresWorld } from './world.js';
 
@@ -31,6 +34,21 @@ export const deleteNode =
   (nodeId: string): PromiseAction<void, StoresWorld> =>
   async (actor) =>
     actor.world.commands.execute(new DeleteNodeCommand(nodeId));
+
+export const updateNode =
+  (node: GraphNode): PromiseAction<void, StoresWorld> =>
+  async (actor) =>
+    actor.world.commands.execute(new UpdateNodeCommand(node));
+
+export const deleteEdge =
+  (edgeId: string): PromiseAction<void, StoresWorld> =>
+  async (actor) =>
+    actor.world.commands.execute(new DeleteEdgeCommand(edgeId));
+
+export const graphListFor =
+  (criteria: GraphListCriteria = {}): PromiseAction<GraphListResult, StoresWorld> =>
+  async (actor) =>
+    actor.world.queries.execute(new ListGraphsQuery(criteria));
 
 export const graphWithId =
   (graphId: string): PromiseAction<Graph | undefined, StoresWorld> =>

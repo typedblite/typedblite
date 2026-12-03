@@ -1,3 +1,7 @@
+---
+kind: memory
+---
+
 # data-store: MCP, `init` and `status` — where we stopped (2026-12-02)
 
 Three additions to the `data-store` binary, built in one session, with the fixes they turned up. **All of it is merged** and `main` was clean at `e7ee9e4`. What is left is small and listed under "Pick up here".
