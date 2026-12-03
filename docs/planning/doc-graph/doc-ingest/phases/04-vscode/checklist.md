@@ -33,4 +33,5 @@ and on the Explorer's context menu (a folder and a `.md` file), and shows the re
       *Evidence:* manifest test has 3 new cases; README section and CHANGELOG added
 - [x] 🔴 The conformance run is never touched (nothing under `libs/conformance`, `runtime`, `language`, `session`, `node-host`)
       *Evidence:* git diff: nothing under conformance/runtime/language/session/node-host.
-- [ ] Exit gate: clean-tree `npm run gate`, coverage floor, `npm run check-packages`
+- [x] Exit gate: clean-tree `npm run gate`, coverage floor, `npm run check-packages`
+      *Evidence:* npm run gate: 14 of 14 pass on a clean tree (VS Code e2e, coverage floor included); check-packages ok; conformance untouched.
