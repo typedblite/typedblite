@@ -214,7 +214,7 @@ messages, and asserts the model it reports. Pixel tests are not used.
 | 03 | Schema: the type tree and the schema graph | Complete (2026-12-03), merged in #182 | [summary](phases/03-schema/summary.md) |
 | 04 | Answer graph: the graph model, rendering, highlight, search | Complete (2026-12-03), merged in #184 | [summary](phases/04-answer-graph/summary.md) |
 | 05 | Exploring: expansions, browse by type, thing detail, size bounds | Complete (2026-12-03) | [summary](phases/05-exploring/summary.md) |
-| 06 | History, saved queries, export | Not started | |
+| 06 | History, saved queries, export | Complete (2026-12-03) | [summary](phases/06-history-saved-export/summary.md) |
 | 07 | Packaging, the e2e cases that need the finished package, docs | Not started | |
 
 ## Phase Intent
