@@ -7,3 +7,5 @@ export type { FrontMatterBlock, SplitFrontMatter } from './lib/front-matter.js';
 export { parseFrontMatter } from './lib/yaml-subset.js';
 export type { FrontMatterEntry, ParsedFrontMatter } from './lib/yaml-subset.js';
 export { parseHeaderBlock } from './lib/header-block.js';
+export { readMetadata } from './lib/metadata.js';
+export type { Metadata, MetadataSource } from './lib/metadata.js';

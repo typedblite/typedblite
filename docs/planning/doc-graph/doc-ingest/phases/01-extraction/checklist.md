@@ -61,8 +61,9 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
 - [x] **The header-block fallback**, only when there is no front matter: the H1 and the `- **Label:** value` lines up to the first
       `##` or rule, with a wrapped value joined, and nothing lower in the file ever read as a claim
       *Evidence:* *Evidence:* 7 specs in `header-block.spec.ts` over an ADR-009-shaped header: label to key, wrapped value joined, nothing read below the first `##`, rule or fence, no H1 first gives nothing, bold line without a label colon skipped.
-- [ ] *Checked to fail:* a `status:` placed below the first heading is not read; a closing `---` removed gives the unclosed-block
+- [x] *Checked to fail:* a `status:` placed below the first heading is not read; a closing `---` removed gives the unclosed-block
       problem; a CRLF copy of a fixture extracts to exactly what the LF copy does
+      *Evidence:* *Evidence:* `metadata.spec.ts` holds all three. Mutations: removing the header block's end test turned 5 specs red (header-block.spec.ts); removing CRLF normalisation turned 4 red (front-matter.spec.ts); both restored, 65 specs pass.
 
 ## The document
 
