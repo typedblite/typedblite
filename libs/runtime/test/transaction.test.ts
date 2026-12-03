@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
-import { SqliteEngine } from '../src/sqlite-engine';
+import { SqliteEngine } from '../src/sqlite-engine.js';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 

@@ -2,6 +2,7 @@ import { beforeEach, describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { TypeDBLiteInterpreter } from '../src/interpreter.js';
 import { DiagnosticCode } from '../src/diagnostics.js';
+import { messageOf } from './support/message.js';
 
 /**
  * 🔴 A relation excluded only by its OWN role constraints answers zero rows with no diagnostic at
@@ -52,9 +53,9 @@ describe('a relation excluded only by its own role constraints is diagnosed', ()
       'a relation candidates() finds by type and attribute alone, but whose OWN role ' +
         'constraints exclude every row, must not answer as silently as a genuine emptyMatch',
     );
-    assert.match(fact!.message, /matched 1 candidate/);
-    assert.match(fact!.message, /role constraints/);
-    assert.match(fact!.message, /and 0 after/);
+    assert.match(messageOf(fact!.message), /matched 1 candidate/);
+    assert.match(messageOf(fact!.message), /role constraints/);
+    assert.match(messageOf(fact!.message), /and 0 after/);
   });
 
   // 🔴 The negative control: a relation that plays no role at all still gets the ordinary
@@ -68,8 +69,8 @@ describe('a relation excluded only by its own role constraints is diagnosed', ()
     assert.ok(fact);
     // The ONE link of type `link` exists — its edge-id just isn't "absent" — so the count before
     // the literal is 1, matching the ordinary (non-role) shape this fix must not disturb.
-    assert.match(fact!.message, /matched 1 candidate/);
-    assert.doesNotMatch(fact!.message, /role constraints/);
+    assert.match(messageOf(fact!.message), /matched 1 candidate/);
+    assert.doesNotMatch(messageOf(fact!.message), /role constraints/);
   });
 
   // 🔴 The other side: a relation whose role constraints DO admit an answer must stay silent —

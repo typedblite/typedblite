@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
-import { SqliteEngine } from '../src/sqlite-engine';
+import { SqliteEngine } from '../src/sqlite-engine.js';
 
 /**
  * The adapter every repository in the workspace reaches the interpreter through.

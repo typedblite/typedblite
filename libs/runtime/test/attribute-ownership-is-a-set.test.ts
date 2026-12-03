@@ -2,6 +2,7 @@ import { beforeEach, describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { TypeDBLiteInterpreter } from '../src/interpreter.js';
 import { DiagnosticCode } from '../src/diagnostics.js';
+import { messageOf } from './support/message.js';
 
 /**
  * 🔴 Owning a value twice is one ownership, not two.
@@ -55,7 +56,7 @@ describe('attribute ownership is a set', () => {
 
     const wrote = report.diagnostics.find((d) => d.code === DiagnosticCode.wrote);
     assert.ok(wrote);
-    assert.match(wrote.message, /1 attribute\(s\)/, 'two links, one tag');
+    assert.match(messageOf(wrote.message), /1 attribute\(s\)/, 'two links, one tag');
     assert.deepEqual(tags(), ['T']);
   });
 

@@ -2,6 +2,7 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { TypeDBLiteInterpreter } from '../src/interpreter.js';
 import { DiagnosticCode } from '../src/diagnostics.js';
+import { messageOf } from './support/message.js';
 
 /**
  * An annotation the runtime does not enforce is applied AND reported — the third outcome.
@@ -24,7 +25,7 @@ describe('an unenforced annotation is applied and reported', () => {
     const facts = report.diagnostics.filter((d) => d.code === DiagnosticCode.annotationNotEnforced);
     assert.equal(facts.length, 1, JSON.stringify(report.diagnostics));
     assert.equal(facts[0].severity, 3, 'a fact, not an error');
-    assert.match(facts[0].message, /`@card` is parsed and not enforced/);
+    assert.match(messageOf(facts[0].message), /`@card` is parsed and not enforced/);
 
     // Applied: the schema is usable.
     engine.execute('insert $d isa doc, has doc-tag "a", has doc-tag "b";');
@@ -46,7 +47,7 @@ describe('an unenforced annotation is applied and reported', () => {
     engine.close();
     const named = report.diagnostics
       .filter((d) => d.code === DiagnosticCode.annotationNotEnforced)
-      .map((d) => /`(@[a-z]+)`/.exec(d.message)?.[1])
+      .map((d) => /`(@[a-z]+)`/.exec(messageOf(d.message))?.[1])
       .sort();
     // No `@unique` and no `@abstract`: enforced since Phase 03 of the conformance feature —
     // `unique-ownership.test.ts`, `abstract-types.test.ts`.

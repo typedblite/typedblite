@@ -26,7 +26,7 @@ beforeEach(() => {
   engine.define(SCHEMA);
 });
 
-const refusal = (statement: string): { code?: string; message: string } | undefined => {
+const refusal = (statement: string): { code?: string | number; message: string } | undefined => {
   try {
     engine.define(statement);
   } catch (error) {

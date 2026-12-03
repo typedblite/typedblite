@@ -12,6 +12,7 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { TypeDBLiteInterpreter } from '../src/interpreter.js';
 import { DiagnosticCode } from '../src/diagnostics.js';
+import { messageOf } from './support/message.js';
 
 const store = (): TypeDBLiteInterpreter => {
   const db = new TypeDBLiteInterpreter(':memory:', 5000, { trace: true });
@@ -22,8 +23,8 @@ const store = (): TypeDBLiteInterpreter => {
   return db;
 };
 
-const facts = (report: { diagnostics: readonly { code?: unknown; message: string }[] }): string[] =>
-  report.diagnostics.filter((d) => d.code === DiagnosticCode.noCandidates).map((d) => d.message);
+const facts = (report: { diagnostics: readonly { code?: unknown; message: string | { value: string } }[] }): string[] =>
+  report.diagnostics.filter((d) => d.code === DiagnosticCode.noCandidates).map((d) => messageOf(d.message));
 
 describe('an empty answer is explained without reading the type', () => {
   it('🔴 reads no candidate rows beyond the query itself for an optional attribute most rows lack', () => {
