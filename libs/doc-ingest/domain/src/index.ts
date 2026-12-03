@@ -23,3 +23,5 @@ export { referenceProblem, resolveReference } from './lib/resolve-reference.js';
 export type { KnownDocument, Resolution } from './lib/resolve-reference.js';
 export { linksOf } from './lib/links.js';
 export type { Link } from './lib/links.js';
+export { linkProblem, resolveLink, targetPath } from './lib/resolve-link.js';
+export type { LinkResolution } from './lib/resolve-link.js';

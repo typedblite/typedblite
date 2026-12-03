@@ -8,7 +8,8 @@ export type ProblemType = 'malformed-front-matter'
   | 'unknown-kind'
   | 'invalid-facet-name'
   | 'unresolved-reference'
-  | 'ambiguous-reference';
+  | 'ambiguous-reference'
+  | 'unresolved-link';
 
 export interface Problem {
   readonly type: ProblemType;

@@ -100,8 +100,9 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
       the target, an angle-bracketed target, `%20` decoded. **Not** links: external URLs, an anchor alone, images, anything inside
       a fenced code block, anything inside an inline code span (this repository's ADR-016 has such an example)
       *Evidence:* *Evidence:* `links.spec.ts` (12 specs): fragment/query dropped, three title forms, angle target, `%20`, nested brackets and image-in-link; not links: external, anchor, non-md, image, fenced code (both fence characters, length rules), inline code span incl. double-backtick; line numbers survive a fence.
-- [ ] **Link resolution** by normalising the target against the file's own path; a target that leaves the project root, or matches no
+- [x] **Link resolution** by normalising the target against the file's own path; a target that leaves the project root, or matches no
       known document, is a named problem and draws no edge
+      *Evidence:* *Evidence:* `resolve-link.spec.ts` (10 specs): normalised against the file's directory, `..` collapsed, a Windows separator, a leading slash from the root; outside the root and no-such-document are each an `unresolved-link` problem with file, line and reason; a self-link is no edge and no problem.
 - [ ] *Checked to fail:* `extends: [adr-008]` resolves to the ADR whose file starts `adr-008-`; two matches give the ambiguity problem;
       a link inside backticks gives no edge
 
