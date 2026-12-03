@@ -1,4 +1,5 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { spawn, type ChildProcessByStdio } from 'node:child_process';
+import type { Readable, Writable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 
@@ -13,7 +14,7 @@ import { ExplorerSession, statementAt, type HostCaller, type LocatedStatement } 
  */
 const SIDECAR = join(import.meta.dirname, '..', '..', '..', 'apps', 'engine-host', 'dist', 'sidecar.cjs');
 
-let child: ChildProcessWithoutNullStreams;
+let child: ChildProcessByStdio<Writable, Readable, null>;
 let lines: AsyncIterator<string>;
 const host: HostCaller = {
   call: async <T>(operation: string, input: Record<string, unknown> = {}): Promise<T> => {

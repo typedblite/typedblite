@@ -250,7 +250,10 @@ Copy or download as JSON or CSV. PNG if the graph library makes it cheap.
 
 Anything a phase defers is recorded here, not only in a commit message.
 
-- *(none yet)*
+- **The Table's columns in the order of the `select`**, from Phase 02. The engine answers a row's variables in its own binding order
+  (`select $e, $r, $x` came back `x, r, e`), and the explorer shows them as the host sends them: reading the `select` in the
+  extension would define TypeQLite there (invariant 5), and changing the engine's order is a runtime change that the conformance
+  run must approve. Trigger: a user is confused by the order, or the runtime's order is changed for another reason.
 
 ## Key Documents
 
