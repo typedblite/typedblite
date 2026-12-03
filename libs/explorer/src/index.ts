@@ -4,4 +4,4 @@ export { cellText, DEFAULT_ROW_LIMIT, resultsOf, type ResultsModel, type Results
 export { isFromPanel, type FromPanel, type ToPanel } from './protocol.js';
 export { escapeHtml, renderResults } from './render.js';
 export { statementAt, type Position } from './statements.js';
-export { ExplorerSession, NoStoreError, type ControlOutcome, type ExplorerState, type StoreChoice } from './explorer-session.js';
+export { ExplorerSession, NoStoreError, type ControlOutcome, type ExplorerState, type SchemaSource, type StoreChoice } from './explorer-session.js';

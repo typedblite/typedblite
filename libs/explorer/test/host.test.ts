@@ -31,7 +31,7 @@ afterAll(() => {
   child.stdin.end();
 });
 
-const SCHEMA = 'define attribute name value string; entity person, owns name;';
+const SCHEMA = [{ name: 'people.typeqlite', text: 'define attribute name value string; entity person, owns name;' }];
 const names = async (session: ExplorerSession): Promise<string[]> => {
   const model = await session.run('match $p isa person, has name $n; select $n;');
   return (model.table?.rows ?? []).map((row) => row[0]!).sort();
@@ -40,7 +40,7 @@ const names = async (session: ExplorerSession): Promise<string[]> => {
 describe('the explorer over the real host', () => {
   it('runs a read and shows its Table, with a thing as its type and iid and an attribute as its value', async () => {
     const session = new ExplorerSession(host);
-    await session.open({ kind: 'memory', schema: SCHEMA });
+    await session.open({ kind: 'memory', schemas: SCHEMA });
     await session.run('insert $p isa person, has name "Ada";');
     const model = await session.run('match $p isa person, has name $n; select $p, $n;');
     expect(model.state).toBe('rows');
@@ -53,7 +53,7 @@ describe('the explorer over the real host', () => {
 
   it('shows a refusal as a model, and still runs the next statement', async () => {
     const session = new ExplorerSession(host);
-    await session.open({ kind: 'memory', schema: SCHEMA });
+    await session.open({ kind: 'memory', schemas: SCHEMA });
     const refused = await session.run('match $x isa nothing; select $x;');
     expect(refused.state).toBe('refused');
     expect(refused.log.at(-1)).toMatch(/^Refused \(engine\)/);
@@ -63,7 +63,7 @@ describe('the explorer over the real host', () => {
 
   it('a write in manual mode is gone after Rollback and present after Commit (invariant 3)', async () => {
     const session = new ExplorerSession(host);
-    await session.open({ kind: 'memory', schema: SCHEMA });
+    await session.open({ kind: 'memory', schemas: SCHEMA });
     expect(session.state.mode).toBe('auto');
 
     await session.begin();
@@ -81,9 +81,29 @@ describe('the explorer over the real host', () => {
     await session.close();
   });
 
+  it('applies a schema split across files, whichever order they come in', async () => {
+    const session = new ExplorerSession(host);
+    await session.open({
+      kind: 'memory',
+      schemas: [
+        { name: 'people.typeqlite', text: 'define entity person, owns name;' },
+        { name: 'attributes.typeqlite', text: 'define attribute name value string;' },
+      ],
+    });
+    await session.run('insert $p isa person, has name "Ada";');
+    expect(await names(session)).toEqual(['Ada']);
+    await session.close();
+  });
+
+  it('refuses a schema the engine refuses, naming the file', async () => {
+    const session = new ExplorerSession(host);
+    await expect(session.open({ kind: 'memory', schemas: [{ name: 'broken.typeqlite', text: 'define entity person, owns missing;' }] })).rejects.toThrow(/^broken\.typeqlite: /);
+    expect(session.state.open).toBe(false);
+  });
+
   it('refuses a second Begin in the host’s own words', async () => {
     const session = new ExplorerSession(host);
-    await session.open({ kind: 'memory', schema: SCHEMA });
+    await session.open({ kind: 'memory', schemas: SCHEMA });
     await session.begin();
     expect(await session.begin()).toEqual({ ok: false, message: 'A transaction is already open on this session.' });
     await session.close();

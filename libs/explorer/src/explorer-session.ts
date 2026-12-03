@@ -1,9 +1,15 @@
 import type { ControlResult, HostCaller, RunResult, SessionInfo } from './host-types.js';
 import { resultsOf, type ResultsModel, type ResultsOptions } from './results.js';
 
-/** Where the explorer's statements run: a store in memory, with a schema applied or not, or a file. */
+/** A schema file's name and text. Its statements are applied one by one, so a workspace's several `.typeqlite` files can be one schema. */
+export interface SchemaSource {
+  readonly name: string;
+  readonly text: string;
+}
+
+/** Where the explorer's statements run: a store in memory, with schema files applied or none, or a file. */
 export type StoreChoice =
-  | { readonly kind: 'memory'; readonly schema?: string }
+  | { readonly kind: 'memory'; readonly schemas?: readonly SchemaSource[] }
   | { readonly kind: 'file'; readonly location: string };
 
 /** What the status bar shows. */
@@ -52,12 +58,39 @@ export class ExplorerSession {
   /** Opens a store, closing the one that was open. Throws the host's error (a schema it refused, a file it cannot open). */
   async open(choice: StoreChoice): Promise<void> {
     await this.close();
-    const info = await this.host.call<SessionInfo>('session.open', {
-      location: choice.kind === 'file' ? choice.location : ':memory:',
-      ...(choice.kind === 'memory' && choice.schema !== undefined && choice.schema.trim() !== '' ? { schema: choice.schema } : {}),
-    });
+    const info = await this.host.call<SessionInfo>('session.open', { location: choice.kind === 'file' ? choice.location : ':memory:' });
+    if (choice.kind === 'memory' && choice.schemas !== undefined) {
+      try {
+        await this.apply(info.id, choice.schemas);
+      } catch (error) {
+        await this.host.call('session.close', { session: info.id }).catch(() => undefined);
+        throw error;
+      }
+    }
     this.id = info.id;
     this.set({ open: true, location: info.location, mode: info.mode, uncommitted: false });
+  }
+
+  /**
+   * Applies every statement of every schema file. A statement may name something a later file defines, so a statement the engine
+   * refuses is tried again after the others, until every one is applied or a whole pass applies none: the explorer holds no
+   * knowledge of what depends on what, only that an order which works exists or does not.
+   */
+  private async apply(session: string, sources: readonly SchemaSource[]): Promise<void> {
+    let pending: { name: string; statement: string }[] = [];
+    for (const source of sources) {
+      const { statements } = await this.host.call<{ statements: string[] }>('statement.split', { source: source.text });
+      pending.push(...statements.map((statement) => ({ name: source.name, statement })));
+    }
+    while (pending.length > 0) {
+      const refused: { name: string; statement: string; message: string }[] = [];
+      for (const item of pending) {
+        const result = await this.host.call<RunResult>('session.run', { session, statement: item.statement });
+        if (result.kind === 'refused') refused.push({ ...item, message: result.message });
+      }
+      if (refused.length === pending.length) throw new Error(`${refused[0]!.name}: ${refused[0]!.message}`);
+      pending = refused;
+    }
   }
 
   /**

@@ -22,22 +22,14 @@ const write: RunResult = { kind: 'ok', statement: 'write', rows: [], diagnostics
 const answers = (run: RunResult) => (call: Call) => (call.operation === 'session.open' ? info : call.operation === 'session.run' ? run : { kind: 'ok' });
 
 describe('opening a store', () => {
-  it('opens one in memory with the schema, and one on a file', async () => {
-    const { host, calls } = fakeHost(answers(rows));
-    const session = new ExplorerSession(host);
-    await session.open({ kind: 'memory', schema: 'define entity a;' });
-    expect(calls[0]).toEqual({ operation: 'session.open', input: { location: ':memory:', schema: 'define entity a;' } });
-    await session.open({ kind: 'file', location: '/data/store.db' });
-    expect(calls.map((c) => c.operation)).toEqual(['session.open', 'session.close', 'session.open']);
-    expect(calls[2]!.input).toEqual({ location: '/data/store.db' });
-  });
-
-  it('applies no schema when the choice has none or an empty one', async () => {
+  it('opens one in memory, and one on a file', async () => {
     const { host, calls } = fakeHost(answers(rows));
     const session = new ExplorerSession(host);
     await session.open({ kind: 'memory' });
-    await session.open({ kind: 'memory', schema: '  \n' });
-    expect(calls.filter((c) => c.operation === 'session.open').map((c) => c.input)).toEqual([{ location: ':memory:' }, { location: ':memory:' }]);
+    expect(calls[0]).toEqual({ operation: 'session.open', input: { location: ':memory:' } });
+    await session.open({ kind: 'file', location: '/data/store.db' });
+    expect(calls.map((c) => c.operation)).toEqual(['session.open', 'session.close', 'session.open']);
+    expect(calls[2]!.input).toEqual({ location: '/data/store.db' });
   });
 
   it('says it is open, in auto mode, with nothing uncommitted', async () => {
@@ -48,11 +40,50 @@ describe('opening a store', () => {
     expect(session.state).toEqual({ open: true, location: ':memory:', mode: 'auto', uncommitted: false });
   });
 
-  it('lets the host’s refusal of a schema through', async () => {
-    const { host } = fakeHost(() => {
-      throw Object.assign(new Error('bad schema'), { code: 'SCHEMA_REFUSED' });
+  it('applies the statements of every schema file, one by one', async () => {
+    const { host, calls } = fakeHost((call) => {
+      if (call.operation === 'session.open') return info;
+      if (call.operation === 'statement.split') return { statements: String(call.input['source']).split(';').filter(Boolean).map((s) => `${s};`) };
+      return { kind: 'ok', statement: 'define', rows: [], diagnostics: [] };
     });
-    await expect(new ExplorerSession(host).open({ kind: 'memory', schema: 'x' })).rejects.toThrow('bad schema');
+    const session = new ExplorerSession(host);
+    await session.open({ kind: 'memory', schemas: [{ name: 'a.typeqlite', text: 'define x;define y;' }, { name: 'b.typeqlite', text: 'define z;' }] });
+    expect(calls.filter((c) => c.operation === 'session.run').map((c) => c.input['statement'])).toEqual(['define x;', 'define y;', 'define z;']);
+    expect(session.state.open).toBe(true);
+  });
+
+  it('retries a statement that needs a later file, until all apply', async () => {
+    const applied: string[] = [];
+    const { host } = fakeHost((call) => {
+      if (call.operation === 'session.open') return info;
+      if (call.operation === 'statement.split') return { statements: [String(call.input['source'])] };
+      const statement = String(call.input['statement']);
+      // `people` needs the attribute `name`, which the second file defines.
+      if (statement === 'people' && !applied.includes('name')) return { kind: 'refused', reason: 'engine', message: 'unknown attribute', diagnostics: [] };
+      applied.push(statement);
+      return { kind: 'ok', statement: 'define', rows: [], diagnostics: [] };
+    });
+    await new ExplorerSession(host).open({ kind: 'memory', schemas: [{ name: 'people.typeqlite', text: 'people' }, { name: 'attrs.typeqlite', text: 'name' }] });
+    expect(applied).toEqual(['name', 'people']);
+  });
+
+  it('names the file and the engine’s reason when no order works, closes the store, and stays closed', async () => {
+    const { host, calls } = fakeHost((call) => {
+      if (call.operation === 'session.open') return info;
+      if (call.operation === 'statement.split') return { statements: [String(call.input['source'])] };
+      return { kind: 'refused', reason: 'engine', message: 'unknown attribute `missing`', diagnostics: [] };
+    });
+    const session = new ExplorerSession(host);
+    await expect(session.open({ kind: 'memory', schemas: [{ name: 'bad.typeqlite', text: 'define x;' }] })).rejects.toThrow('bad.typeqlite: unknown attribute `missing`');
+    expect(session.state.open).toBe(false);
+    expect(calls.at(-1)).toEqual({ operation: 'session.close', input: { session: 's1' } });
+  });
+
+  it('lets a failure of the host to open through', async () => {
+    const { host } = fakeHost(() => {
+      throw Object.assign(new Error('cannot open'), { code: 'OPEN_FAILED' });
+    });
+    await expect(new ExplorerSession(host).open({ kind: 'file', location: '/nope' })).rejects.toThrow('cannot open');
   });
 });
 
