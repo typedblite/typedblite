@@ -74,9 +74,10 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
       `docs/standards/` is `standard`, `docs/content/` is `content`, then `adr-NNN-…` is `adr`, `VISION.md` is `vision`,
       `*.initiative.md`, `*.feature.md`, `checklist.md`, `summary.md`, else `note`
       *Evidence:* *Evidence:* `kind.spec.ts`: 12 path cases, directory-before-filename cases, front-matter kind wins (case-insensitive), unknown kind is an `unknown-kind` problem with the path rule used. `DOCUMENT_KINDS` is imported from the document store, not copied.
-- [ ] **Id and path** (D6): `namespacedId(local, namespace)`; an ADR's local id is its file name without `.md`, every other
+- [x] **Id and path** (D6): `namespacedId(local, namespace)`; an ADR's local id is its file name without `.md`, every other
       document's is its project-relative path without a leading `docs/` and without `.md`; the path is project-relative with
       **forward slashes on every platform** (a Windows path in, the same document out)
+      *Evidence:* *Evidence:* `identity.spec.ts`: ADR id is the file name in any folder; other ids are the path minus a leading `docs/` and `.md`; a Windows path gives the identical document; empty path, bad namespace and a colon throw.
 - [ ] **Facets** (D4): a key becomes the facet name, lower-cased; a scalar gives one facet and a list **one per item**; every value
       goes through `normaliseFacet`; a key that cannot be a facet name (it contains `:`, or is empty) is a named problem, not a
       throw

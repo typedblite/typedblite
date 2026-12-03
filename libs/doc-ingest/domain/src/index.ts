@@ -12,3 +12,6 @@ export type { Metadata, MetadataSource } from './lib/metadata.js';
 export { titleOf } from './lib/title.js';
 export { kindFromPath, kindOf } from './lib/kind.js';
 export type { ResolvedKind } from './lib/kind.js';
+export { identityOf } from './lib/identity.js';
+export type { DocumentIdentity } from './lib/identity.js';
+export { normalisePath } from './lib/path.js';
