@@ -6,6 +6,9 @@ packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **The explorer: history, saved queries and export.** Run again from this session's history; save statements by name for the
+  workspace, run and delete them; export the Table as CSV or JSON, and the Graph as JSON or a PNG, to a file you choose. The
+  panel has an **Export…** button.
 - **The explorer: exploring from a node.** Right-click a node in the Graph to load its attributes, the relations it plays in or a
   relation's players, for it or for every node of its type; double-click for a thing's detail. Each is a read with a limit, shown in
   the Log. **Explorer: Browse the Instances of a Type…** and a search icon on a type in the schema tree.

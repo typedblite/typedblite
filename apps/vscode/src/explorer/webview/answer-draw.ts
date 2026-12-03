@@ -21,6 +21,8 @@ export interface AnswerDrawing {
   focus(focus: GraphFocus | null): void;
   /** The host element changed size (the detail opened or closed): the canvas follows it. */
   resize(): void;
+  /** The graph as a PNG data URL, as drawn. */
+  png(): string;
   destroy(): void;
 }
 
@@ -77,6 +79,7 @@ export function drawAnswer(host: HTMLElement, graph: AnswerGraph, on: AnswerHand
       cy.resize();
       cy.fit(undefined, 30);
     },
+    png: () => cy.png({ full: true, scale: 2, bg: fill }),
     destroy: () => cy.destroy(),
   };
 }

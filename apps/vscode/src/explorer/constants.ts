@@ -18,6 +18,13 @@ export const EXPAND_COMMAND = 'typedblite.explorer.expand';
 export const DETAIL_COMMAND = 'typedblite.explorer.detail';
 export const BROWSE_COMMAND = 'typedblite.explorer.browse';
 
+/** History, saved queries and export. The ones that take an argument can be given it without a dialog, for a script or a test. */
+export const HISTORY_COMMAND = 'typedblite.explorer.history';
+export const SAVE_QUERY_COMMAND = 'typedblite.explorer.saveQuery';
+export const RUN_SAVED_COMMAND = 'typedblite.explorer.runSaved';
+export const DELETE_SAVED_COMMAND = 'typedblite.explorer.deleteSaved';
+export const EXPORT_COMMAND = 'typedblite.explorer.export';
+
 export const PANEL_TYPE = 'typedblite.explorer.results';
 export const ROW_LIMIT_SETTING = 'typedblite.explorer.rowLimit';
 export const NODE_LIMIT_SETTING = 'typedblite.explorer.nodeLimit';

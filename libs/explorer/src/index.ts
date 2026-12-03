@@ -9,3 +9,6 @@ export { schemaGraph, schemaTree, type SchemaEdge, type SchemaEdgeKind, type Sch
 export { answerGraph, DEFAULT_NODE_LIMIT, neighbourhood, searchGraph, type AnswerEdge, type AnswerEdgeKind, type AnswerGraph, type AnswerGraphOptions, type AnswerNode, type AnswerNodeKind, type GraphFocus } from './answer-graph.js';
 export { browseStatement, expansionChoices, expansionQuery, mergeGraphs, safeLabel, type ExpansionChoice, type ExpansionQuery, type ExpansionScope, type ExpansionWhat } from './expansion.js';
 export { detailOf, type DetailAnswers, type ThingDetail } from './detail.js';
+export { History, HISTORY_LIMIT, type HistoryEntry } from './history.js';
+export { MAX_NAME_LENGTH, MAX_SAVED_QUERIES, SAVED_QUERIES_KEY, SavedQueries, type Memento, type SaveOutcome, type SavedQuery } from './saved-queries.js';
+export { exportFilename, graphToJson, MAX_PNG_CHARACTERS, pngPayload, tableToCsv, tableToJson, type ExportFormat } from './export.js';

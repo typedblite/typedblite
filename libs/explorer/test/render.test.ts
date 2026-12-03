@@ -18,6 +18,10 @@ describe('renderResults', () => {
     expect(html).not.toContain('class="tab active" data-view="log"');
   });
 
+  it('offers Export… in every view', () => {
+    for (const view of ['log', 'table', 'graph', 'raw'] as const) expect(renderResults(model, view)).toContain('id="export"');
+  });
+
   it('shows the Log, the Table and the Raw JSON', () => {
     expect(renderResults(model, 'log')).toContain('Matched 1 row(s)');
     const table = renderResults(model, 'table');

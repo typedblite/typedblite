@@ -77,6 +77,7 @@ function closeMenu(): void {
 }
 
 root.addEventListener('click', (event) => {
+  if ((event.target as HTMLElement).closest('#export') !== null) return void api.postMessage({ type: 'export' });
   const tab = (event.target as HTMLElement).closest<HTMLElement>('[data-view]');
   if (tab === null) return;
   view = tab.dataset['view'] as ResultsView;
@@ -105,6 +106,8 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
   } else if (message.type === 'view') {
     view = message.view;
     paint();
+  } else if (message.type === 'png.request') {
+    api.postMessage({ type: 'png', dataUrl: drawing?.png() ?? '' });
   } else if (message.type === 'detail') {
     detail = message.detail;
     paintDetail();

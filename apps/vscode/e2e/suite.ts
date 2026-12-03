@@ -1074,6 +1074,80 @@ const cases: Record<string, () => Promise<void>> = {
     await vscode.commands.executeCommand('typedblite.explorer.closeStore');
   },
 
+  async 'the explorer keeps a history of what was run, saves queries for the workspace, and exports the table and the graph to files'() {
+    interface Snapshot {
+      model?: { statement: string };
+      history: { statement: string; state: string; rows?: number }[];
+      saved: { name: string; statement: string }[];
+    }
+    const snapshot = () => vscode.commands.executeCommand<Snapshot>('typedblite.explorer.state');
+    const run = (statement: string) => vscode.commands.executeCommand('typedblite.explorer.run', statement);
+    const saved = async () => (await snapshot()).saved.map((q) => q.name);
+    const dir = mkdtempSync(join(tmpdir(), 'typedblite-export-'));
+
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    await run('define attribute name value string; entity person, owns name;');
+    await run('insert $p isa person, has name "Ada, \\"the\\" first"; $q isa person, has name "Bob";');
+    await run('match $p isa person, has name $n; select $p, $n;');
+    await run('match $x isa nothing; select $x;');
+
+    // History: newest first, a refusal is an entry, and an entry run again moves to the front without being listed twice.
+    let history = (await snapshot()).history;
+    assert.deepEqual(history.slice(0, 4).map((h) => h.state), ['refused', 'rows', 'ok', 'ok'], 'earlier cases of this session are further down');
+    const before = history.length;
+    assert.equal(history[1]!.rows, 2);
+    await vscode.commands.executeCommand('typedblite.explorer.history', 1);
+    history = (await snapshot()).history;
+    assert.equal(history.length, before, 'no statement is listed twice');
+    assert.match(history[0]!.statement, /^match \$p isa person/);
+    assert.equal(history[0]!.rows, 2, 'run again, the same answer');
+
+    // Saved queries are for the workspace: saved by name, refused when the name is taken unless replacing, run, deleted.
+    const query = 'match $p isa person, has name $n; select $p, $n;';
+    assert.equal(await vscode.commands.executeCommand('typedblite.explorer.saveQuery', { name: 'people', statement: query }), 'saved');
+    assert.equal(await vscode.commands.executeCommand('typedblite.explorer.saveQuery', { name: 'people', statement: 'match $x isa person; select $x;' }), 'exists');
+    assert.equal(await vscode.commands.executeCommand('typedblite.explorer.saveQuery', { name: 'people', statement: 'match $x isa person; select $x;', replace: true }), 'replaced');
+    assert.deepEqual(await vscode.commands.executeCommand('typedblite.explorer.saveQuery', { name: '', statement: query }), { invalid: 'A saved query needs a name.' });
+    await vscode.commands.executeCommand('typedblite.explorer.saveQuery', { name: 'a first one', statement: query });
+    assert.deepEqual(await saved(), ['a first one', 'people']);
+    await vscode.commands.executeCommand('typedblite.explorer.runSaved', 'people');
+    assert.equal((await snapshot()).model!.statement, 'match $x isa person; select $x;');
+    assert.equal(await vscode.commands.executeCommand('typedblite.explorer.deleteSaved', 'people'), true);
+    assert.equal(await vscode.commands.executeCommand('typedblite.explorer.deleteSaved', 'people'), false);
+    assert.deepEqual(await saved(), ['a first one']);
+    await vscode.commands.executeCommand('typedblite.explorer.deleteSaved', 'a first one');
+
+    // Export: the Table as CSV and JSON, the Graph as JSON and as a PNG, each to the path given; nothing is written until asked.
+    await run(query);
+    const csvPath = join(dir, 'table.csv');
+    assert.equal(await vscode.commands.executeCommand('typedblite.explorer.export', { format: 'csv', path: csvPath }), csvPath);
+    const csv = readFileSync(csvPath, 'utf8').split('\r\n');
+    assert.equal(csv.length, 4, 'a header, two rows and the final CRLF');
+    assert.ok(csv.some((line) => line.includes('"Ada, ""the"" first"')), 'a field with a comma and quotes is quoted');
+    const jsonPath = join(dir, 'table.json');
+    await vscode.commands.executeCommand('typedblite.explorer.export', { format: 'json', path: jsonPath });
+    const rows = JSON.parse(readFileSync(jsonPath, 'utf8')) as Record<string, string>[];
+    assert.deepEqual(rows.map((r) => r['n']).sort(), ['Ada, "the" first', 'Bob']);
+    const graphPath = join(dir, 'graph.json');
+    await vscode.commands.executeCommand('typedblite.explorer.export', { format: 'graph', path: graphPath });
+    const exported = JSON.parse(readFileSync(graphPath, 'utf8')) as { nodes: unknown[]; edges: unknown[] };
+    assert.equal(exported.nodes.length, 4);
+    assert.equal(exported.edges.length, 2);
+    const pngPath = join(dir, 'graph.png');
+    await vscode.commands.executeCommand('typedblite.explorer.export', { format: 'png', path: pngPath });
+    const png = readFileSync(pngPath);
+    assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'a PNG signature');
+    assert.ok(png.length > 1000, 'a picture, not an empty file');
+
+    // An answer with no graph is not exported as one, and a format that is not offered writes nothing.
+    await run('match $p isa person; reduce $c = count;');
+    const none = join(dir, 'none.json');
+    await vscode.commands.executeCommand('typedblite.explorer.export', { format: 'graph', path: none });
+    assert.equal(existsSync(none), false);
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
   async 'the explorer shows the schema of the open store as a tree and a graph of declared edges, and reloads it only when asked'() {
     interface TreeItem {
       id: string;
