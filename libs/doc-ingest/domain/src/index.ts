@@ -4,3 +4,5 @@ export type { DocumentFacet, DocumentKind, StoredDocument } from '@typedblite/do
 export type { Problem, ProblemType } from './lib/problems.js';
 export { normaliseText, splitFrontMatter } from './lib/front-matter.js';
 export type { FrontMatterBlock, SplitFrontMatter } from './lib/front-matter.js';
+export { parseFrontMatter } from './lib/yaml-subset.js';
+export type { FrontMatterEntry, ParsedFrontMatter } from './lib/yaml-subset.js';

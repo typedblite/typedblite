@@ -50,9 +50,10 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
       body, a block that never closes, a leading BOM and **CRLF line endings** are all handled. This repository's checkouts are LF on every platform
       (`.gitattributes`), so the live sweep never sees CRLF; a project the ingest runs on may, so a **fixture** must
       *Evidence:* *Evidence:* 11 specs in `front-matter.spec.ts`: leading block only, none, blank line first, a rule in the body, `...` close, empty block, unclosed block named, BOM, CRLF and lone CR; the CRLF copy splits identically to the LF original.
-- [ ] **The YAML subset.** Plain, single-quoted and double-quoted scalars; inline lists, including `[]` and items with spaces
+- [x] **The YAML subset.** Plain, single-quoted and double-quoted scalars; inline lists, including `[]` and items with spaces
       (`[Founder, TypeDBLite maintainers]`); `key:` followed by `- item` lines; `#` comment lines. A date such as `2026-12-02`
       stays a string
+      *Evidence:* *Evidence:* 13 specs in `yaml-subset.spec.ts`: three quote styles, dates/numbers/booleans stay strings, escapes, trailing comments, `[]`, spaced items, quoted items, `- item` lists, comment lines.
 - [ ] **Malformed is named, never thrown.** A nested map, an anchor or alias, a `|` or `>` block scalar, a tab for indentation, an
       unterminated bracket or quote, and an unclosed block each give no facets and **one named problem** with the file, the line
       and the reason. The document is still extracted from the rest of the file
