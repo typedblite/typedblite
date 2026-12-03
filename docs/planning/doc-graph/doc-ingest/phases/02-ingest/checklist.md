@@ -85,8 +85,9 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
 - [x] A document stored **before** revisions: `document.get` and `list` read it as having **no** revision, an unchanged old
       document is left alone, and its next write gives it `1-…`. Proved on an old-schema store, as the first measurement
       *Evidence:* update-and-list.test.mts inserts a document with no doc-revision: get and list read it as having none (not absent), an unchanged update leaves it alone and answers no revision, and a changed one gives 1-… The old-schema store itself is the Phase 02 measurement (revision-schema.mjs).
-- [ ] Both operations are on **every transport**: in `--help`, the REPL, the sidecar, HTTP and the MCP tool list. The MCP
+- [x] Both operations are on **every transport**: in `--help`, the REPL, the sidecar, HTTP and the MCP tool list. The MCP
       **read-only tier lists `document.list` and not `document.update`**
+      *Evidence:* Built binary, in a scratch project: --help lists document.update and document.list; the CLI ran add, update (changed, then unchanged), refused an absent id (exit 3) and a supplied revision (exit 2), and listed; the sidecar answered document.list; --mcp lists document.get, document.list, document.search and no update. The REPL, HTTP and write-tier MCP are the same descriptors, covered by the data-store suites (13 operations).
 - [ ] *Checked to fail:* adding `document.update` to the read-only tier, or leaving `document.list` out of it, fails the MCP spec
 
 ## The `doc-ingest` application and infrastructure libraries
