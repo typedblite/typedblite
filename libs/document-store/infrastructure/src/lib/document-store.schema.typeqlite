@@ -28,6 +28,10 @@ attribute doc-body, value string;
 attribute doc-facet, value string;
 # @personal-data: none
 attribute doc-tag, value string;
+# `<generation>-<digest>`, calculated by the store from the content (ADR-016 D12), never supplied.
+# Optional: a document written before revisions has none until its next changed write.
+# @personal-data: none
+attribute doc-revision, value string;
 
 # One entity type for every kind of document. A phase checklist owns five attributes and no facets;
 # an ADR owns five and six. Neither is special-cased, which is the whole decision.
@@ -43,4 +47,5 @@ entity document,
     owns doc-path,
     owns doc-body,
     owns doc-facet,
-    owns doc-tag;
+    owns doc-tag,
+    owns doc-revision;

@@ -59,7 +59,8 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
 - [x] **A caller cannot supply a revision.** `document.add` rejects an input carrying one, by name, and the
       stored revision is always the store's calculation (`document.update`'s refusal is an item in its own section)
       *Evidence:* assertDocumentIsWellFormed refuses a 'revision' key (code revision-supplied) and the document.add descriptor's validate refuses document.revision; two specs, and the descriptor guard turned its spec red when disabled. nx test of document-store domain, application and infrastructure pass.
-- [ ] **Where it is read:** `document.get` and each search hit carry `revision`. It is not a facet and not a search criterion
+- [x] **Where it is read:** `document.get` and each search hit carry `revision`. It is not a facet and not a search criterion
+      *Evidence:* document.get and each search hit (structural and full-text) carry revision, as RevisedDocument / DocumentSearchHit.revision; add writes doc-revision from documentRevision. libs/document-store/infrastructure/test/revision.test.mts: equals documentRevision, on hits, not a facet and not findable as one, an old-schema document reads as having none and not as absent. Disabling the read turned the suite red.
 - [ ] 🔴 *Checked to fail:* hashing the **id** into the state, leaving a **tag** out, and sorting nothing (so facet order matters)
       each turn a named spec red. And these hold: changing the id alone or the revision alone changes nothing; facet and tag order
       change nothing; **the same content on the same parent gives the same revision on two separate stores**

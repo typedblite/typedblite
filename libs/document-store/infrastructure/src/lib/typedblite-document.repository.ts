@@ -29,7 +29,9 @@ import {
   type DocumentSearchCriteria,
   type DocumentSearchHit,
   type DocumentWriteOutcome,
+  type RevisedDocument,
   type StoredDocument,
+  documentRevision,
 } from '@typedblite/document-store-domain';
 
 /**
@@ -132,6 +134,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
         has doc-title ${typeQLiteValue(clean.title)},
         has doc-kind ${typeQLiteValue(clean.kind)},
         has doc-path ${typeQLiteValue(clean.path)},${facets}${tags}
+        has doc-revision ${typeQLiteValue(documentRevision(clean))},
         has doc-body ${typeQLiteValue(clean.body)};
     `);
   }
@@ -144,7 +147,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
    * the base match would make every document without facets look absent, which is 158 of the 225
    * in this corpus: the normal case, silently reported as missing.
    */
-  public async get(documentId: string): Promise<StoredDocument | undefined> {
+  public async get(documentId: string): Promise<RevisedDocument | undefined> {
     const base = await this.database.query(`
       match $d isa document,
         has doc-id ${typeQLiteValue(documentId)},
@@ -157,6 +160,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
     const row = base.rows[0];
     if (!row) return undefined;
 
+    const revision = await this.revisionOf(documentId);
     return {
       documentId,
       title: requiredRowString(row, 'title'),
@@ -165,6 +169,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
       body: requiredRowString(row, 'body'),
       facets: (await this.repeated(documentId, 'doc-facet')).map(facetFromAttribute),
       tags: await this.repeated(documentId, 'doc-tag'),
+      ...(revision ? { revision } : {}),
     };
   }
 
@@ -308,14 +313,24 @@ ${patterns.join('\n')}
       select $title, $kind, $path;
     `);
     const row = result.rows[0];
-    return row
-      ? {
-          documentId,
-          title: requiredRowString(row, 'title'),
-          kind: requiredRowString(row, 'kind') as DocumentKind,
-          path: requiredRowString(row, 'path'),
-        }
-      : undefined;
+    if (!row) return undefined;
+    const revision = await this.revisionOf(documentId);
+    return {
+      documentId,
+      title: requiredRowString(row, 'title'),
+      kind: requiredRowString(row, 'kind') as DocumentKind,
+      path: requiredRowString(row, 'path'),
+      ...(revision ? { revision } : {}),
+    };
+  }
+
+  /**
+   * 🔴 **Its own query, because the attribute is optional.** A match that asked for `has doc-revision`
+   * alongside the rest would return no row at all for a document written before revisions — the
+   * same trap `get` documents for facets, here with the whole document going missing.
+   */
+  private async revisionOf(documentId: string): Promise<string | undefined> {
+    return (await this.repeated(documentId, 'doc-revision'))[0];
   }
 
   /** Removing something absent is a no-op — a re-ingest has no reason to know what it has seen. */
@@ -358,7 +373,7 @@ ${patterns.join('\n')}
   /** One row per value, or none. Sorted, so a round trip is comparable rather than merely equal. */
   private async repeated(
     documentId: string,
-    attribute: 'doc-facet' | 'doc-tag',
+    attribute: 'doc-facet' | 'doc-tag' | 'doc-revision',
   ): Promise<readonly string[]> {
     const result = await this.database.query(`
       match $d isa document,

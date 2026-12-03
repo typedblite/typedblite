@@ -10,6 +10,7 @@ import { DocumentAddedEvent } from '@typedblite/document-store-domain';
 import type {
   DocumentRepository,
   DocumentSearchResult,
+  RevisedDocument,
   StoredDocument,
 } from '@typedblite/document-store-domain';
 
@@ -51,7 +52,7 @@ export class GetDocumentHandler implements IQueryHandler<GetDocumentQuery> {
 
   public async execute({
     documentId,
-  }: GetDocumentQuery): Promise<StoredDocument | undefined> {
+  }: GetDocumentQuery): Promise<RevisedDocument | undefined> {
     return this.repository.get(documentId);
   }
 }

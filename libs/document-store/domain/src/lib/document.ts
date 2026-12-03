@@ -55,6 +55,17 @@ export interface StoredDocument {
   readonly tags: readonly string[];
 }
 
+/**
+ * A document as read back: the input, plus the revision the store calculated for it.
+ *
+ * 🔴 **A separate type from `StoredDocument`, so the input cannot carry one.** `revision` is optional
+ * because a document written before revisions existed has none until its next changed write (ADR-016
+ * D12). It is not a facet and not a search criterion.
+ */
+export interface RevisedDocument extends StoredDocument {
+  readonly revision?: string;
+}
+
 export interface DocumentWriteOutcome {
   readonly diagnostics: readonly ExecutionDiagnostic[];
 }
@@ -82,6 +93,8 @@ export interface DocumentSearchHit {
   readonly title: string;
   readonly kind: DocumentKind;
   readonly path: string;
+  /** The store's calculation over the content; absent on a document written before revisions. */
+  readonly revision?: string;
   /** BM25 score where full text was involved, `undefined` where the match was structural only. */
   readonly rank?: number;
 }
@@ -182,7 +195,7 @@ export function assertNoLuceneSyntax(text: string | undefined): void {
 /** The port. Infrastructure implements it; nothing here knows about SQLite or TypeQLite. */
 export abstract class DocumentRepository {
   abstract add(document: StoredDocument): Promise<DocumentWriteOutcome>;
-  abstract get(documentId: string): Promise<StoredDocument | undefined>;
+  abstract get(documentId: string): Promise<RevisedDocument | undefined>;
   abstract search(
     criteria: DocumentSearchCriteria,
   ): Promise<DocumentSearchResult>;
