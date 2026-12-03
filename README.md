@@ -253,6 +253,7 @@ TypeDBLite-specific ADRs and standards live in [docs/](docs/):
 | [ADR-013](docs/architecture/adr-013-the-browser-notebook-runs-the-notebook-in-a-page.md) | The Browser Notebook Runs the Notebook in a Page, on WASM SQLite |
 | [ADR-014](docs/architecture/adr-014-the-debugger-replays-a-recording-of-each-statement-from-the-engine-host.md) | The TypeQLite Debugger Replays a Recording of Each Statement, Made on the Engine Host |
 | [ADR-015](docs/architecture/adr-015-the-document-and-graph-stores-live-in-this-repository.md) | The Document and Graph Stores Live in This Repository |
+| [ADR-016](docs/architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md) | The Documentation Ingest Reads Front Matter into Both Stores |
 
 **Standards:** [TypeDBLite Conformance Standard](docs/standards/governance/typedblite-conformance-standard.md) · [Multi-Phase Lifecycle Standard](docs/standards/governance/multi-phase-lifecycle-standard.md)
 
