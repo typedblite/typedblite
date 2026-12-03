@@ -118,3 +118,13 @@ describe('a key that appears twice', () => {
     expect(parseFrontMatter(['Status: a', 'status: b'], 2, 'docs/a.md').problem?.line).toBe(3);
   });
 });
+
+describe('a comma inside a quoted item', () => {
+  it('belongs to the item, in either quote style, and does not split it', () => {
+    expect(values(`a: ["one, two", 'three, four', five]`)).toEqual({ a: ['one, two', 'three, four', 'five'] });
+  });
+
+  it('still splits an unquoted item at its comma', () => {
+    expect(values('a: [one, two]')).toEqual({ a: ['one', 'two'] });
+  });
+});

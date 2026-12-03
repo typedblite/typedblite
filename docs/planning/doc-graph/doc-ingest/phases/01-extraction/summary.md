@@ -32,6 +32,10 @@ Each is inside ADR-016's bounds.
 - **A document must open with its H1 for the header fallback to apply**, and a file with no H1 first has no header block.
 - **A duplicate key is a named problem, not last-wins.** Two `status:` lines in one block make the block malformed (the second
   line is named, keys compared ignoring case), so the author is told rather than one value silently winning.
+- **A comma inside a quoted item is supported.** `["one, two", five]` is two items; an unquoted item still ends at its comma.
+- **The reference-style link (`[text][ref]` with a `[ref]: target.md` definition) is Deferred.** No document in this
+  repository's `docs/` writes one as a link to a Markdown file, and a wrong guess here would draw edges nobody wrote. It
+  goes under the feature document's Deferred list at the exit gate, with the trigger: a corpus that uses them.
 - **The shape of the output.** `extractDocument({ path, markdown, namespace? })` returns
   `{ document, source, references, links, problems }`: `document` is a `StoredDocument` ready for `document.add` (tags empty),
   `source` says where the metadata came from (`front-matter`, `header-block` or `none`), `references` are `{ key, token, line }`
