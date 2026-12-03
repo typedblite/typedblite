@@ -142,14 +142,19 @@ ADR-016 sets the bounds; these are inside them.
 
 The standard's gate, with a new library and a new dependency edge, so **from a clean tree**:
 
-- [ ] Delete every `out/` and `*.tsbuildinfo`, then `npm run gate` is green: build, typecheck, tests with the coverage floor,
+- [x] Delete every `out/` and `*.tsbuildinfo`, then `npm run gate` is green: build, typecheck, tests with the coverage floor,
       WASM, browser, e2e
-- [ ] The library's own coverage meets the floor (80% of lines, statements and functions, enforced in CI), with no file excluded to
+      *Evidence:* *Evidence:* `npm run gate` on Node 24.19.0 / Linux, 14 of 14 steps, EXIT 0 (the gate deletes every out/ and tsbuildinfo first). Other legs run in CI.
+- [x] The library's own coverage meets the floor (80% of lines, statements and functions, enforced in CI), with no file excluded to
       get there beyond the shared config's `index.ts` and spec exclusions
-- [ ] 🔴 The conformance run is unchanged at **1742 of 1756**
+      *Evidence:* *Evidence:* with `CI=true`: 98.02% statements, 94.71% branches, 100% functions, 99.64% lines; no exclusions beyond the shared config.
+- [x] 🔴 The conformance run is unchanged at **1742 of 1756**
+      *Evidence:* *Evidence:* baseline.json sums to 1742; the gate's report card passed; `git diff main` is empty for libs/conformance, libs/runtime and libs/language.
 - [ ] CI dispatched on the phase branch passes on every required leg, Windows included
-- [ ] `summary.md`: the goal, the scope, what was built, the exit evidence, the decisions above, the handoff to Phase 02
-- [ ] The feature document's Phase Plan row becomes `Complete` and links the summary; Deferred is updated
+- [x] `summary.md`: the goal, the scope, what was built, the exit evidence, the decisions above, the handoff to Phase 02
+      *Evidence:* *Evidence:* completed, with the exit evidence, measurements, what differed and the Phase 02 handoff.
+- [x] The feature document's Phase Plan row becomes `Complete` and links the summary; Deferred is updated
+      *Evidence:* *Evidence:* row 01 links the summary (marked Complete, pending CI and merge); three Deferred entries added.
 - [ ] Merged into `feat/doc-ingest`, and the phase branch deleted
 
 ## Out of scope

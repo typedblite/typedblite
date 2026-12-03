@@ -12,7 +12,7 @@ depends-on: [data-store]
 # Documentation Ingest — Feature Doc
 
 > **Status:** ✅ Accepted 2026-12-02. Phase 00 is complete (ADR-016 accepted, the open questions answered, the table below
-> re-verified); Phase 01 is next · **Written:** 2026-12-02 · **Branch:** `feat/doc-ingest`, from `main` (cut 2026-12-02
+> re-verified); Phase 01 is built · **Written:** 2026-12-02 · **Branch:** `feat/doc-ingest`, from `main` (cut 2026-12-02
 > at `ef251f8`) · **Depends on:** the [`data-store` app](../../../../apps/data-store/README.md) (merged) · **Governed by:**
 > [ADR-016](../../../architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md) (Accepted
 > 2026-12-02)
@@ -220,7 +220,7 @@ packaged `.vsix` and reads the report back; it does not assert pixels.
 | # | Phase | Status | Summary |
 | - | ----- | ------ | ------- |
 | 00 | [Scope, accept ADR-016, answer the open questions, re-verify the table above](phases/00-scope-and-adr/summary.md) | Complete (2026-12-02) | |
-| 01 | Extraction: front matter, header fallback, kind, id, references, links; the sweep over `docs/` | Not started | |
+| 01 | [Extraction: front matter, header fallback, kind, id, references, links; the sweep over `docs/`](phases/01-extraction/summary.md) | Complete (2026-12-02), pending CI and merge | [summary](phases/01-extraction/summary.md) |
 | 02 | The ingest, documents only: folder and file, report, update and retire, the document `revision` and `document.update`, `document.list`, all five transports | Not started | |
 | 03 | The graph: node facets, edge labels, `graph.node.update`, `graph.edge.delete`, the cascade, `graph.list`, the projection, replication | Not started | |
 | 04 | VS Code: the data-store client, the palette command, the Explorer context menu, the report | Not started | |
@@ -257,7 +257,11 @@ README, `AGENTS.md`, and the guide the `doc-graph-docs` feature writes.
 
 Anything a phase defers is recorded here, not only in a commit message.
 
-- *(none yet)*
+- **The reference-style link** (`[text][ref]` with a `[ref]: target.md` definition), from Phase 01. No document in `docs/` writes one
+  to a Markdown file. Trigger: a corpus that uses them.
+- **Interpreting a header block's values** (a status qualifier, a list of links under `Extends:`), from Phase 01. The fallback
+  reads each value as text; only front matter draws reference edges. Trigger: a header-block document that must be an edge.
+- **`amended-by` as a reference key**, from Phase 01. It is a facet today. Trigger: a decision to extend ADR-016 D7's list.
 
 ## Key documents
 
