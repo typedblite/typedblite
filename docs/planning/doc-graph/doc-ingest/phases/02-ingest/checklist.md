@@ -162,9 +162,11 @@ ADR-016 sets the bounds; these are inside them.
       infrastructure can tell them apart (it can look); the application cannot
 - [ ] **The five prose `applies-to` values** (the lifecycle standard's `applies-to: any effort spanning…`): the front matter is
       changed, or `applies-to` is read differently, or the report simply shows them
-- [ ] **`document.list`'s shape:** the paging (limit and cursor, or offset), the order, and which filters it takes. Retiring a
+- [x] **`document.list`'s shape:** the paging (limit and cursor, or offset), the order, and which filters it takes. Retiring a
       folder needs "documents under this path", so a path-prefix filter is asked for here
-- [ ] **`document.update` of an id that is not stored:** refused, or treated as an add. And what it returns (the new revision)
+      *Evidence:* Recorded in summary.md: limit and offset, id order, kind and path-prefix filters, { documents, total, limit, offset }.
+- [x] **`document.update` of an id that is not stored:** refused, or treated as an add. And what it returns (the new revision)
+      *Evidence:* Recorded in summary.md: refused with document-not-found (exit 3), returns { changed, revision }.
 - [x] **How `revision` appears in the types:** a field on `StoredDocument` that is optional on read and refused on input, or a
       separate type for what the store returns
       *Evidence:* Recorded in summary.md: RevisedDocument as the read type, StoredDocument unchanged, runtime refusal by name in the domain and the descriptor.

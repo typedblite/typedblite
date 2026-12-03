@@ -60,3 +60,18 @@ gains an optional `revision`. `StoredDocument` stays the input type and has no s
 property from an untyped caller (JSON over a transport), the input is **also refused at runtime, by name**: `assertDocumentIsWellFormed`
 (code `revision-supplied`) and the `document.add` descriptor's `validate`. The alternative, one type with an optional field,
 would have let a caller's `revision` reach the store's write path as a plain, well-typed value.
+
+### `document.update` of an id that is not stored
+
+Refused, with `DocumentNotFoundError` (code `document-not-found`, exit 3), and nothing is added. A caller that meant to change a
+document and mistyped its id must hear it; the ingest, which knows whether it has seen an id, chooses between `add` and `update`
+itself. It returns `{ changed, revision }`: the revision the document now has, and whether anything was written. Identical content
+returns `changed: false` with the revision it already had, or no revision for a document stored before revisions existed.
+
+### `document.list`'s shape
+
+`limit` and `offset` (default limit 100, offset 0), **id order**, and the filters `kind` and `path-prefix`. The result is
+`{ documents, total, limit, offset }`, with `total` the whole match. Offset, not a cursor: the corpus is a few hundred documents
+and a cursor would add a token the ingest has no use for. The path prefix is what retiring a folder needs (ADR-016 D9), and it is
+matched by the repository, after the query, since TypeQLite has no prefix match on a string attribute that the store can lean on.
+A CLI flag arrives as text, so `limit` and `offset` also accept a string of digits.
