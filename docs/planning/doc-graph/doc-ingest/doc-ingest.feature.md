@@ -224,7 +224,7 @@ packaged `.vsix` and reads the report back; it does not assert pixels.
 | 02 | The ingest, documents only: folder and file, report, update and retire, the document `revision` and `document.update`, `document.list`, all five transports | Complete (2026-12-03), merged in #175 | [summary](phases/02-ingest/summary.md) |
 | 03 | The graph: node facets, edge labels, `graph.node.update`, `graph.edge.delete`, the cascade, `graph.list`, the projection, replication | Complete (2026-12-03), merged in #176 | [summary](phases/03-graph/summary.md) |
 | 04 | VS Code: the data-store client, the palette command, the Explorer context menu, the report | Complete (2026-12-03), merged in #177 | [summary](phases/04-vscode/summary.md) |
-| 05 | Packaging (the data-store in the `.vsix`), e2e, docs | Not started | |
+| 05 | Packaging (the data-store in the `.vsix`), e2e, docs | Complete (2026-12-03), pending CI and merge | [summary](phases/05-packaging/summary.md) |
 
 ## Phase intent
 

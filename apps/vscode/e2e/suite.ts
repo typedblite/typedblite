@@ -1,5 +1,6 @@
 import * as assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
@@ -753,6 +754,32 @@ const cases: Record<string, () => Promise<void>> = {
     const report = await playTour(readFileSync(join(WORKSPACE, 'five-minute-tour.tql.md'), 'utf8'), kernel, work, repo);
     assert.equal(report.failures.join('\n\n'), '', 'every answer the tour prints is what the editor shows, and every command does what it says');
     assert.equal(report.cells, codeCells.length, 'every cell of the notebook was played');
+  },
+
+  async 'Ingest Documentation, from the Explorer, reads a folder into the document store and the documentation graph through the bundled data store'() {
+    // The data store is a bundle inside the installed extension, run as a process of its own over this workspace.
+    const extensionPath = process.env['TYPEQLITE_E2E_EXTENSION']!;
+    const binary = join(extensionPath, 'out', 'data-store', 'main.mjs');
+    assert.ok(existsSync(binary), 'the data store is in the extension');
+    mkdirSync(join(WORKSPACE, '.data'), { recursive: true });
+    writeFileSync(join(WORKSPACE, '.data', 'project.json'), JSON.stringify({ version: 1, project: 'e2e' }));
+    mkdirSync(join(WORKSPACE, 'ingest-docs'), { recursive: true });
+    writeFileSync(join(WORKSPACE, 'ingest-docs', 'a.md'), '# A\n\nSee [b](b.md).\n');
+    writeFileSync(join(WORKSPACE, 'ingest-docs', 'b.md'), '# B\n');
+
+    const command = await vscode.commands.getCommands(true);
+    assert.ok(command.includes('typedblite.documentation.ingest'), 'the command is registered');
+    // What the Explorer's context menu does: runs the command with the clicked folder.
+    await vscode.commands.executeCommand('typedblite.documentation.ingest', uriOf('ingest-docs'));
+
+    const read = (operation: string): { data: Record<string, string>[] } =>
+      JSON.parse(execFileSync(process.execPath, [binary, operation, '--graph-id', 'e2e:documentation'], { cwd: WORKSPACE, encoding: 'utf8' }));
+    assert.deepEqual(read('graph.node.list').data.map((node) => node['label']).sort(), ['A', 'B']);
+    assert.deepEqual(read('graph.edge.list').data.map((edge) => edge['label']), ['links-to']);
+
+    // A second run over the same folder changes nothing: the unchanged-content rule, through the editor.
+    await vscode.commands.executeCommand('typedblite.documentation.ingest', uriOf('ingest-docs/a.md'));
+    assert.equal(read('graph.node.list').data.length, 2);
   },
 
   // Last, because it deletes a file from the workspace.

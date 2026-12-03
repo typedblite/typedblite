@@ -145,6 +145,11 @@ classification, value rendering and type kinds all come from the runtime and the
 Each item names where it is to be proven. "e2e" means `nx run typeqlite-vscode:e2e` against the
 packaged `.vsix`.
 
+- [ ] 🔴 **Every phase that ships something a user can reach in VS Code ships an e2e case for it in that phase**, not in Phase 07.
+      Its checklist has the item *an e2e case runs this in a real VS Code against the packaged `.vsix`, or this says why it cannot*
+      (for example, a notification or a webview's pixels are not reachable from the extension API: assert what is, and say what
+      is not). Phase 07 adds only the cases that need the finished package. A phase is not complete with that item unticked.
+      The model is `doc-ingest` Phases 04 and 05: run the command as the UI does, then assert on what it stored.
 - [ ] Engine-host specs, run without VS Code: open, define, write, read, commit, roll back, close;
       auto mode classifies statements the same way the CLI does.
 - [ ] A read run from a `.tql` file shows its rows in the Table view and its facts in the Log view.
@@ -213,7 +218,7 @@ messages, and asserts the model it reports. Pixel tests are not used.
 | 04 | Answer graph: the graph model, rendering, highlight, search | Not started | |
 | 05 | Exploring: expansions, browse by type, thing detail, size bounds | Not started | |
 | 06 | History, saved queries, export | Not started | |
-| 07 | Packaging, e2e, docs | Not started | |
+| 07 | Packaging, the e2e cases that need the finished package, docs | Not started | |
 
 ## Phase Intent
 
@@ -242,7 +247,7 @@ view of one thing. The size bound, with what was left undrawn reported.
 **06 — History, saved queries and export.** Session history. Saved queries in workspace state.
 Copy or download as JSON or CSV. PNG if the graph library makes it cheap.
 
-**07 — Packaging.** The webview bundle in the `.vsix`. The e2e cases. The README and `AGENTS.md`.
+**07 — Packaging.** The webview bundle in the `.vsix`. The e2e cases **that need the finished package**; every earlier phase has already added its own (see the Definition of done). The README and `AGENTS.md`.
 
 ## Deferred
 

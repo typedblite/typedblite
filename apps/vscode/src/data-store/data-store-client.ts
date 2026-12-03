@@ -4,7 +4,7 @@ import { HostRequestError, HostUnavailableError, type HostEnvelope, type Sidecar
 import { MIN_NODE, probeNode, type NodeProbe } from '../host/probe-node.js';
 
 export interface DataStoreClientOptions {
-  /** The `data-store` binary: `out/data-store/main.js` in the installed extension, or what `typedblite.dataStore.path` names. Read at each start. */
+  /** The `data-store` binary: `out/data-store/main.mjs` in the installed extension, or what `typedblite.dataStore.path` names. Read at each start. */
   readonly binaryPath: () => string;
   /** The `node` the user chose (`typedblite.host.node`), or nothing for the one on PATH. Read at each start. */
   readonly configuredNode: () => string | undefined;

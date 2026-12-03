@@ -665,6 +665,10 @@ repository.
 The 80% coverage floor applies. The block in `main.ts` that only runs when the file is the process
 entry point is excluded from it and covered by `binary.test.mts` instead.
 
+**The editor's copy.** `nx run data-store:bundle` makes `dist/main.mjs` (one ESM file, `node:sqlite` external) with the two schema files
+beside it, and the VS Code extension ships all three under `out/data-store/` and runs them as `--sidecar --root <project>` for
+*Ingest Documentation*. `bundle.test.mts` runs that bundle as a sidecar from another directory and ingests a folder.
+
 The package is published to npm in the bundle with the rest of TypeDBLite, at the same version. See
 [Releasing](../../docs/development/releasing.md) and the repository's [AGENTS.md](../../AGENTS.md).
 
