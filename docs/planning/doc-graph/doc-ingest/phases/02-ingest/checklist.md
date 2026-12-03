@@ -61,9 +61,10 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
       *Evidence:* assertDocumentIsWellFormed refuses a 'revision' key (code revision-supplied) and the document.add descriptor's validate refuses document.revision; two specs, and the descriptor guard turned its spec red when disabled. nx test of document-store domain, application and infrastructure pass.
 - [x] **Where it is read:** `document.get` and each search hit carry `revision`. It is not a facet and not a search criterion
       *Evidence:* document.get and each search hit (structural and full-text) carry revision, as RevisedDocument / DocumentSearchHit.revision; add writes doc-revision from documentRevision. libs/document-store/infrastructure/test/revision.test.mts: equals documentRevision, on hits, not a facet and not findable as one, an old-schema document reads as having none and not as absent. Disabling the read turned the suite red.
-- [ ] 🔴 *Checked to fail:* hashing the **id** into the state, leaving a **tag** out, and sorting nothing (so facet order matters)
+- [x] 🔴 *Checked to fail:* hashing the **id** into the state, leaving a **tag** out, and sorting nothing (so facet order matters)
       each turn a named spec red. And these hold: changing the id alone or the revision alone changes nothing; facet and tag order
       change nothing; **the same content on the same parent gives the same revision on two separate stores**
+      *Evidence:* Hashing the id turned 3 domain specs red (does not change when only the id changes, holds neither the id nor the revision, the state shape); leaving tags out turned 3 red (changes when a tag changes/removed, the state shape); an order-sensitive hash turned 2 red (does not change when facets or tags are reordered, the library's own computeRevision). Same content on two separate stores gives the same revision (revision.test.mts). All restored; the three document-store suites pass.
 
 ## `document.update` and `document.list`
 
