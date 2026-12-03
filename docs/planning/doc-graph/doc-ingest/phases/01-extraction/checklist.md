@@ -69,10 +69,11 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
 
 - [x] **Title** (Q3): the front matter's `title`, then the H1, then the file name
       *Evidence:* *Evidence:* 5 specs in `title.spec.ts`: front matter title wins, H1 when none or empty, closing hashes dropped, a `#` inside a code fence is not the title, file name last.
-- [ ] **Kind** (D5): a front-matter `kind` that is one of `DOCUMENT_KINDS` wins; an unknown one is a problem and the path rule is used.
+- [x] **Kind** (D5): a front-matter `kind` that is one of `DOCUMENT_KINDS` wins; an unknown one is a problem and the path rule is used.
       The path rule, with **every directory check before any filename check**: `docs/memories/` and `docs/memory/` are `memory`,
       `docs/standards/` is `standard`, `docs/content/` is `content`, then `adr-NNN-…` is `adr`, `VISION.md` is `vision`,
       `*.initiative.md`, `*.feature.md`, `checklist.md`, `summary.md`, else `note`
+      *Evidence:* *Evidence:* `kind.spec.ts`: 12 path cases, directory-before-filename cases, front-matter kind wins (case-insensitive), unknown kind is an `unknown-kind` problem with the path rule used. `DOCUMENT_KINDS` is imported from the document store, not copied.
 - [ ] **Id and path** (D6): `namespacedId(local, namespace)`; an ADR's local id is its file name without `.md`, every other
       document's is its project-relative path without a leading `docs/` and without `.md`; the path is project-relative with
       **forward slashes on every platform** (a Windows path in, the same document out)

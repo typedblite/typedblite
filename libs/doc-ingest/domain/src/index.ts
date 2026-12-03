@@ -10,3 +10,5 @@ export { parseHeaderBlock } from './lib/header-block.js';
 export { readMetadata } from './lib/metadata.js';
 export type { Metadata, MetadataSource } from './lib/metadata.js';
 export { titleOf } from './lib/title.js';
+export { kindFromPath, kindOf } from './lib/kind.js';
+export type { ResolvedKind } from './lib/kind.js';
