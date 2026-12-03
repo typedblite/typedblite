@@ -1,8 +1,8 @@
 ---
-kind: options
+kind: note
 feature: graph-explorer
 phase: 00-scope-and-adr
-status: awaiting-decision
+status: complete
 ---
 
 # Graph library and webview UI — the options
