@@ -32,8 +32,9 @@ either way.
 - [x] Its only dependency is **`@typedblite/document-store-domain`**, exact, for `StoredDocument`, `DocumentFacet`,
       `DocumentKind`, `DOCUMENT_KINDS`, `namespacedId`, `assertNamespace` and `normaliseFacet`. The output is a `StoredDocument`
       ready for `document.add`, and the dependency runs one way: **the document store never imports the ingest**
-- [ ] 🔴 No `@nestjs/*` anywhere in its dependencies or imports, and no `node:fs`, `node:path` or any other I/O in `src/` (a spec
+- [x] 🔴 No `@nestjs/*` anywhere in its dependencies or imports, and no `node:fs`, `node:path` or any other I/O in `src/` (a spec
       or script asserts both, so it cannot drift)
+      *Evidence:* planting `import { readFileSync } from 'node:fs'` in `src/lib/leak.ts` failed `purity.spec.ts` with `/lib/leak.ts: node:fs`; removed, 14 specs pass.
 - [ ] Registered in the four places a published library is: `nx.json` (`release.projects`), `tools/publishable.mjs` (after
       `document-store-domain`, before its dependants), `tsconfig.base.json` (`paths`), and the root `package.json`
       `workspaces` (`libs/doc-ingest/*`, which `npm install` then links)
