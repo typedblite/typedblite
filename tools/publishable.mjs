@@ -11,6 +11,7 @@ export const PUBLISHABLE = [
   { project: 'persistence-domain', dir: 'libs/persistence/domain' },
   { project: 'document-store-domain', dir: 'libs/document-store/domain' },
   { project: 'graph-store-domain', dir: 'libs/graph-store/domain' },
+  { project: 'doc-ingest-domain', dir: 'libs/doc-ingest/domain' },
   { project: 'document-store-application', dir: 'libs/document-store/application' },
   { project: 'graph-store-application', dir: 'libs/graph-store/application' },
   { project: 'document-store-infrastructure', dir: 'libs/document-store/infrastructure' },
