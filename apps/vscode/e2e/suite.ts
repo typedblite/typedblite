@@ -22,7 +22,7 @@ async function open(name: string): Promise<vscode.TextDocument> {
 }
 
 /** The explorer state without whether its schema is out of date, for cases about something else. */
-const core = <T extends { schemaStale?: boolean }>({ schemaStale: _stale, ...rest }: T) => rest;
+const core = (state: object): object => Object.fromEntries(Object.entries(state).filter(([key]) => key !== 'schemaStale'));
 
 /** Diagnostics arrive asynchronously, after the server has built the document. */
 async function diagnosticsOf(uri: vscode.Uri, timeout = 20_000): Promise<vscode.Diagnostic[]> {
