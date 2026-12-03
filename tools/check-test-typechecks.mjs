@@ -14,9 +14,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 /** Projects with a `test` target and no `typecheck` target, and why. */
-export const EXEMPT = {
-  'typedblite-runtime': 'its specs are compiled by no `typecheck` target; adding one is its own change, with its own findings',
-};
+export const EXEMPT = {};
 
 /** Every `project.json` under `libs` and `apps`, parsed, with its path. */
 export function projects(root = ROOT) {

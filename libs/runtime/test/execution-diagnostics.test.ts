@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { TypeDBLiteInterpreter } from '../src/interpreter.js';
 import { TypeQLiteValidationCode } from '@typedblite/language';
 import { DiagnosticCode, MAX_DIAGNOSTICS, diagnosticOf } from '../src/diagnostics.js';
+import { messageOf } from './support/message.js';
 
 const SCHEMA = [
   'define',
@@ -76,7 +77,7 @@ describe('errors still throw, with the diagnostic attached', () => {
         assert.ok(diagnostic, 'the thrown error carries no diagnostic');
         assert.equal(diagnostic.code, code);
         assert.equal(diagnostic.severity, 1, 'a throw is an Error-severity diagnostic');
-        assert.ok(diagnostic.message.length > 0);
+        assert.ok(messageOf(diagnostic.message).length > 0);
         assert.ok(error instanceof Error, 'the error class is unchanged');
         return true;
       });
@@ -141,14 +142,14 @@ describe('execution facts', () => {
       (d) => d.code === DiagnosticCode.schemaApplied,
     );
     assert.ok(applied);
-    assert.match(applied.message, /applied 0 new definition\(s\); 5 already present/);
+    assert.match(messageOf(applied.message), /applied 0 new definition\(s\); 5 already present/);
     assert.equal(applied.severity, 3, 'an execution fact is Information severity');
   });
 
   it('reports registered key attributes', () => {
     const report = engine.define(SCHEMA);
     assert.match(
-      report.diagnostics.find((d) => d.code === DiagnosticCode.keysRegistered)?.message ?? '',
+      messageOf(report.diagnostics.find((d) => d.code === DiagnosticCode.keysRegistered)?.message ?? ''),
       /Registered \d+ key attribute\(s\)/,
     );
   });
@@ -172,7 +173,7 @@ describe('execution facts', () => {
     const report = engine.execute('insert $n isa node, has node-id "a", has node-label "L";');
     const wrote = report.diagnostics.find((d) => d.code === DiagnosticCode.wrote);
     assert.ok(wrote);
-    assert.match(wrote.message, /Wrote 1 thing\(s\), 2 attribute\(s\), 0 role player\(s\)/);
+    assert.match(messageOf(wrote.message), /Wrote 1 thing\(s\), 2 attribute\(s\), 0 role player\(s\)/);
   });
 
   it('reports tombstones on a delete', () => {
@@ -223,12 +224,12 @@ describe('execution facts', () => {
     );
     assert.ok(fact, 'an empty result still owes an explanation');
     assert.doesNotMatch(
-      fact.message,
+      messageOf(fact.message),
       /matched 0 candidate/,
       'the type had a candidate — saying otherwise blames the schema for a data problem',
     );
-    assert.match(fact.message, /matched 1 candidate\(s\) before the constraints on '\$n'/);
-    assert.match(fact.message, /and 0 after/);
+    assert.match(messageOf(fact.message), /matched 1 candidate\(s\) before the constraints on '\$n'/);
+    assert.match(messageOf(fact.message), /and 0 after/);
   });
 
   // 🔴 The limit of what this fact can honestly say, asserted so nobody re-adds the inference.
@@ -250,10 +251,10 @@ describe('execution facts', () => {
     assert.equal(empty.rows.length, 0);
     const fact = empty.diagnostics.find((d) => d.code === DiagnosticCode.noCandidates);
     assert.ok(fact, 'an empty result still owes an explanation');
-    assert.match(fact.message, /matched 1 candidate\(s\) before the constraints on '\$n'/);
-    assert.match(fact.message, /and 0 after/);
+    assert.match(messageOf(fact.message), /matched 1 candidate\(s\) before the constraints on '\$n'/);
+    assert.match(messageOf(fact.message), /and 0 after/);
     // Naming a culprit needs more than a count, and the fact must not pretend otherwise.
-    assert.doesNotMatch(fact.message, /excluded all of them/);
+    assert.doesNotMatch(messageOf(fact.message), /excluded all of them/);
   });
 
   it('reports what a query projected', () => {
@@ -263,7 +264,7 @@ describe('execution facts', () => {
     );
     const projected = result.diagnostics.find((d) => d.code === DiagnosticCode.projected);
     assert.ok(projected);
-    assert.match(projected.message, /Matched 1 row\(s\); `select` names 2 variable\(s\)/);
+    assert.match(messageOf(projected.message), /Matched 1 row\(s\); `select` names 2 variable\(s\)/);
   });
 });
 
@@ -278,7 +279,7 @@ describe('diagnostics do not leak written values', () => {
     const read = engine.query('match $n isa node, has node-label $l; select $l;');
     for (const diagnostic of [...write.diagnostics, ...read.diagnostics]) {
       assert.ok(
-        !diagnostic.message.includes(secret),
+        !messageOf(diagnostic.message).includes(secret),
         `a diagnostic leaked a written value: ${diagnostic.message}`,
       );
     }
@@ -291,9 +292,9 @@ describe('diagnostics do not leak written values', () => {
       (error: unknown) => {
         const diagnostic = diagnosticOf(error);
         assert.ok(diagnostic);
-        assert.ok(diagnostic.message.includes('node-id'), 'the attribute should be named');
+        assert.ok(messageOf(diagnostic.message).includes('node-id'), 'the attribute should be named');
         assert.ok(
-          !diagnostic.message.includes('collide-me'),
+          !messageOf(diagnostic.message).includes('collide-me'),
           'the colliding VALUE must not appear — payloads replicate',
         );
         return true;
@@ -315,7 +316,7 @@ describe('the report is capped', () => {
       (d) => d.code === DiagnosticCode.truncated,
     );
     assert.ok(truncation, 'past the cap, a truncation marker is required');
-    assert.match(truncation.message, /further diagnostics were suppressed/);
+    assert.match(messageOf(truncation.message), /further diagnostics were suppressed/);
     // The cap plus the marker; errors are exempt and there are none here.
     assert.equal(report.diagnostics.length, MAX_DIAGNOSTICS + 1);
   });

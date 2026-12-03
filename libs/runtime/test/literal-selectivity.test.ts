@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { TypeDBLiteInterpreter } from '../src/interpreter.js';
 import { openNodeSqlite } from '../src/node-sqlite.js';
 import type { SqliteOpener } from '../src/sqlite-database.js';
+import { messageOf } from './support/message.js';
 
 const SCHEMA = 'define entity item, owns item-id @key, owns group, owns flag; attribute item-id, value string; attribute group, value string; attribute flag, value string;';
 
@@ -87,7 +88,7 @@ describe('several literals on one variable', () => {
     const db = store();
     const report = db.query('match $i isa item, has group "common", has flag "absent"; select $i;');
     assert.equal(report.rows.length, 0);
-    assert.ok(report.diagnostics.some((d) => d.message.includes('matched 400 candidate(s) before')));
+    assert.ok(report.diagnostics.some((d) => messageOf(d.message).includes('matched 400 candidate(s) before')));
     db.close();
   });
 });

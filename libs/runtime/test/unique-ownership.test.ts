@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { TypeDBLiteInterpreter } from '../src/interpreter.js';
 import { DiagnosticCode } from '../src/diagnostics.js';
+import { messageOf } from './support/message.js';
 
 /**
  * `@unique` is enforced — the test that lets it leave the validator's not-enforced list.
@@ -31,7 +32,7 @@ describe('@unique is enforced', () => {
   it('is not a key — nothing is registered for identity', () => {
     const report = engine.define('define attribute email value string; entity person owns email @unique;');
     const registered = report.diagnostics.find((d) => d.code === DiagnosticCode.keysRegistered);
-    assert.match(registered?.message ?? '', /Registered 0 key/);
+    assert.match(messageOf(registered?.message ?? ''), /Registered 0 key/);
   });
 
   it('is refused at define when the existing data repeats — L2949', () => {

@@ -142,7 +142,7 @@ describe('what it refuses, leaving the store as it was', () => {
   it('refuses on a pull too, and says which record', () => {
     const { records } = source();
     const forged = { ...records[0]!, rev: '7-deadbeef' };
-    const hostile = { since: (cursor = 0) => (cursor === 0 ? [forged] : []), applyRemote: () => false };
+    const hostile = { since: (cursor = 0) => (cursor === 0 ? [forged] : []), applyRemote: () => false, conflictsOf: () => [] };
     const b = store();
     refusedWith(() => replicateOnce(b.changeLog, hostile, { direction: 'pull' }), /project\/s-1: revision 7-deadbeef/);
   });
