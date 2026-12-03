@@ -173,9 +173,9 @@ Phases, forward-looking (each is written when it starts):
 | # | doc-ingest | doc-graph-explorer |
 | - | ---------- | ------------------ |
 | 00 | Scope, ADR-016 (records D1 and D2, builds on ADR-015) | Scope; the webview and library choice |
-| 01 | Extraction: kind, id, front matter and header facets, references; sweep test over `docs/` | Data-store client in the extension (sidecar), and the *open a store* command |
-| 02 | The ingest operation: folder and single file, report, re-run and sweep rules; `graph.list` and `document.list` (D2) | The documentation graph from the store; render, pan, zoom, filter |
-| 03 | Graph projection: nodes and edges, with the node facets and edge label additions (D1) | Search, node detail, open the file |
+| 01 | Extraction: kind, id, front matter and header facets, references; sweep test over `docs/` | Data-store client in the extension (sidecar; shared with doc-ingest Phase 04, whichever starts first builds it), and the *open a store* command |
+| 02 | The ingest operation, documents only: folder and single file, report, re-run and sweep rules; `document.list` (D2) | The documentation graph from the store; render, pan, zoom, filter |
+| 03 | Graph projection: nodes and edges, with the node facets and edge label additions (D1), the graph-store operations it needs, and `graph.list` (D2) | Search, node detail, open the file |
 | 04 | Palette and Explorer context-menu commands, report shown in the editor | Any graph in the store; the size bound; empty-store offer |
 | 05 | Packaging (the data-store bundled in the `.vsix`, D3), e2e, docs | Packaging, e2e, docs |
 
