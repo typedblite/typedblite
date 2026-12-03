@@ -76,8 +76,9 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
 - [x] 🔴 *Checked to fail:* a repository whose update **removes then adds** in two steps, with a failure between them, leaves the
       document **missing**; the spec for the real one does not. Both are written, and the first is shown red
       *Evidence:* NaiveRepository in update-and-list.test.mts deletes then inserts as two statements: with the same broken insert it leaves the document missing (asserted), while the real update leaves the old content. Both written; the naive one fails exactly where the real one holds, and removing the real one's transaction turned its spec red.
-- [ ] **`document.update` refuses a supplied revision, by name**, as `document.add` does (the domain guard is shared; the descriptor
+- [x] **`document.update` refuses a supplied revision, by name**, as `document.add` does (the domain guard is shared; the descriptor
       `validate` needs its own, with a spec)
+      *Evidence:* documentFrom is shared by document.add and document.update, so the descriptor refuses document.revision by name for both; specs for update in document-store-tool-operations.spec.ts and the infrastructure test, plus the acceptance scenario 'A caller cannot supply a revision'.
 - [ ] **`document.list`** (query, handler, descriptor): paged, **no body**, in a stable order, carrying id, title, kind, path,
       revision and facets. `document.search` still refuses empty criteria, unchanged
 - [ ] A document stored **before** revisions: `document.get` and `list` read it as having **no** revision, an unchanged old
