@@ -210,7 +210,7 @@ messages, and asserts the model it reports. Pixel tests are not used.
 | - | ----- | ------ | ------- |
 | 00 | [Scope, the Studio mapping, the shared engine host, and the ADR](phases/00-scope-and-adr/summary.md) | Complete (2026-12-03) | [summary](phases/00-scope-and-adr/summary.md) |
 | 01 | ~~Engine host~~ — now the [engine-host feature](../engine-host/engine-host.feature.md), built first | Moved | |
-| 02 | Run and results: Run on a statement, and the Log, Table and Raw views | Complete (2026-12-03), pending CI and merge | [summary](phases/02-run-and-results/summary.md) |
+| 02 | Run and results: Run on a statement, and the Log, Table and Raw views | Complete (2026-12-03), merged in #181 | [summary](phases/02-run-and-results/summary.md) |
 | 03 | Schema: the type tree and the schema graph | Not started | |
 | 04 | Answer graph: the graph model, rendering, highlight, search | Not started | |
 | 05 | Exploring: expansions, browse by type, thing detail, size bounds | Not started | |
