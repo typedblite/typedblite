@@ -88,9 +88,10 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
 
 ## References and links
 
-- [ ] **The closed list of reference keys** (D7) is a constant in the library: `extends`, `amends`, `supersedes`, `superseded-by`,
+- [x] **The closed list of reference keys** (D7) is a constant in the library: `extends`, `amends`, `supersedes`, `superseded-by`,
       `implements`, `depends-on`, `decided-by`, `operationalises`, `operationalised-by`, `constrained-by`, `applies-to`, `feature`,
       `features`. A reference key's values are also facets (the raw token)
+      *Evidence:* *Evidence:* `references.spec.ts` pins the thirteen names in order, rejects `related-to`, and shows a reference value is both an edge candidate and a facet.
 - [ ] **Resolution against a set of known documents** (the function takes the set; it reads no store): a token resolves to the one
       document whose local id equals it, or starts with it and a `-`, or whose file name without its kind suffix equals it.
       **Zero or several matches is a named problem and draws no edge.** A document referring to itself draws none

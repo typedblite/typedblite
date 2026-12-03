@@ -17,3 +17,5 @@ export type { DocumentIdentity } from './lib/identity.js';
 export { normalisePath } from './lib/path.js';
 export { facetsOf } from './lib/facets.js';
 export type { Facets } from './lib/facets.js';
+export { isReferenceKey, REFERENCE_KEYS, referencesOf } from './lib/references.js';
+export type { Reference, ReferenceKey } from './lib/references.js';
