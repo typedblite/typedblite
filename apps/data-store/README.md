@@ -226,8 +226,8 @@ or, in any client's configuration (from a checkout, use `node apps/data-store/ou
 The client starts it from the project's directory, which is how the marker is found; set
 `DATA_STORE_ROOT` in the entry's `env` if it does not.
 
-**It is read-only unless you ask.** A store holds real documents, so `--mcp` offers the six queries
-(`document.get`, `document.list`, `document.search`, `graph.get`, `graph.node.list`, `graph.edge.list`) and refuses a
+**It is read-only unless you ask.** A store holds real documents, so `--mcp` offers the seven queries
+(`document.get`, `document.list`, `document.search`, `graph.get`, `graph.list`, `graph.node.list`, `graph.edge.list`) and refuses a
 command by name. `--mcp --mcp-write` offers all seventeen. The line is each operation's `kind`, so a
 command added later is write-tier without anyone remembering to list it. `--mcp-write` alone is
 refused (exit 2): it is a tier, not a mode.
@@ -417,8 +417,8 @@ data-store document.search --json '{
 
 #### `documentation.ingest`
 
-`--path docs` reads the Markdown under a path, **inside the project root**, into the document store, using each file's front
-matter ([ADR-016](../../docs/architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md)). It is a write, so
+`--path docs` reads the Markdown under a path, **inside the project root**, into the document store **and projects it into the
+graph store**, using each file's front matter ([ADR-016](../../docs/architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md)). It is a write, so
 the MCP read-only tier does not offer it.
 
 - A new document is **added**, a changed one is **updated** in place, an identical one is **not written**: running the same ingest
@@ -427,10 +427,17 @@ the MCP read-only tier does not offer it.
   gone, and touches nothing outside the folder. A file that exists but could not be read, and anything under an excluded
   directory, is not retired.
 - Document ids are `<project>:<local id>`, the project being the marker's name.
+- **The graph** `<project>:documentation` (named `Documentation`) gets **a node per document**: the document's id, its title, its facets
+  and the revision it was drawn from. A **reference** in the front matter (`extends`, `amends`, `supersedes`, `depends-on` and the rest of
+  ADR-016's closed list) and a **relative Markdown link** each give **an edge**, labelled with the key or `links-to`, with the id
+  `<source>|<label>|<target>`. One that matches no document or several draws no edge and is in the report. A run rebuilds each
+  ingested document's *outgoing* edges and writes only what differs, so a second run writes nothing to either store; retiring a
+  document removes its node and every edge touching it.
 - `node_modules`, `.git` and symbolic links are not entered, and the report names them. Nothing outside the project is read, and
   no file is ever written.
 
-The result is a report: `filesRead`, `added`, `updated`, `unchanged` (and the same three `byKind`), `retired`, `notIngested` (read
+The result is a report: `filesRead`, `added`, `updated`, `unchanged` (and the same three `byKind`), `retired`, `graph` (its id), `nodes`
+(`added`, `updated`, `unchanged`, `removed`), `edges` (`added`, `removed`, `unchanged`), `notIngested` (read
 but not stored, with the reason), `unreadable`, `excluded`, and `problems`: `malformedFrontMatter`, `unknownKinds`,
 `invalidFacetNames`, `references` (unresolved or ambiguous) and `links`, each with the file, the line and what was wrong.
 **Problems are data: the run succeeded and exits 0.** It exits non-zero only when it could not run: a path that is not found, not
