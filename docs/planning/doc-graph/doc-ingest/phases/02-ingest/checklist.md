@@ -56,8 +56,9 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
 - [x] **Format and generation:** a new document is `1-<digest>`; an update is the **parent's generation plus one**; a document with
       no revision (stored before this) is treated as having no parent, so its next write is `1-…`
       *Evidence:* *Evidence:* `revision.spec.ts` 'the format and the generation' (6 specs): `1-` + 32 hex for a new document, parent generation plus one, a different digest on a different parent, a chain 1-2-3, no revision means no parent, a malformed parent is refused.
-- [ ] **A caller cannot supply a revision.** `document.add` and `document.update` reject an input carrying one, by name, and the
-      stored revision is always the store's calculation
+- [x] **A caller cannot supply a revision.** `document.add` rejects an input carrying one, by name, and the
+      stored revision is always the store's calculation (`document.update`'s refusal is an item in its own section)
+      *Evidence:* assertDocumentIsWellFormed refuses a 'revision' key (code revision-supplied) and the document.add descriptor's validate refuses document.revision; two specs, and the descriptor guard turned its spec red when disabled. nx test of document-store domain, application and infrastructure pass.
 - [ ] **Where it is read:** `document.get` and each search hit carry `revision`. It is not a facet and not a search criterion
 - [ ] 🔴 *Checked to fail:* hashing the **id** into the state, leaving a **tag** out, and sorting nothing (so facet order matters)
       each turn a named spec red. And these hold: changing the id alone or the revision alone changes nothing; facet and tag order
@@ -70,6 +71,8 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
       path, body, facets and tags **in one transaction** and stores the next revision. Never partly
 - [ ] 🔴 *Checked to fail:* a repository whose update **removes then adds** in two steps, with a failure between them, leaves the
       document **missing**; the spec for the real one does not. Both are written, and the first is shown red
+- [ ] **`document.update` refuses a supplied revision, by name**, as `document.add` does (the domain guard is shared; the descriptor
+      `validate` needs its own, with a spec)
 - [ ] **`document.list`** (query, handler, descriptor): paged, **no body**, in a stable order, carrying id, title, kind, path,
       revision and facets. `document.search` still refuses empty criteria, unchanged
 - [ ] A document stored **before** revisions: `document.get` and `list` read it as having **no** revision, an unchanged old

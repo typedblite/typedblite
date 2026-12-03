@@ -162,6 +162,16 @@ describe('createDocumentStoreToolOperations', () => {
       expect(envelope.error?.message).toContain('received nothing');
     });
 
+    // 🔴 Refused by name, not dropped: a field that is silently ignored is a caller believing it took effect.
+    it('refuses a supplied revision, naming it', async () => {
+      const envelope = await errorFor('document.add', {
+        document: { ...DOCUMENT, revision: '1-0123456789abcdef0123456789abcdef' },
+      });
+
+      expect(envelope.error?.message).toContain('document.revision');
+      expect(envelope.error?.message).toContain('calculates it');
+    });
+
     it('accepts an empty body but refuses an absent one', async () => {
       const { tool } = runtime();
 

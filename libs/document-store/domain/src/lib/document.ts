@@ -382,6 +382,18 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
 ];
 
 export function assertDocumentIsWellFormed(document: StoredDocument): void {
+  // 🔴 A revision is calculated by the store from the content (ADR-016 D12), never supplied. A caller
+  // that supplies one could make two different contents share a revision, or the same content two,
+  // and replication compares revisions. Refused by name rather than ignored: an ignored field is a
+  // caller believing it took effect.
+  if ('revision' in (document as object)) {
+    throw new DocumentStoreError(
+      `Document "${document.documentId}" carries a revision. A revision is calculated by the store ` +
+        'from the content and cannot be supplied; remove `revision` from the input.',
+      'revision-supplied',
+      REFUSED,
+    );
+  }
   if (!document.documentId.trim()) {
     throw new DocumentStoreError(
       'A document needs a document-id — it is the key replication agrees on.',

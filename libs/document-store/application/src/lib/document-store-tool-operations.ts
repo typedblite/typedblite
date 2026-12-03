@@ -180,6 +180,12 @@ export function createDocumentStoreToolOperations(): readonly ToolOperationDescr
       },
       validate: (input) => {
         const document = object(input, 'document', 'document.add');
+        if ('revision' in document) {
+          invalid(
+            'document.add cannot take a `document.revision`: the store calculates it from the content. ' +
+              'Remove it from the input.',
+          );
+        }
         const body = document['body'];
         if (typeof body !== 'string') {
           invalid(
