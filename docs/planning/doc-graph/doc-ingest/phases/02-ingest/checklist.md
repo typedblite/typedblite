@@ -206,15 +206,21 @@ ADR-016 sets the bounds; these are inside them.
 
 The standard's gate, with new libraries, a new dependency edge and a schema change, so **from a clean tree**:
 
-- [ ] Delete every `out/` and `*.tsbuildinfo`, then `npm run gate` is green: build, typecheck, tests with the coverage floor,
+- [x] Delete every `out/` and `*.tsbuildinfo`, then `npm run gate` is green: build, typecheck, tests with the coverage floor,
       WASM, browser, e2e. `npm run check-packages` passes with the new libraries
-- [ ] Every library touched or created meets the floor (80% of lines, statements and functions, enforced in CI), with no file
+      *Evidence:* Local 14 of 14 from a clean tree; CI run 47065296700 green on every job after the test-only fix (a282275). See summary.md, Exit evidence.
+- [x] Every library touched or created meets the floor (80% of lines, statements and functions, enforced in CI), with no file
       excluded beyond the shared config's `index.ts` and spec exclusions
-- [ ] 🔴 The conformance run is unchanged at **1742 of 1756**
-- [ ] CI dispatched on the phase branch passes on every required leg, Windows included
-- [ ] `summary.md`: the goal, the scope, what was built, the exit evidence, the decisions above, the two Phase 00 measurements, the
+      *Evidence:* Lines/functions per library 87.5% to 100%; vitest.shared.ts unchanged. See summary.md.
+- [x] 🔴 The conformance run is unchanged at **1742 of 1756**
+      *Evidence:* baseline.json sums to 1742; conformance target passes; no change under libs/conformance, runtime, language, session or node-host.
+- [x] CI dispatched on the phase branch passes on every required leg, Windows included
+      *Evidence:* Run 47065296700: every job success, Windows included; PR title run 47065301229 success.
+- [x] `summary.md`: the goal, the scope, what was built, the exit evidence, the decisions above, the two Phase 00 measurements, the
       handoff to Phase 03
-- [ ] The feature document's Phase Plan row becomes `Complete` and links the summary; Deferred is updated
+      *Evidence:* Written: goal, scope, built, exit evidence, 8 decisions, 2 measurements, handoff.
+- [x] The feature document's Phase Plan row becomes `Complete` and links the summary; Deferred is updated
+      *Evidence:* Row is Complete (pending merge) and links the summary; Deferred gained the link-noise item.
 - [ ] Merged into `feat/doc-ingest`, and the phase branch deleted
 
 ## Out of scope

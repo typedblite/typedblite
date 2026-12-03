@@ -1,17 +1,55 @@
 ---
 kind: summary
-status: in-progress
+status: complete
 feature: doc-ingest
 phase: 02-ingest
 ---
 
 # Phase 02 — The ingest, documents only: Summary
 
-**Status:** in progress, written as the phase is built · **Branch:** `phase/doc-ingest/02-ingest` ·
-**Checklist:** [checklist.md](checklist.md)
+**Closed:** 2026-12-03 (build, local gate and CI; the merge into `feat/doc-ingest` follows) ·
+**Branch:** `phase/doc-ingest/02-ingest`, PR #175 · **Checklist:** [checklist.md](checklist.md)
 
-This summary is completed at the phase's close. Until then it holds the decisions the phase takes, written when each is taken
-(the checklist's process item), so none is reconstructed from a diff.
+## Goal
+
+`documentation.ingest` over documents only: a path to a file or a folder is read, each Markdown file becomes a stored document with
+a revision, a re-run changes nothing that did not change, and a folder run retires what is gone. No graph yet.
+
+## Scope
+
+In: the revision in the document store (`doc-revision`, `RevisedDocument`), `document.update` and `document.list`, two new
+libraries (`doc-ingest-application`, `doc-ingest-infrastructure`), the corpus reader, the `documentation.ingest` command on all
+five `data-store` transports, an acceptance feature for every new command and query, and the end-to-end and kill tests.
+Out: nodes and edges (Phase 03), the extension (Phase 04), packaging and release (Phase 05).
+
+## What was built
+
+- **Document store:** an optional `doc-revision` attribute (calculated by the store from the content with `computeRevision`, refused
+  by name if a caller supplies one), `document.update` (delete plus insert in one transaction, identical content not written) and
+  `document.list` (id order, `limit`, `offset`, `kind`, `path-prefix`).
+- **`@typedblite/doc-ingest-application`:** `IngestDocumentationCommand`, its handler, the `CorpusReader` port (owned here), the
+  `IngestReport`, and the `documentation.ingest` descriptor. Layering is enforced by `architecture.spec.ts`.
+- **`@typedblite/doc-ingest-infrastructure`:** `FileSystemCorpusReader`, the only file-system code, which never writes and never
+  follows a symbolic link, and `DocIngestRuntimeModule.forProject`.
+- **`data-store`:** 14 operations on CLI, REPL, sidecar, HTTP and MCP; `documentation.ingest` and `document.update` are in the MCP
+  write tier, `document.list` in the read tier. The project name comes from the marker.
+- **Proof:** an end-to-end test, a kill test (SIGKILL mid-update leaves the old content; a naive update loses the document, so the
+  test is checked to fail), and 15 Cucumber scenarios for the ingest plus update and list features.
+
+## Exit evidence
+
+- **Clean-tree `npm run gate`: green**, 14 of 14 steps, after deleting every `out/` and `*.tsbuildinfo`. It ran before the final
+  commit, a test-only change that makes two data-store tests tolerate Node 22's output and a slower machine.
+- **CI dispatched on the phase branch** (run 47065296700): every job succeeded, Node 22, 22.16 and the Windows legs included; the
+  PR title check passed.
+- **Coverage, against the 80% floor, lines / functions:** doc-ingest-domain 99.6 / 100, doc-ingest-application 95.7 / 97.1,
+  doc-ingest-infrastructure 94.9 / 87.5, document-store-domain 92.4 / 89.5, document-store-application 89.8 / 86.7,
+  document-store-infrastructure 96.5 / 96.9, data-store 91.0 / 94.9. `vitest.shared.ts` is unchanged: no exclusion beyond `index.ts`,
+  specs, tests, contracts and `.d.ts`.
+- **Conformance unchanged at 1742 of 1756:** `baseline.json` sums to 1742, the conformance test target passes, and nothing under
+  `libs/conformance`, `libs/runtime`, `libs/language`, `libs/session` or `libs/node-host` differs from `feat/doc-ingest`.
+- **Acceptance guard:** 15 commands and queries covered, 63 scenarios.
+- **Every "checked to fail" item was mutation-checked**, the planted change named in its checklist line, then restored.
 
 ## Measurements
 
@@ -114,3 +152,24 @@ update it on purpose.
 truth for what is under it; the alternative, a retire list that spares documents the ingest did not create, would need the store to
 remember who wrote what, which it does not. A single-file run, or a folder run elsewhere, leaves it alone. Specs in the handler
 suite and two acceptance scenarios.
+
+## What differed from the plan
+
+- **CI failed once on Node 22 and 22.16**: the REPL prints extra text after its JSON there, and the kill test's guard was too
+  tight on a slow machine. Both were test-side (`firstJsonValue`, kill points from the fastest of three clean runs); the product
+  code did not change.
+- **The prose `applies-to` count** from Phase 01 (five) is two, and the link problems number 51, not 49; see the decisions.
+- **A non-transactional `update` first passed the kill test** because the pause was inside the transaction only; the pause now also
+  sits on `execute`, and a mutation proved the test fails without the transaction.
+
+## For Phase 03
+
+- **The report gains `nodes` and `edges`** as new optional fields; the spec that pins the key list must be updated on purpose.
+- **Edges need `known` from the store as well as the run** (ADR-016 D7): `resolveEdges` takes any `{ documentId, path }[]`, and
+  `document.list` with a `path-prefix` is the way to read it.
+- **The graph store has no `graph.edge.delete`, and `graph.node.delete` leaves edges behind** (Phase 00): a re-ingest that retires
+  a document must decide how its edges go.
+- **Link noise:** all 51 link problems name files that exist outside `docs/`; separate them from a gone target if Phase 04 finds the
+  noise buries real ones.
+- **The ingest writes documents one at a time**, each add or update its own write; a run killed halfway leaves a prefix ingested and the
+  next run finishes it.
