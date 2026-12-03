@@ -21,3 +21,5 @@ export { isReferenceKey, REFERENCE_KEYS, referencesOf } from './lib/references.j
 export type { Reference, ReferenceKey } from './lib/references.js';
 export { referenceProblem, resolveReference } from './lib/resolve-reference.js';
 export type { KnownDocument, Resolution } from './lib/resolve-reference.js';
+export { linksOf } from './lib/links.js';
+export type { Link } from './lib/links.js';

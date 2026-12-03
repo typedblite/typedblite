@@ -96,9 +96,10 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
       document whose local id equals it, or starts with it and a `-`, or whose file name without its kind suffix equals it.
       **Zero or several matches is a named problem and draws no edge.** A document referring to itself draws none
       *Evidence:* *Evidence:* `resolve-reference.spec.ts` (11 specs): prefix+hyphen, equals, kind-suffix stem, case-insensitive, `adr-00` does not match `adr-008-…`, none = unresolved, two = ambiguous with candidates, self = no edge and no problem.
-- [ ] **Link extraction**: inline `[text](target.md#fragment)` links to `.md` files, fragment dropped, an optional `"title"` after
+- [x] **Link extraction**: inline `[text](target.md#fragment)` links to `.md` files, fragment dropped, an optional `"title"` after
       the target, an angle-bracketed target, `%20` decoded. **Not** links: external URLs, an anchor alone, images, anything inside
       a fenced code block, anything inside an inline code span (this repository's ADR-016 has such an example)
+      *Evidence:* *Evidence:* `links.spec.ts` (12 specs): fragment/query dropped, three title forms, angle target, `%20`, nested brackets and image-in-link; not links: external, anchor, non-md, image, fenced code (both fence characters, length rules), inline code span incl. double-backtick; line numbers survive a fence.
 - [ ] **Link resolution** by normalising the target against the file's own path; a target that leaves the project root, or matches no
       known document, is a named problem and draws no edge
 - [ ] *Checked to fail:* `extends: [adr-008]` resolves to the ADR whose file starts `adr-008-`; two matches give the ambiguity problem;
