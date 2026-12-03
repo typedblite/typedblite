@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { isFromPanel, isFromSchemaPanel, MAX_SEARCH_LENGTH } from '../src/index.js';
+import { isFromPanel, isFromSchemaPanel, MAX_PNG_CHARACTERS, MAX_SEARCH_LENGTH } from '../src/index.js';
+
+describe('the export messages', () => {
+  it('accepts the Export button and a picture that is a string within the limit, and nothing else', () => {
+    expect(isFromPanel({ type: 'export' })).toBe(true);
+    expect(isFromPanel({ type: 'png', dataUrl: 'data:image/png;base64,AAAA' })).toBe(true);
+    for (const bad of [{ type: 'png' }, { type: 'png', dataUrl: 7 }, { type: 'png', dataUrl: 'x'.repeat(MAX_PNG_CHARACTERS + 1) }]) expect(isFromPanel(bad)).toBe(false);
+  });
+});
 
 describe('what the panel may post', () => {
   it('accepts ready, and a view of the three it has', () => {

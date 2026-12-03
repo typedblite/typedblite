@@ -4,12 +4,23 @@ import {
   ExplorerSession,
   browseStatement,
   DEFAULT_ROW_LIMIT,
+  exportFilename,
+  graphToJson,
+  History,
   isFromPanel,
   neighbourhood,
   NoStoreError,
+  pngPayload,
+  SavedQueries,
   searchGraph,
+  tableToCsv,
+  tableToJson,
   statementAt,
   type ExplorerState,
+  type ExportFormat,
+  type HistoryEntry,
+  type SavedQuery,
+  type SaveOutcome,
   type GraphFocus,
   type ExpansionScope,
   type ExpansionWhat,
@@ -29,6 +40,11 @@ import {
   EXPAND_COMMAND,
   CLOSE_STORE_COMMAND,
   COMMIT_COMMAND,
+  DELETE_SAVED_COMMAND,
+  EXPORT_COMMAND,
+  HISTORY_COMMAND,
+  RUN_SAVED_COMMAND,
+  SAVE_QUERY_COMMAND,
   MENU_COMMAND,
   OPEN_STORE_COMMAND,
   PANEL_TYPE,
@@ -53,6 +69,9 @@ export interface ExplorerSnapshot {
   /** The detail open beside the graph, if any. */
   readonly detail: ThingDetail | null;
   readonly panelOpen: boolean;
+  /** The statements run this session, newest first, and the queries saved for this workspace. */
+  readonly history: readonly HistoryEntry[];
+  readonly saved: readonly SavedQuery[];
   readonly schema: SchemaSnapshotState;
 }
 
@@ -82,6 +101,9 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
       return vscode.workspace.getConfiguration().get<number>(NODE_LIMIT_SETTING) ?? undefined;
     },
   });
+
+  const history = new History();
+  const saved = new SavedQueries(context.workspaceState);
 
   // --- The results panel ---------------------------------------------------------------------------------------------------------
   let panel: vscode.WebviewPanel | undefined;
@@ -131,6 +153,8 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
         else if (message.type === 'search') search(message.text);
         else if (message.type === 'expand') void expand(message);
         else if (message.type === 'detail') void showDetail(message.id);
+        else if (message.type === 'export') void exportResults();
+        else if (message.type === 'png') pendingPng?.(message.dataUrl);
         else if (model !== undefined) post({ type: 'results', model });
       });
       panel.onDidDispose(() => {
@@ -247,7 +271,9 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
     }
     if (!session.state.open && !(await openStore())) return;
     try {
-      showResults(await session.run(text));
+      const answered = await session.run(text);
+      history.add({ statement: text, at: Date.now(), state: answered.state, ...(answered.table === undefined ? {} : { rows: answered.table.total }) });
+      showResults(answered);
     } catch (error) {
       if (error instanceof NoStoreError) return void vscode.window.showInformationMessage(error.message);
       void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
@@ -272,6 +298,124 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
     const statement = browseStatement(type, vscode.workspace.getConfiguration().get<number>(ROW_LIMIT_SETTING) ?? DEFAULT_ROW_LIMIT);
     if (statement === undefined) return void vscode.window.showErrorMessage(`'${type}' is not a type name a statement can carry.`);
     await run(statement);
+  }
+
+  // --- History, saved queries --------------------------------------------------------------------------------------------------
+  const brief = (statement: string): string => statement.replace(/\s+/g, ' ').slice(0, 120);
+
+  /** Run again a statement from this session's history: the one given (an index, for a script) or one picked. */
+  async function runFromHistory(argument?: unknown): Promise<void> {
+    const entries = history.entries;
+    if (entries.length === 0) return void vscode.window.showInformationMessage('Nothing has been run yet this session.');
+    const index = typeof argument === 'number' && Number.isInteger(argument) ? argument : undefined;
+    let entry = index === undefined ? undefined : entries[index];
+    if (index === undefined) {
+      const pick = await vscode.window.showQuickPick(
+        entries.map((candidate) => ({ label: brief(candidate.statement), description: candidate.state === 'rows' ? `${candidate.rows ?? 0} row(s)` : candidate.state, entry: candidate })),
+        { title: 'Run again from this session' },
+      );
+      entry = pick?.entry;
+    }
+    if (entry !== undefined) await run(entry.statement);
+  }
+
+  /** Save a statement under a name: the one at the cursor, or the last run, with the name asked for unless given. */
+  async function saveQuery(argument?: { name?: unknown; statement?: unknown; replace?: unknown }): Promise<SaveOutcome | undefined> {
+    const given = typeof argument === 'object' && argument !== null;
+    let statement = given && typeof argument.statement === 'string' ? argument.statement : undefined;
+    if (statement === undefined) {
+      const editor = vscode.window.activeTextEditor;
+      statement = editor?.document.languageId === LANGUAGE ? await statementFromEditor(editor) : undefined;
+      statement ??= model?.statement;
+    }
+    if (statement === undefined) return void vscode.window.showInformationMessage('Put the cursor in a statement, or run one, to save it.');
+    let name = given && typeof argument.name === 'string' ? argument.name : undefined;
+    name ??= await vscode.window.showInputBox({ title: 'Save this statement as', prompt: brief(statement), validateInput: (text) => (text.trim() === '' ? 'A saved query needs a name.' : undefined) });
+    if (name === undefined) return undefined;
+    let outcome = await saved.save(name, statement, { replace: given && argument.replace === true });
+    if (outcome === 'exists' && !given) {
+      const answer = await vscode.window.showWarningMessage(`A saved query named "${name.trim()}" exists. Replace it?`, { modal: true }, 'Replace');
+      if (answer === 'Replace') outcome = await saved.save(name, statement, { replace: true });
+    }
+    if (typeof outcome === 'object') void vscode.window.showErrorMessage(outcome.invalid);
+    else if (outcome !== 'exists') void vscode.window.showInformationMessage(`Saved "${name.trim()}".`);
+    return outcome;
+  }
+
+  async function chooseSaved(title: string, name: unknown): Promise<SavedQuery | undefined> {
+    const all = saved.list();
+    if (typeof name === 'string') return all.find((query) => query.name === name);
+    if (all.length === 0) return void vscode.window.showInformationMessage('No query is saved for this workspace yet.');
+    return (await vscode.window.showQuickPick(all.map((query) => ({ label: query.name, detail: brief(query.statement), query })), { title }))?.query;
+  }
+
+  async function runSaved(name?: unknown): Promise<void> {
+    const query = await chooseSaved('Run a saved query', name);
+    if (query !== undefined) await run(query.statement);
+  }
+
+  async function deleteSaved(name?: unknown): Promise<boolean> {
+    const query = await chooseSaved('Delete a saved query', name);
+    if (query === undefined) return false;
+    if (typeof name !== 'string' && (await vscode.window.showWarningMessage(`Delete the saved query "${query.name}"?`, { modal: true }, 'Delete')) !== 'Delete') return false;
+    return saved.remove(query.name);
+  }
+
+  // --- Export -------------------------------------------------------------------------------------------------------------------
+  let pendingPng: ((dataUrl: string) => void) | undefined;
+  /** Asks the panel for the Graph's picture, showing the Graph tab first (the picture is of what is drawn). `undefined` when it does not come. */
+  function graphPicture(): Promise<string | undefined> {
+    if (panel === undefined || model?.graph === undefined) return Promise.resolve(undefined);
+    if (view !== 'graph') {
+      view = 'graph';
+      post({ type: 'view', view });
+    }
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        pendingPng = undefined;
+        resolve(undefined);
+      }, 5000);
+      pendingPng = (dataUrl) => {
+        clearTimeout(timer);
+        pendingPng = undefined;
+        resolve(pngPayload(dataUrl));
+      };
+      post({ type: 'png.request' });
+    });
+  }
+
+  /** Writes what the panel shows to a file the user chose (or, for a script, the path given). Nothing leaves the machine. */
+  async function exportResults(argument?: { format?: unknown; path?: unknown }): Promise<string | undefined> {
+    if (model === undefined) return void vscode.window.showInformationMessage('Run a statement first: there is nothing to export.');
+    const available: { label: string; format: ExportFormat }[] = [
+      ...(model.table === undefined ? [] : [{ label: 'Table as CSV', format: 'csv' as const }, { label: 'Table as JSON', format: 'json' as const }]),
+      ...(model.graph === undefined ? [] : [{ label: 'Graph as JSON', format: 'graph' as const }, { label: 'Graph as a PNG picture', format: 'png' as const }]),
+    ];
+    if (available.length === 0) return void vscode.window.showInformationMessage('This answer holds no table or graph to export.');
+    const asked = typeof argument?.format === 'string' ? available.find((option) => option.format === argument.format) : undefined;
+    const chosen = asked ?? (typeof argument?.format === 'string' ? undefined : await vscode.window.showQuickPick(available, { title: 'Export what the panel shows' }));
+    if (chosen === undefined) return void (typeof argument?.format === 'string' && vscode.window.showErrorMessage(`The answer cannot be exported as ${argument.format}.`));
+    let bytes: Uint8Array;
+    if (chosen.format === 'png') {
+      const payload = await graphPicture();
+      if (payload === undefined) return void vscode.window.showWarningMessage('The panel did not send the Graph\'s picture: keep it visible and try again.');
+      bytes = Buffer.from(payload, 'base64');
+    } else {
+      const text = chosen.format === 'csv' ? tableToCsv(model.table!) : chosen.format === 'json' ? tableToJson(model.table!) : graphToJson(model.graph!);
+      bytes = new TextEncoder().encode(text);
+    }
+    let target: vscode.Uri | undefined;
+    if (typeof argument?.path === 'string') target = vscode.Uri.file(argument.path);
+    else {
+      const folder = vscode.workspace.workspaceFolders?.[0]?.uri;
+      const name = exportFilename(chosen.format, new Date());
+      target = await vscode.window.showSaveDialog({ defaultUri: folder === undefined ? vscode.Uri.file(name) : vscode.Uri.joinPath(folder, name), saveLabel: 'Export' });
+    }
+    if (target === undefined) return undefined;
+    await vscode.workspace.fs.writeFile(target, bytes);
+    const left = chosen.format === 'csv' || chosen.format === 'json' ? model.table!.hidden : 0;
+    void vscode.window.showInformationMessage(`Exported to ${target.fsPath}${left > 0 ? `. ${left} more row(s) were not in the Table, so are not in the file` : ''}.`);
+    return target.fsPath;
   }
 
   async function control(action: 'begin' | 'commit' | 'rollback'): Promise<void> {
@@ -323,10 +467,15 @@ export function registerExplorer(context: vscode.ExtensionContext, host: HostCli
     vscode.commands.registerCommand(EXPAND_COMMAND, (request: { id: string; what: ExpansionWhat; scope: ExpansionScope }) => expand(request)),
     vscode.commands.registerCommand(DETAIL_COMMAND, (id: string) => showDetail(id)),
     vscode.commands.registerCommand(BROWSE_COMMAND, (argument?: unknown) => browse(argument)),
+    vscode.commands.registerCommand(HISTORY_COMMAND, (argument?: unknown) => runFromHistory(argument)),
+    vscode.commands.registerCommand(SAVE_QUERY_COMMAND, (argument?: { name?: unknown; statement?: unknown; replace?: unknown }) => saveQuery(argument)),
+    vscode.commands.registerCommand(RUN_SAVED_COMMAND, (name?: unknown) => runSaved(name)),
+    vscode.commands.registerCommand(DELETE_SAVED_COMMAND, (name?: unknown) => deleteSaved(name)),
+    vscode.commands.registerCommand(EXPORT_COMMAND, (argument?: { format?: unknown; path?: unknown }) => exportResults(argument)),
     // What a click on a node and a typed search do, for a script or a test: the same handlers the panel's messages reach.
     vscode.commands.registerCommand(GRAPH_SELECT_COMMAND, (id: string | null) => select(typeof id === 'string' ? id : null)),
     vscode.commands.registerCommand(GRAPH_SEARCH_COMMAND, (text: string) => search(typeof text === 'string' ? text : '')),
-    vscode.commands.registerCommand(STATE_COMMAND, (): ExplorerSnapshot => ({ state: session.state, model, view, focus, detail, panelOpen: panel !== undefined, schema: schemaState() })),
+    vscode.commands.registerCommand(STATE_COMMAND, (): ExplorerSnapshot => ({ state: session.state, model, view, focus, detail, panelOpen: panel !== undefined, history: history.entries, saved: saved.list(), schema: schemaState() })),
   );
   return session;
 }

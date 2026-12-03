@@ -202,6 +202,14 @@ host's answer as JSON). The Graph view comes later.
   `typedblite.explorer.rowLimit` rows and says in the Log when more exist, and the Log shows the exact statement it ran, which you
   can copy. **Explorer: Browse the Instances of a Type…**, or the search icon on a type in the schema tree, runs
   `match $x isa <type>; select $x; limit N;` like any statement.
+- **History, saved queries and export.** **Explorer: Run Again from History…** lists what you ran or browsed this session, newest
+  first (100 at most, kept until the window closes; an expansion is not an entry), and runs the one you pick. **Explorer: Save the
+  Statement as a Query…** keeps the statement at the cursor (or the last one run) under a name for this workspace (up to 200, names
+  up to 80 characters; asks before replacing a name in use); **Run a Saved Query…** and **Delete a Saved Query…** use them. Neither
+  ever runs anything you did not pick. **Export…** (the button on the results panel, or **Explorer: Export the Results…**) writes the
+  Table as CSV or JSON, the Graph as JSON, or the Graph as a PNG, to a file you choose; nothing is sent anywhere. An export holds the
+  rows the Table shows (and says how many it left out), and values are written as the store holds them, so a spreadsheet that
+  evaluates a cell beginning with `=` will evaluate it.
 - **The schema, as a tree and a graph.** While a store is open, *TypeDBLite Schema* appears in the Explorer sidebar: entities,
   relations and attributes, a subtype under its parent, and under each type what it **declares** (`owns`, `relates`, `plays`).
   **Show the Schema Graph** draws the same facts with Cytoscape.js. Only declared edges are drawn; a subtype's inherited `owns`

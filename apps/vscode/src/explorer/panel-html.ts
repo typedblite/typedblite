@@ -18,6 +18,7 @@ export function panelHtml(options: { readonly nonce: string; readonly cspSource:
   body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); padding: 0 12px; }
   .tabs { display: flex; gap: 4px; margin: 8px 0; border-bottom: 1px solid var(--vscode-panel-border); }
   .tab { background: none; border: none; color: var(--vscode-foreground); padding: 6px 12px; cursor: pointer; opacity: .7; border-bottom: 2px solid transparent; }
+  .tab.export { margin-left: auto; }
   .tab.active { opacity: 1; border-bottom-color: var(--vscode-focusBorder); }
   pre { font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); white-space: pre-wrap; margin: 0; }
   .state-refused { color: var(--vscode-errorForeground); }

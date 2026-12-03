@@ -196,7 +196,7 @@
       },
       {
         "command": "typedblite.explorer.openStore",
-        "title": "Explorer: Open a Store\u2026",
+        "title": "Explorer: Open a Store…",
         "category": "TypeDBLite"
       },
       {
@@ -263,9 +263,34 @@
       },
       {
         "command": "typedblite.explorer.browse",
-        "title": "Explorer: Browse the Instances of a Type\u2026",
+        "title": "Explorer: Browse the Instances of a Type…",
         "category": "TypeDBLite",
         "icon": "$(search)"
+      },
+      {
+        "command": "typedblite.explorer.history",
+        "title": "Explorer: Run Again from History…",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.saveQuery",
+        "title": "Explorer: Save the Statement as a Query…",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.runSaved",
+        "title": "Explorer: Run a Saved Query…",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.deleteSaved",
+        "title": "Explorer: Delete a Saved Query…",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.export",
+        "title": "Explorer: Export the Results…",
+        "category": "TypeDBLite"
       },
       {
         "command": "typedblite.explorer.state",
@@ -280,7 +305,7 @@
       },
       {
         "command": "typedblite.notebook.openStore",
-        "title": "Choose the Notebook's Store\u2026",
+        "title": "Choose the Notebook's Store…",
         "category": "TypeQLite",
         "icon": "$(database)"
       },
@@ -298,12 +323,12 @@
       },
       {
         "command": "typedblite.notebook.exportScript",
-        "title": "Export the Notebook as a TypeQLite Script\u2026",
+        "title": "Export the Notebook as a TypeQLite Script…",
         "category": "TypeQLite"
       },
       {
         "command": "typedblite.notebook.exportMarkdown",
-        "title": "Export the Notebook as Markdown\u2026",
+        "title": "Export the Notebook as Markdown…",
         "category": "TypeQLite"
       }
     ],

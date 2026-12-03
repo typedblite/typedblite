@@ -40,7 +40,8 @@ here runs a statement the user did not choose, and nothing leaves the machine.
 - [ ] History: a command to pick an earlier statement and run it again; recorded for every statement run or browsed from the
       explorer
 - [ ] Saved queries in `workspaceState`: save the statement at the cursor, run, delete
-- [ ] Export: a command and an *Export…* button on the panel for CSV, JSON, graph JSON and PNG, to a file or the clipboard
+- [ ] Export: a command and an *Export…* button on the panel for CSV, JSON, graph JSON and PNG, to a file (the clipboard was left
+      out: a file is what a user keeps, and the clipboard is a later addition)
 - [ ] e2e: history after three runs and re-running one; save, list, run and delete a saved query and see it persist in workspace
       state; export CSV and JSON to a file and read them back; export the PNG if the webview answers, or this says why not
 

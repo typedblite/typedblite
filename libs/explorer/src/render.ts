@@ -46,7 +46,7 @@ export function renderResults(model: ResultsModel, view: ResultsView): string {
         : view === 'graph'
           ? graphHtml(model)
           : `<pre class="raw">${escapeHtml(model.raw)}</pre>`;
-  return `<nav class="tabs">${tabs}</nav><section class="view view-${view}">${body}</section>`;
+  return `<nav class="tabs">${tabs}<button type="button" class="tab export" id="export">Export…</button></nav><section class="view view-${view}">${body}</section>`;
 }
 
 /** One thing's detail, as HTML: what it is, what it owns, the relations it plays in and, for a relation, its players. Escaped. */
