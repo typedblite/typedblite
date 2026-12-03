@@ -11,8 +11,9 @@ depends-on: [data-store]
 
 # Documentation Ingest — Feature Doc
 
-> **Status:** ✅ Accepted 2026-12-02, Phase 00 in progress: ADR-016 is accepted and the open questions are answered; the branch is
-> not yet cut · **Written:** 2026-12-02 · **Branch:** `feat/doc-ingest`, from `main`, not yet cut · **Depends on:** the [`data-store` app](../../../../apps/data-store/README.md) (merged) · **Governed by:**
+> **Status:** ✅ Accepted 2026-12-02. Phase 00 is complete (ADR-016 accepted, the open questions answered, the table below
+> re-verified); Phase 01 is next · **Written:** 2026-12-02 · **Branch:** `feat/doc-ingest`, from `main` (cut 2026-12-02
+> at `ef251f8`) · **Depends on:** the [`data-store` app](../../../../apps/data-store/README.md) (merged) · **Governed by:**
 > [ADR-016](../../../architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md) (Accepted
 > 2026-12-02)
 >
@@ -83,7 +84,8 @@ store stays generic.
 
 ## What already exists: verified on disk 2026-12-02
 
-This is load-bearing. Check it again before relying on it.
+This is load-bearing. Check it again before relying on it. It was **re-verified in Phase 00 against `main` at `ef251f8`**:
+every row held, and only the front-matter counts moved.
 
 | Thing | State |
 | ----- | ----- |
@@ -92,11 +94,11 @@ This is load-bearing. Check it again before relying on it.
 | Deleting | **`graph.node.delete` leaves the node's edges behind** (checked on a scratch store), and **there is no `graph.edge.delete`**. A relation can be deleted by a TypeQLite `delete $e`, so the engine allows it |
 | Schema changes | Re-applying the graph schema with two extra attributes to a store that already held nodes and an edge **succeeded and kept the rows**. The schema applies on open, so no migration step is needed |
 | Listing | `document.search` refuses empty criteria. There is no `graph.list` and no `document.list` |
-| Front matter in this repository | 92 of 118 Markdown files under `docs/`. Keys seen: `status`, `kind`, `feature`, `phase`, `decision-owners`, `date`, `extends`, `title`, `initiative`, `decided-by`, `branch`, `depends-on`, `operationalises`, `features`, `applies-to`, `amends`. Kinds seen: `adr`, `checklist`, `feature`, `initiative`, `standard`, `summary`. Value forms: scalars and inline lists (`[a, b]`, `[]`). No block lists, no nested maps |
+| Front matter in this repository | 94 of 120 Markdown files under `docs/` (re-counted in Phase 00). Keys seen: `status`, `kind`, `feature`, `phase`, `decision-owners`, `date`, `extends`, `title`, `initiative`, `decided-by`, `branch`, `depends-on`, `operationalises`, `features`, `applies-to`, `amends`. Kinds seen: `adr`, `checklist`, `feature`, `initiative`, `standard`, `summary`. Value forms: scalars and inline lists (`[a, b]`, `[]`). No block lists, no nested maps. Statuses seen: `complete` 76, `accepted` 13, `active` 2, `in-progress` 2, `proposed` 1 |
 | Revisions | `@typedblite/content-revision` (published, no framework) gives `computeRevision({ state, parent })`, a `generation-digest` string, from an entity state of `{ type, attributes: [{type, value}], roles }`. The runtime's change log already uses it for every entity. The encoder sorts attributes, so facets and tags (repeated attributes) fit as they are, and the digest **includes the parent**: identical content written again would still produce a new generation, so an unchanged document must be detected, not rewritten |
 | Transactions | `TypeDBLiteDatabase.transaction(work)` exists on the Node host, so an update can be one transaction |
 | A project's name | The marker's `project.json` carries it (`data-store init` writes it) |
-| The extension | `apps/vscode` has **no data-store client and no Explorer context menu**. It spawns the engine host over a sidecar client, which is the shape the data-store client takes |
+| The extension | `apps/vscode` has **no data-store client and no Explorer context menu** (its menus are `commandPalette` and `notebook/toolbar`). It spawns the engine host over a sidecar client, which is the shape the data-store client takes |
 
 ## 🔴 The invariants every phase is bound by
 
@@ -217,7 +219,7 @@ packaged `.vsix` and reads the report back; it does not assert pixels.
 
 | # | Phase | Status | Summary |
 | - | ----- | ------ | ------- |
-| 00 | Scope, accept ADR-016, answer the open questions, re-verify the table above | In progress: ADR-016 accepted and the questions answered (2026-12-02); the table still to re-verify | |
+| 00 | [Scope, accept ADR-016, answer the open questions, re-verify the table above](phases/00-scope-and-adr/summary.md) | Complete (2026-12-02) | |
 | 01 | Extraction: front matter, header fallback, kind, id, references, links; the sweep over `docs/` | Not started | |
 | 02 | The ingest, documents only: folder and file, report, update and retire, the document `revision` and `document.update`, `document.list`, all five transports | Not started | |
 | 03 | The graph: node facets, edge labels, `graph.node.update`, `graph.edge.delete`, the cascade, `graph.list`, the projection, replication | Not started | |
@@ -228,9 +230,8 @@ packaged `.vsix` and reads the report back; it does not assert pixels.
 
 This is a forward plan. Each phase's checklist is written when that phase starts.
 
-**00: Scope and the ADR.** *Done:* the founder accepted ADR-016 and answered the open questions (above). *Left:* the table of what
-exists is checked again against `main`, the front-matter survey is re-run, `feat/doc-ingest` is cut, and the phase's checklist and
-summary are written.
+**00: Scope and the ADR.** *Done:* the founder accepted ADR-016 and answered the open questions (above), the table of what exists
+was re-checked against `main` and the front-matter survey re-run, and `feat/doc-ingest` was cut.
 
 **01: Extraction.** A new `libs/doc-ingest/domain` with no framework and no file system. The small YAML subset, the
 header-block fallback, the closed reference-key list, the path rules, id rules, link extraction that ignores fenced code,
@@ -242,7 +243,8 @@ lives here**: `doc-revision` and `document.update` in the document store, calcul
 with the unchanged-content rule and the old-store check. The graph is not written yet. The kill test lives here.
 
 **03: The graph.** The store additions of ADR-016 D8, each on every transport, then the projection in the ingest, with each
-node carrying the revision of the document it was projected from.
+node carrying the revision of the document it was projected from. The sidecar spec in `apps/data-store` that sends `graph.list` as a
+throwaway unknown request changes to a different unknown name, since the operation will exist.
 The old-store and two-node replication checks live here, because they decide whether D8 is safe to ship.
 
 **04: VS Code.** A data-store client in the extension, shaped like its engine-host client. *Ingest documentation* on the
