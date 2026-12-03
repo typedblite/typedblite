@@ -12,7 +12,7 @@ depends-on: [data-store]
 # Documentation Ingest — Feature Doc
 
 > **Status:** ✅ Accepted 2026-12-02. Phase 00 is complete (ADR-016 accepted, the open questions answered, the table below
-> re-verified); Phases 01 to 03 are built · **Written:** 2026-12-02 · **Branch:** `feat/doc-ingest`, from `main` (cut 2026-12-02
+> re-verified); Phases 01 to 05 are built · **Written:** 2026-12-02 · **Branch:** `feat/doc-ingest`, from `main` (cut 2026-12-02
 > at `ef251f8`) · **Depends on:** the [`data-store` app](../../../../apps/data-store/README.md) (merged) · **Governed by:**
 > [ADR-016](../../../architecture/adr-016-the-documentation-ingest-reads-front-matter-into-both-stores.md) (Accepted
 > 2026-12-02)
@@ -147,38 +147,54 @@ nothing here changes the engine's answers.
 
 Each item names where it is to be proven. "e2e" means `nx run typeqlite-vscode:e2e` against the packaged `.vsix`.
 
-- [ ] Extraction specs, run without a store: front matter (scalars, inline lists, `[]`, quoted values), the header-block
+- [x] Extraction specs, run without a store: front matter (scalars, inline lists, `[]`, quoted values), the header-block
       fallback, a malformed block, kind and id rules, reference resolution, link resolution, fenced code ignored.
-- [ ] 🔴 **A sweep over this repository's `docs/`**: every file extracts, every `status` is in the vocabulary the test owns,
+      *Evidence:* Phase 01 checklist.
+- [x] 🔴 **A sweep over this repository's `docs/`**: every file extracts, every `status` is in the vocabulary the test owns,
       every `kind` is one of the store's, and the count by kind is asserted so an under-extraction shows as a shape.
       *Checked to fail:* a deliberately wrong status, kind or reference key makes it fail by name.
-- [ ] `documentation.ingest` on a folder and on a file, through the real buses on all five transports, against a project
+      *Evidence:* Phase 01 checklist (the sweep and its checked-to-fail cases).
+- [x] `documentation.ingest` on a folder and on a file, through the real buses on all five transports, against a project
       outside this repository (the data-store's own binary test shape).
-- [ ] Running it twice leaves the document and graph counts unchanged. A file's ingest sweeps nothing; a folder's retires a
+      *Evidence:* Phase 02 checklist (all five transports).
+- [x] Running it twice leaves the document and graph counts unchanged. A file's ingest sweeps nothing; a folder's retires a
       deleted file's document, its node and every edge touching it, and touches nothing outside the folder.
-- [ ] 🔴 **A run killed part-way** leaves every document at its old content or its new one (never missing, never half written),
+      *Evidence:* Phases 02 and 03 checklists.
+- [x] 🔴 **A run killed part-way** leaves every document at its old content or its new one (never missing, never half written),
       and the next run finishes the job.
-- [ ] A reference that matches nothing, or several documents, is in the report and draws no edge.
-- [ ] 🔴 **Revisions**, in the document store's domain specs: a new document is `1-…`; an update is the parent's generation plus one;
+      *Evidence:* Phase 02 kill test, extended in Phase 03 to the graph phase (it found the node-before-document order).
+- [x] A reference that matches nothing, or several documents, is in the report and draws no edge.
+      *Evidence:* Phase 01 and 02 checklists.
+- [x] 🔴 **Revisions**, in the document store's domain specs: a new document is `1-…`; an update is the parent's generation plus one;
       the state hashed excludes the id and the revision, so changing either alone changes nothing; facet and tag order do not
       change a revision; **the same content on the same parent gives the same revision on two stores**; a caller cannot supply
       a revision. *Checked to fail:* hashing the id, or leaving a tag out, makes a spec fail.
-- [ ] Ingesting twice changes **no revision** and writes nothing the second time (the report says `unchanged`); changing one
+      *Evidence:* Phase 02 checklist.
+- [x] Ingesting twice changes **no revision** and writes nothing the second time (the report says `unchanged`); changing one
       byte of a body gives a new generation; a node's revision equals its document's after an ingest and differs from it before
       the ingest corrects a stale node.
-- [ ] A document stored **before** revisions existed is read as having none, gets `1-…` on its next changed write, and is left
+      *Evidence:* Phases 02 and 03 checklists.
+- [x] A document stored **before** revisions existed is read as having none, gets `1-…` on its next changed write, and is left
       alone while unchanged.
-- [ ] `document.update` is one transaction. `graph.node.update` keeps the node's incoming edges; `graph.node.delete` removes every edge touching the node;
+      *Evidence:* Phase 02 checklist.
+- [x] `document.update` is one transaction. `graph.node.update` keeps the node's incoming edges; `graph.node.delete` removes every edge touching the node;
       `graph.edge.delete` removes one. All three appear in `--help`, the REPL and the MCP tool list, and the MCP
       read-only tier lists none of the writes.
-- [ ] A store created **before** the schema addition opens, keeps its rows, and takes node facets and edge labels. 🔴 **Two
+      *Evidence:* Phases 02 and 03 checklists; acceptance covers every command and query.
+- [x] A store created **before** the schema addition opens, keeps its rows, and takes node facets and edge labels. 🔴 **Two
       nodes replicate a node with facets and an edge with a label**, including one that has not yet applied the new
       schema (ADR-016 leaves what it does unchecked).
-- [ ] The palette command and the Explorer context-menu entries run the ingest and show its report. *e2e.*
-- [ ] The packaged `.vsix` runs `data-store` with no global install. *e2e, on a fresh runner.*
-- [ ] 🔴 The conformance run is unchanged at **1742 of 1756**.
-- [ ] `AGENTS.md`, the README, the data-store README and the project overview memory name the ingest.
-- [ ] Build, typecheck and test are green for everything touched, from a clean tree.
+      *Evidence:* Phase 03 measurements (old-schema-peer, graph-schema).
+- [x] The palette command and the Explorer context-menu entries run the ingest and show its report. *e2e.*
+      *Evidence:* The Explorer entries by the Phase 05 e2e case; the palette's `docs/` default and folder picker by `ingest.test.ts`, since a picker cannot be driven from the extension API.
+- [x] The packaged `.vsix` runs `data-store` with no global install. *e2e, on a fresh runner.*
+      *Evidence:* Phase 05: the e2e installs the `.vsix`, and the CI `vscode e2e` job ran it on a fresh runner.
+- [x] 🔴 The conformance run is unchanged at **1742 of 1756**.
+      *Evidence:* No file under conformance, runtime, language, session or node-host changed in any phase.
+- [x] `AGENTS.md`, the README, the data-store README and the project overview memory name the ingest.
+      *Evidence:* AGENTS.md, the data-store and extension READMEs (Phase 05), and the project overview.
+- [x] Build, typecheck and test are green for everything touched, from a clean tree.
+      *Evidence:* Phase 05 gate 14 of 14 on a clean tree; CI green on #178.
 
 ## Out of scope
 
@@ -224,7 +240,7 @@ packaged `.vsix` and reads the report back; it does not assert pixels.
 | 02 | The ingest, documents only: folder and file, report, update and retire, the document `revision` and `document.update`, `document.list`, all five transports | Complete (2026-12-03), merged in #175 | [summary](phases/02-ingest/summary.md) |
 | 03 | The graph: node facets, edge labels, `graph.node.update`, `graph.edge.delete`, the cascade, `graph.list`, the projection, replication | Complete (2026-12-03), merged in #176 | [summary](phases/03-graph/summary.md) |
 | 04 | VS Code: the data-store client, the palette command, the Explorer context menu, the report | Complete (2026-12-03), merged in #177 | [summary](phases/04-vscode/summary.md) |
-| 05 | Packaging (the data-store in the `.vsix`), e2e, docs | Complete (2026-12-03), pending CI and merge | [summary](phases/05-packaging/summary.md) |
+| 05 | Packaging (the data-store in the `.vsix`), e2e, docs | Complete (2026-12-03), merged in #178 | [summary](phases/05-packaging/summary.md) |
 
 ## Phase intent
 

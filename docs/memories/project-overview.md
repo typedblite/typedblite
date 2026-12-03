@@ -25,6 +25,9 @@ TypeDBLite is a TypeScript implementation of the [TypeDB](https://typedb.com) gr
 | `libs/node-host/` | `@typedblite/node-host` | The Node host adapter: the database handle repositories are written against |
 | `apps/cli/` | `typedblite` | The CLI: REPL and file runner |
 | `apps/vscode/` | `typedblite-workbench` (private) | VS Code extension: the TypeQLite editor, a Langium language server (ADR-008); it also bundles and starts the engine host, and provides TypeQLite notebooks (ADR-012) and the TypeQLite debugger (ADR-014) |
+| `libs/{document,graph}-store/` | `@typedblite/{document,graph}-store-*` | The document store and the graph store, three layers each (ADR-015) |
+| `libs/doc-ingest/` | `@typedblite/doc-ingest-*` | The documentation ingest (ADR-016): front matter, references and links in `.md` files read into a document per file and a graph of documents (a node per document, an edge per resolved reference or link) |
+| `apps/data-store/` | `@typedblite/data-store` | One binary over both stores: CLI, REPL, sidecar, HTTP, MCP; `documentation.ingest` is one of its 17 operations. The extension bundles it and runs it as a sidecar (`--sidecar --root <project>`) for *Ingest Documentation* |
 | `apps/engine-host/` | `@typedblite/engine-host` (private) | The workbench's NestJS CQRS host that runs statements in sessions, over the CLI, REPL, sidecar, HTTP and MCP (ADR-011) |
 | `apps/sync-demo/` | `typedblite-sync-demo` (private) | Offline-first sync demo: PWA, Electron and Android devices and a TypeDBLite hub (ADR-009) |
 
