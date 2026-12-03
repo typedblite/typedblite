@@ -123,7 +123,8 @@ Two sweeps, because a count asserted over a corpus that grows every week would f
 
 ADR-016 sets the bounds; these are inside them.
 
-- [ ] An **empty scalar** (`key:` with nothing after it and no list under it): no facet, or a facet with an empty value
+- [x] An **empty scalar** (`key:` with nothing after it and no list under it): no facet, or a facet with an empty value
+      *Evidence:* *Decision:* no facet, no problem (summary, 'An empty scalar gives no facet'). Specs: `yaml-subset.spec.ts` 'a key with nothing after it and no list' and `facets.spec.ts` 'no facet for an empty scalar, an empty list or an empty item'.
 - [ ] A **duplicate key** in one block: the last wins, or a named problem
 - [ ] A **comma inside a quoted item** of an inline list: supported, or malformed
 - [x] The **shape of the output** (`extractDocument`'s result: the document, the references, the links, the problems) and of a problem
