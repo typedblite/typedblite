@@ -82,8 +82,9 @@ Generic, and the store learns nothing about ADRs. Specs run in `document-store-d
 - [x] **`document.list`** (query, handler, descriptor): paged, **no body**, in a stable order, carrying id, title, kind, path,
       revision and facets. `document.search` still refuses empty criteria, unchanged
       *Evidence:* ListDocumentsQuery, handler, descriptor, repository.list: id order, limit and offset, kind and path-prefix filters, no body, carrying id, title, kind, path, revision and facets; document.search still refuses empty criteria (asserted in the infrastructure test). Acceptance feature list-documents.feature (8 scenarios).
-- [ ] A document stored **before** revisions: `document.get` and `list` read it as having **no** revision, an unchanged old
+- [x] A document stored **before** revisions: `document.get` and `list` read it as having **no** revision, an unchanged old
       document is left alone, and its next write gives it `1-…`. Proved on an old-schema store, as the first measurement
+      *Evidence:* update-and-list.test.mts inserts a document with no doc-revision: get and list read it as having none (not absent), an unchanged update leaves it alone and answers no revision, and a changed one gives 1-… The old-schema store itself is the Phase 02 measurement (revision-schema.mjs).
 - [ ] Both operations are on **every transport**: in `--help`, the REPL, the sidecar, HTTP and the MCP tool list. The MCP
       **read-only tier lists `document.list` and not `document.update`**
 - [ ] *Checked to fail:* adding `document.update` to the read-only tier, or leaving `document.list` out of it, fails the MCP spec
