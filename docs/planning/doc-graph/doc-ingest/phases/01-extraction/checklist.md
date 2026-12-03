@@ -118,8 +118,9 @@ Two sweeps, because a count asserted over a corpus that grows every week would f
       throws; every `kind` is one of the store's; **every `status` is in the vocabulary the test owns** (starting from `complete`,
       `accepted`, `active`, `in-progress`, `proposed`); no malformed front matter; the number extracted equals the number of files
       *Evidence:* *Evidence:* `repository-docs.spec.ts` extracts every `.md` under `docs/` (count equals the files found, over 50, none throws), every id distinct, and `violations()` (in `test/invariants.ts`) is empty: kinds are the store's, statuses are in the vocabulary the sweep owns, every front-matter key is expected, and no malformed-front-matter, unknown-kind or invalid-facet-name problem. No counts asserted.
-- [ ] 🔴 *Checked to fail, each by name:* a fixture with a status outside the vocabulary; a fixture with an unknown `kind`; a
+- [x] 🔴 *Checked to fail, each by name:* a fixture with a status outside the vocabulary; a fixture with an unknown `kind`; a
       reference key outside the closed list that the sweep is told to expect; a deleted file that a fixture still links to
+      *Evidence:* *Evidence:* `sweep-fails.spec.ts` has one named spec each for a status outside the vocabulary, an unknown kind (and malformed front matter), a key outside the list the sweep expects (still no edge when told to expect it) and a deleted link target. Mutations, each restored: the status check disabled failed 'a status outside the vocabulary'; the key check disabled failed 'a key outside the closed list'; the metadata-problem check disabled failed 'an unknown kind' and 'malformed front matter'. 177 specs pass.
 
 ## Decisions this phase takes (record each in the summary)
 
