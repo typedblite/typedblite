@@ -24,12 +24,15 @@
     "deploy:site": "nx run website:check && cd apps/website && npx --yes cf@latest deploy ./dist",
     "deploy:vsx": "nx run typeqlite-vscode:package && node tools/deploy-vsx.mjs",
     "check-packages": "node tools/check-packages.mjs",
+    "check-acceptance": "node tools/check-acceptance.mjs",
     "clean-room": "node tools/clean-room.mjs",
     "tour": "node tools/tour.mjs",
     "check-api": "node tools/check-api.mjs",
     "docs:api": "typedoc --out dist/api"
   },
   "devDependencies": {
+    "@cucumber/cucumber": "^10.9.0",
+    "@cucumber/screenplay": "^10.0.0",
     "@nx/js": "24.0.6",
     "@nx/workspace": "24.0.6",
     "@swc-node/register": "^1.12.1",

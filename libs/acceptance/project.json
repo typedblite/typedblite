@@ -1,0 +1,50 @@
+{
+  "name": "acceptance",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/acceptance/features",
+  "projectType": "library",
+  "tags": [
+    "scope:acceptance",
+    "type:test"
+  ],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "commands": [
+          "node ../../tools/check-acceptance.mjs",
+          "node --import tsx ../../node_modules/@cucumber/cucumber/bin/cucumber.js"
+        ],
+        "parallel": false,
+        "cwd": "libs/acceptance"
+      },
+      "dependsOn": [
+        {
+          "projects": [
+            "data-store"
+          ],
+          "target": "build"
+        },
+        "^build"
+      ]
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "command": "tsc -p tsconfig.json",
+        "cwd": "libs/acceptance"
+      },
+      "dependsOn": [
+        "^build",
+        {
+          "projects": [
+            "data-store"
+          ],
+          "target": "build"
+        }
+      ]
+    }
+  }
+}
