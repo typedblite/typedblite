@@ -58,8 +58,9 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
       unterminated bracket or quote, and an unclosed block each give no facets and **one named problem** with the file, the line
       and the reason. The document is still extracted from the rest of the file
       *Evidence:* *Evidence:* 12 table-driven specs (nested map, nested map in a list, anchor, alias, literal and folded block scalar, tab, unterminated bracket and both quotes, text after a quote, empty item) each give no entries and one problem with file, line and reason; the unclosed block is covered under Splitting. The document-level 'still extracted' part lands with `extractDocument`.
-- [ ] **The header-block fallback**, only when there is no front matter: the H1 and the `- **Label:** value` lines up to the first
+- [x] **The header-block fallback**, only when there is no front matter: the H1 and the `- **Label:** value` lines up to the first
       `##` or rule, with a wrapped value joined, and nothing lower in the file ever read as a claim
+      *Evidence:* *Evidence:* 7 specs in `header-block.spec.ts` over an ADR-009-shaped header: label to key, wrapped value joined, nothing read below the first `##`, rule or fence, no H1 first gives nothing, bold line without a label colon skipped.
 - [ ] *Checked to fail:* a `status:` placed below the first heading is not read; a closing `---` removed gives the unclosed-block
       problem; a CRLF copy of a fixture extracts to exactly what the LF copy does
 

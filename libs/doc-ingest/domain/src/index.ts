@@ -6,3 +6,4 @@ export { normaliseText, splitFrontMatter } from './lib/front-matter.js';
 export type { FrontMatterBlock, SplitFrontMatter } from './lib/front-matter.js';
 export { parseFrontMatter } from './lib/yaml-subset.js';
 export type { FrontMatterEntry, ParsedFrontMatter } from './lib/yaml-subset.js';
+export { parseHeaderBlock } from './lib/header-block.js';
