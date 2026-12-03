@@ -78,9 +78,10 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
       document's is its project-relative path without a leading `docs/` and without `.md`; the path is project-relative with
       **forward slashes on every platform** (a Windows path in, the same document out)
       *Evidence:* *Evidence:* `identity.spec.ts`: ADR id is the file name in any folder; other ids are the path minus a leading `docs/` and `.md`; a Windows path gives the identical document; empty path, bad namespace and a colon throw.
-- [ ] **Facets** (D4): a key becomes the facet name, lower-cased; a scalar gives one facet and a list **one per item**; every value
+- [x] **Facets** (D4): a key becomes the facet name, lower-cased; a scalar gives one facet and a list **one per item**; every value
       goes through `normaliseFacet`; a key that cannot be a facet name (it contains `:`, or is empty) is a named problem, not a
       throw
+      *Evidence:* *Evidence:* `facets.spec.ts`: scalar gives one, list of three gives three, `normaliseFacet` lower-casing, empty values give none, a name with `:` or empty is an `invalid-facet-name` problem and the other keys are kept.
 - [ ] *Checked to fail:* a memory file named `adr-052-…` is `memory` and not `adr`; a front-matter `kind: nonsense` is a problem and
       falls back to the path; a list of three gives three facets and not one
 

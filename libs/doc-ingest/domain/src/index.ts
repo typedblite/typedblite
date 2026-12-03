@@ -15,3 +15,5 @@ export type { ResolvedKind } from './lib/kind.js';
 export { identityOf } from './lib/identity.js';
 export type { DocumentIdentity } from './lib/identity.js';
 export { normalisePath } from './lib/path.js';
+export { facetsOf } from './lib/facets.js';
+export type { Facets } from './lib/facets.js';
