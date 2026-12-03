@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { TEXTMATE_OUT } from '../../../libs/language/src/typeqlite-textmate';
+import * as explorer from '../src/explorer/constants';
 import { DATA_STORE_PATH_SETTING, INGEST_COMMAND } from '../src/data-store/constants';
 import { HOST_NODE_SETTING, HOST_REQUEST_COMMAND } from '../src/host/constants';
 import { NOTEBOOK_TYPE, NOTEBOOK_TYPE_MARKDOWN } from '../src/notebook/constants';
@@ -161,6 +162,14 @@ describe('the manifest agrees with langium-config.json', () => {
     expect(manifest.contributes.commands.map((c: { command: string }) => c.command)).toEqual([
       HOST_REQUEST_COMMAND,
       INGEST_COMMAND,
+      explorer.OPEN_STORE_COMMAND,
+      explorer.CLOSE_STORE_COMMAND,
+      explorer.RUN_COMMAND,
+      explorer.BEGIN_COMMAND,
+      explorer.COMMIT_COMMAND,
+      explorer.ROLLBACK_COMMAND,
+      explorer.MENU_COMMAND,
+      explorer.STATE_COMMAND,
       RESTART_COMMAND,
       OPEN_STORE_COMMAND,
       COMMIT_COMMAND,
@@ -254,5 +263,44 @@ describe('Ingest Documentation', () => {
 
   it('has a setting for the data-store binary', () => {
     expect(manifest.contributes.configuration.properties[DATA_STORE_PATH_SETTING].type).toBe('string');
+  });
+});
+
+describe('the graph explorer (Phase 02)', () => {
+  const palette = manifest.contributes.menus.commandPalette as { command: string; when?: string }[];
+
+  it('hides what is not for a person: the state a test reads, and the menu the status bar opens', () => {
+    for (const command of [explorer.STATE_COMMAND, explorer.MENU_COMMAND]) {
+      expect(palette.find((entry) => entry.command === command)?.when).toBe('false');
+    }
+    for (const command of [explorer.OPEN_STORE_COMMAND, explorer.RUN_COMMAND, explorer.COMMIT_COMMAND, explorer.ROLLBACK_COMMAND]) {
+      expect(palette.find((entry) => entry.command === command && entry.when === 'false')).toBeUndefined();
+    }
+  });
+
+  it('runs the statement at the cursor on Ctrl+Enter (Cmd+Enter on a Mac), only in a TypeQLite editor', () => {
+    expect(manifest.contributes.keybindings).toContainEqual({
+      command: explorer.RUN_COMMAND,
+      key: 'ctrl+enter',
+      mac: 'cmd+enter',
+      when: 'editorTextFocus && editorLangId == typeqlite',
+    });
+  });
+
+  it('has the row limit setting, within Studio’s bounds', () => {
+    expect(manifest.contributes.configuration.properties[explorer.ROW_LIMIT_SETTING]).toMatchObject({ type: 'integer', default: 100, minimum: 1, maximum: 100000 });
+  });
+
+  it('ships the results panel’s script where the extension looks for it', () => {
+    expect(existsSync(resolve(APP, 'out/explorer/panel.js'))).toBe(true);
+    expect(readFileSync(resolve(APP, 'src/explorer/register.ts'), 'utf8')).toContain("'out', 'explorer'");
+    expect(readFileSync(resolve(APP, '.vscodeignore'), 'utf8').split('\n')).not.toContain('out/**');
+  });
+
+  it('never imports the host, the runtime or the session package (invariant 5)', () => {
+    for (const file of ['register.ts', 'panel-html.ts', 'constants.ts', 'webview/panel.ts']) {
+      const text = readFileSync(resolve(APP, 'src/explorer', file), 'utf8');
+      expect(text).not.toMatch(/from '@typedblite\/(runtime|session|node-host|engine-host)/);
+    }
   });
 });

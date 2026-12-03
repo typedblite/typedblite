@@ -37,6 +37,19 @@ const { metafile } = await esbuild.build({
 mkdirSync('dist', { recursive: true });
 writeFileSync('dist/meta.json', JSON.stringify(metafile));
 
+// The results panel's script, run inside a webview: a browser, not Node, as a single file with no `require`.
+await esbuild.build({
+  entryPoints: { panel: 'src/explorer/webview/panel.ts' },
+  outdir: 'out/explorer',
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: 'es2022',
+  sourcemap: !minify,
+  minify,
+  logLevel: 'warning',
+});
+
 // The TypeQLite Theme Bridge, a second extension that runs where the color themes are (ADR-010 D7).
 await esbuild.build({
   entryPoints: { extension: 'src/theme-bridge.ts' },

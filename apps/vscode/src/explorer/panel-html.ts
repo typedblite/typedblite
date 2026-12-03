@@ -1,0 +1,41 @@
+/**
+ * The results panel's page: a shell with a root element and one script, under a Content Security Policy that allows only that script.
+ * Everything in the root is `renderResults`' escaped HTML, set by the script; there is no inline script, so a value from a store that
+ * somehow got through the escaping still could not run.
+ *
+ * Pure, so it is unit-tested (the panel itself is `vscode.window.createWebviewPanel`, which is e2e's).
+ */
+export function panelHtml(options: { readonly nonce: string; readonly cspSource: string; readonly scriptUri: string }): string {
+  const { nonce, cspSource, scriptUri } = options;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TypeDBLite results</title>
+<style>
+  body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); padding: 0 12px; }
+  .tabs { display: flex; gap: 4px; margin: 8px 0; border-bottom: 1px solid var(--vscode-panel-border); }
+  .tab { background: none; border: none; color: var(--vscode-foreground); padding: 6px 12px; cursor: pointer; opacity: .7; border-bottom: 2px solid transparent; }
+  .tab.active { opacity: 1; border-bottom-color: var(--vscode-focusBorder); }
+  pre { font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); white-space: pre-wrap; margin: 0; }
+  .state-refused { color: var(--vscode-errorForeground); }
+  table { border-collapse: collapse; font-family: var(--vscode-editor-font-family); }
+  th, td { border: 1px solid var(--vscode-panel-border); padding: 3px 10px; text-align: left; }
+  th { background: var(--vscode-editorWidget-background); }
+  .more, .empty { opacity: .8; }
+</style>
+</head>
+<body>
+<div id="root"><p class="empty">Run a statement to see its results.</p></div>
+<script nonce="${nonce}" src="${scriptUri}"></script>
+</body>
+</html>`;
+}
+
+/** A nonce for one page: random, and unguessable by a script that did not get it from the extension. */
+export function newNonce(random: () => number = Math.random): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  return Array.from({ length: 32 }, () => alphabet[Math.floor(random() * alphabet.length)]).join('');
+}
