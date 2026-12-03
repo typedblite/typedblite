@@ -111,8 +111,9 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
 
 Two sweeps, because a count asserted over a corpus that grows every week would fail for no reason.
 
-- [ ] **A frozen fixture corpus** (a committed copy of representative documents, including each trap above and one of every kind) with
+- [x] **A frozen fixture corpus** (a committed copy of representative documents, including each trap above and one of every kind) with
       **exact** expected counts: documents by kind, references, links, edges that resolve, and problems by type
+      *Evidence:* *Evidence:* `fixture-corpus.spec.ts` over 21 committed files under `libs/doc-ingest/domain/test/fixtures/corpus`: 21 documents (adr 5, note 7, one of each other kind), 11 references, 9 links, 14 edges (links-to 6, feature 4, amends, implements, decided-by, applies-to 1 each), 8 problems by type with file and line; a CRLF copy of the whole corpus gives identical extractions, edges and problems. The fixtures are not packed (check-packages: 23 files, none under test/).
 - [ ] **A live sweep over this repository's own `docs/`**, asserting invariants and no counts: every `.md` file extracts and none
       throws; every `kind` is one of the store's; **every `status` is in the vocabulary the test owns** (starting from `complete`,
       `accepted`, `active`, `in-progress`, `proposed`); no malformed front matter; the number extracted equals the number of files
