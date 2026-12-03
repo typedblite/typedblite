@@ -969,6 +969,111 @@ const cases: Record<string, () => Promise<void>> = {
     await vscode.commands.executeCommand('typedblite.explorer.closeStore');
   },
 
+  async 'the explorer loads from a node, for it or for its type, stops at the limit and says so, shows a thing in detail, and browses a type'() {
+    interface Node {
+      id: string;
+      kind: string;
+      type: string;
+      label: string;
+      iid?: string;
+    }
+    interface Edge {
+      kind: string;
+      label?: string;
+      source: string;
+      target: string;
+    }
+    interface Detail {
+      kind: string;
+      type: string;
+      attributes: { type: string; value: string }[];
+      playsIn: { relation: string; role: string }[];
+      players: { type: string; role: string }[];
+    }
+    interface Snapshot {
+      model?: { statement: string; log: string[]; graph?: { nodes: Node[]; edges: Edge[]; hiddenNodes: number } };
+      detail: Detail | null;
+    }
+    const snapshot = () => vscode.commands.executeCommand<Snapshot>('typedblite.explorer.state');
+    const run = (statement: string) => vscode.commands.executeCommand('typedblite.explorer.run', statement);
+    const graph = async () => (await snapshot()).model!.graph!;
+    const log = async () => (await snapshot()).model!.log;
+    const expand = (id: string, what: string, scope: string) => vscode.commands.executeCommand('typedblite.explorer.expand', { id, what, scope });
+
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    await run(`define
+      attribute name value string;
+      attribute since value integer;
+      entity person, owns name, plays employment:employee;
+      entity company, owns name, plays employment:employer;
+      relation employment, relates employee, relates employer, owns since;`);
+    await run('insert $p isa person, has name "Ada"; $q isa person, has name "Bob"; $r isa person, has name "Cy"; $c isa company, has name "Acme"; $e isa employment, links (employee: $p, employer: $c), has since 2020;');
+
+    // Start from one person, and load what it owns: a has edge, and the statement in the Log, pinned by its iid and with a limit.
+    await run('match $x isa person, has name "Ada"; select $x;');
+    const ada = (await graph()).nodes[0]!;
+    await expand(ada.id, 'attributes', 'node');
+    let now = await graph();
+    assert.deepEqual(now.nodes.map((n) => n.label).sort(), ['Ada', 'person']);
+    assert.deepEqual(now.edges.map((e) => e.kind), ['has']);
+    assert.ok((await log()).includes(`match $x iid ${ada.iid}; $x has $a; select $x, $a; limit 101;`), 'the Log shows the statement that ran');
+
+    // The relations it plays in, and then that relation's players: the roles label the links.
+    await expand(ada.id, 'relations', 'node');
+    now = await graph();
+    const job = now.nodes.find((n) => n.kind === 'relation')!;
+    assert.deepEqual(now.edges.filter((e) => e.kind === 'links').map((e) => [e.source, e.target, e.label]), [[job.id, ada.id, 'employee']]);
+    await expand(job.id, 'links', 'node');
+    now = await graph();
+    assert.deepEqual(now.edges.filter((e) => e.kind === 'links').map((e) => e.label).sort(), ['employee', 'employer']);
+    assert.ok(now.nodes.some((n) => n.type === 'company'));
+
+    // For every node of a type: the other people's names arrive, and a node already drawn is not drawn twice.
+    await expand(ada.id, 'attributes', 'type');
+    now = await graph();
+    assert.equal(now.nodes.filter((n) => n.type === 'person').length, 3);
+    assert.deepEqual(now.nodes.filter((n) => n.kind === 'attribute' && n.type === 'name').map((n) => n.label).sort(), ['Ada', 'Bob', 'Cy']);
+    assert.ok((await log()).some((line) => line.startsWith('match $x isa person; $x has $a;')));
+
+    // The detail of a thing, and of a relation.
+    await vscode.commands.executeCommand('typedblite.explorer.detail', ada.id);
+    const thing = (await snapshot()).detail!;
+    assert.deepEqual(thing.attributes, [{ type: 'name', value: 'Ada' }]);
+    assert.deepEqual(thing.playsIn.map((r) => `${r.role} in ${r.relation}`), ['employee in employment']);
+    await vscode.commands.executeCommand('typedblite.explorer.detail', job.id);
+    const relation = (await snapshot()).detail!;
+    assert.equal(relation.kind, 'relation');
+    assert.deepEqual(relation.players.map((p) => `${p.role}:${p.type}`).sort(), ['employee:person', 'employer:company']);
+    assert.deepEqual(relation.attributes, [{ type: 'since', value: '2020' }]);
+
+    // Browse a type, from the command and with a tree item as its argument, as an ordinary run that is in the Log.
+    await vscode.commands.executeCommand('typedblite.explorer.browse', 'company');
+    let browsed = (await snapshot()).model!;
+    assert.equal(browsed.statement, 'match $x isa company; select $x; limit 100;');
+    assert.equal(browsed.graph!.nodes.length, 1);
+    await vscode.commands.executeCommand('typedblite.explorer.browse', { label: 'person', kind: 'entity' });
+    browsed = (await snapshot()).model!;
+    assert.equal(browsed.statement, 'match $x isa person; select $x; limit 100;');
+    assert.equal(browsed.graph!.nodes.length, 3);
+
+    // The limit: it takes that many rows, says more exist, and the Log names how to load them.
+    const configuration = vscode.workspace.getConfiguration();
+    await configuration.update('typedblite.explorer.rowLimit', 1, vscode.ConfigurationTarget.Global);
+    try {
+      await vscode.commands.executeCommand('typedblite.explorer.browse', 'person');
+      assert.equal((await snapshot()).model!.statement, 'match $x isa person; select $x; limit 1;');
+      const one = (await graph()).nodes[0]!;
+      await expand(one.id, 'attributes', 'type');
+      now = await graph();
+      assert.equal(now.nodes.filter((n) => n.kind === 'attribute').length, 1, 'one row was loaded');
+      assert.match((await log()).at(-1)!, /stopped at 1 row\(s\), more exist/);
+    } finally {
+      await configuration.update('typedblite.explorer.rowLimit', undefined, vscode.ConfigurationTarget.Global);
+    }
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
   async 'the explorer shows the schema of the open store as a tree and a graph of declared edges, and reloads it only when asked'() {
     interface TreeItem {
       id: string;

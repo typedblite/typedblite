@@ -173,6 +173,9 @@ describe('the manifest agrees with langium-config.json', () => {
       explorer.SCHEMA_GRAPH_COMMAND,
       explorer.GRAPH_SELECT_COMMAND,
       explorer.GRAPH_SEARCH_COMMAND,
+      explorer.EXPAND_COMMAND,
+      explorer.DETAIL_COMMAND,
+      explorer.BROWSE_COMMAND,
       explorer.STATE_COMMAND,
       RESTART_COMMAND,
       OPEN_STORE_COMMAND,
@@ -354,5 +357,26 @@ describe('the graph explorer’s answer graph (Phase 04)', () => {
 
   it('ships the results panel’s script with Cytoscape inside it', () => {
     expect(readFileSync(resolve(APP, 'out/explorer/panel.js'), 'utf8')).toContain('cytoscape');
+  });
+});
+
+describe('the graph explorer’s exploring (Phase 05)', () => {
+  const palette = manifest.contributes.menus.commandPalette as { command: string; when?: string }[];
+
+  it('hides the commands a node’s menu and a double-click stand for, and keeps Browse on the palette', () => {
+    for (const command of [explorer.EXPAND_COMMAND, explorer.DETAIL_COMMAND]) expect(palette.find((entry) => entry.command === command)?.when).toBe('false');
+    expect(palette.find((entry) => entry.command === explorer.BROWSE_COMMAND && entry.when === 'false')).toBeUndefined();
+  });
+
+  it('offers Browse on a type in the schema tree, and only on a type', () => {
+    expect(manifest.contributes.menus['view/item/context']).toEqual([{ command: explorer.BROWSE_COMMAND, when: `view == ${explorer.SCHEMA_VIEW} && viewItem == type`, group: 'inline' }]);
+    expect(readFileSync(resolve(APP, 'src/explorer/schema-view.ts'), 'utf8')).toContain("node.contextValue = 'type'");
+  });
+
+  it('never builds an expansion statement in the extension: the host-facing text comes from @typedblite/explorer', () => {
+    for (const file of ['register.ts', 'webview/panel.ts', 'webview/answer-draw.ts']) {
+      const code = readFileSync(resolve(APP, 'src/explorer', file), 'utf8').split('\n').filter((line) => !/^\s*(\/\*|\*|\/\/)/.test(line));
+      expect(code.join('\n'), file).not.toMatch(/match \$/);
+    }
   });
 });

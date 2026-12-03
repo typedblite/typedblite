@@ -252,6 +252,22 @@
         "category": "TypeDBLite"
       },
       {
+        "command": "typedblite.explorer.expand",
+        "title": "Explorer: Load from a Graph Node",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.detail",
+        "title": "Explorer: Show a Thing's Detail",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.browse",
+        "title": "Explorer: Browse the Instances of a Type\u2026",
+        "category": "TypeDBLite",
+        "icon": "$(search)"
+      },
+      {
         "command": "typedblite.explorer.state",
         "title": "Explorer: State",
         "category": "TypeDBLite"
@@ -344,6 +360,14 @@
         {
           "command": "typedblite.explorer.graph.search",
           "when": "false"
+        },
+        {
+          "command": "typedblite.explorer.expand",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.explorer.detail",
+          "when": "false"
         }
       ],
       "notebook/toolbar": [
@@ -390,6 +414,13 @@
           "command": "typedblite.explorer.schema.graph",
           "when": "view == typedblite.explorer.schema",
           "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "typedblite.explorer.browse",
+          "when": "view == typedblite.explorer.schema && viewItem == type",
+          "group": "inline"
         }
       ]
     },

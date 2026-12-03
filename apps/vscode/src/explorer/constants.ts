@@ -13,6 +13,11 @@ export const MENU_COMMAND = 'typedblite.explorer.menu';
 export const GRAPH_SELECT_COMMAND = 'typedblite.explorer.graph.select';
 export const GRAPH_SEARCH_COMMAND = 'typedblite.explorer.graph.search';
 
+/** The command behind a node's context menu and a double-click, and the one that browses a type. */
+export const EXPAND_COMMAND = 'typedblite.explorer.expand';
+export const DETAIL_COMMAND = 'typedblite.explorer.detail';
+export const BROWSE_COMMAND = 'typedblite.explorer.browse';
+
 export const PANEL_TYPE = 'typedblite.explorer.results';
 export const ROW_LIMIT_SETTING = 'typedblite.explorer.rowLimit';
 export const NODE_LIMIT_SETTING = 'typedblite.explorer.nodeLimit';

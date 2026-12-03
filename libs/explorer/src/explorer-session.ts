@@ -1,5 +1,8 @@
-import type { ControlResult, HostCaller, RunResult, SchemaSnapshot, SessionInfo } from './host-types.js';
-import { resultsOf, type ResultsModel, type ResultsOptions } from './results.js';
+import { answerGraph, DEFAULT_NODE_LIMIT, type AnswerNode } from './answer-graph.js';
+import { detailOf, type ThingDetail } from './detail.js';
+import { expansionQuery, mergeGraphs, type ExpansionScope, type ExpansionWhat } from './expansion.js';
+import type { CellRow, ControlResult, HostCaller, RunResult, SchemaSnapshot, SessionInfo } from './host-types.js';
+import { DEFAULT_ROW_LIMIT, resultsOf, type ResultsModel, type ResultsOptions } from './results.js';
 
 /** A schema file's name and text. Its statements are applied one by one, so a workspace's several `.typeqlite` files can be one schema. */
 export interface SchemaSource {
@@ -106,12 +109,75 @@ export class ExplorerSession {
    * marks the transaction as holding changes. Throws only when there is no open store, or the host is unreachable.
    */
   async run(statement: string): Promise<ResultsModel> {
+    return resultsOf(statement, await this.runRaw(statement), this.options);
+  }
+
+  /** The host's answer to one statement, with the same bookkeeping as `run` (a define makes the schema out of date; a write marks the transaction). */
+  async runRaw(statement: string): Promise<RunResult> {
     const result = await this.host.call<RunResult>('session.run', { session: this.requireOpen(), statement, structured: true });
     if (result.kind === 'ok' && result.statement === 'define') {
       this.definedInTransaction = this.current.mode === 'manual';
       this.set({ ...this.current, schemaStale: true });
     } else if (this.current.mode === 'manual' && result.kind === 'ok' && result.statement === 'write') this.set({ ...this.current, uncommitted: true });
-    return resultsOf(statement, result, this.options);
+    return result;
+  }
+
+  /**
+   * Loads from a node of the graph the model holds, and answers the model with what it found joined to the graph and the query in the
+   * Log. 🔴 An expansion is a read: the statement is a `match … select … limit`, so it never writes and never opens a transaction.
+   * It takes at most `rowLimit` rows and says when more exist (ADR-017 D5).
+   */
+  async expand(model: ResultsModel, request: { readonly id: string; readonly what: ExpansionWhat; readonly scope: ExpansionScope }): Promise<ResultsModel> {
+    const graph = model.graph;
+    const node = graph?.nodes.find((candidate) => candidate.id === request.id);
+    if (graph === undefined || node === undefined) return { ...model, log: [...model.log, '', 'Expand: that node is not in the graph.'] };
+    const limit = this.options.rowLimit ?? DEFAULT_ROW_LIMIT;
+    const nodeLimit = this.options.nodeLimit ?? DEFAULT_NODE_LIMIT;
+    const where = request.scope === 'node' ? `${node.type} ${node.iid ?? node.id}` : `every ${node.type}`;
+    const heading = ['', `Expand ${request.what} of ${where}:`];
+    const query = expansionQuery(node, request.what, request.scope, limit);
+    if ('refused' in query) return { ...model, log: [...model.log, ...heading, `Refused: ${query.refused}`] };
+    const result = await this.runRaw(query.statement);
+    if (result.kind === 'refused') return { ...model, log: [...model.log, ...heading, query.statement, ...result.diagnostics.map((d) => d.message), `Refused (${result.reason}): ${result.message}`] };
+    const rows = result.cells ?? [];
+    const more = rows.length > limit;
+    const added = answerGraph(rows.slice(0, limit), { nodeLimit });
+    const merged = mergeGraphs(graph, added, nodeLimit);
+    const known = new Set(graph.nodes.map((n) => n.id));
+    const knownEdges = new Set(graph.edges.map((e) => e.id));
+    const newNodes = merged.nodes.filter((n) => !known.has(n.id)).length;
+    const newEdges = merged.edges.filter((e) => !knownEdges.has(e.id)).length;
+    const summary = `${newNodes} new node(s), ${newEdges} new edge(s)` + (more ? `; stopped at ${limit} row(s), more exist (raise typedblite.explorer.rowLimit to load them)` : '') + (merged.hiddenNodes > graph.hiddenNodes ? `; ${merged.hiddenNodes - graph.hiddenNodes} node(s) not drawn: the Graph shows ${merged.nodes.length}` : '');
+    return { ...model, graph: merged, log: [...model.log, ...heading, query.statement, ...result.diagnostics.map((d) => d.message), summary] };
+  }
+
+  /** One thing in full: its attributes, the relations it plays in, and a relation's players, each by a query that is added to the Log. */
+  async detail(model: ResultsModel, id: string): Promise<{ readonly detail: ThingDetail | undefined; readonly log: readonly string[] }> {
+    const node: AnswerNode | undefined = model.graph?.nodes.find((candidate) => candidate.id === id);
+    if (node === undefined || node.kind === 'attribute') return { detail: undefined, log: [...model.log, '', 'Detail: that is not a thing in the graph.'] };
+    const limit = this.options.rowLimit ?? DEFAULT_ROW_LIMIT;
+    const log = [...model.log, '', `Detail of ${node.type} ${node.iid ?? node.id}:`];
+    let truncated = false;
+    const rowsOf = async (what: ExpansionWhat): Promise<readonly CellRow[]> => {
+      const query = expansionQuery(node, what, 'node', limit);
+      if ('refused' in query) {
+        log.push(`Refused: ${query.refused}`);
+        return [];
+      }
+      log.push(query.statement);
+      const result = await this.runRaw(query.statement);
+      if (result.kind === 'refused') {
+        log.push(`Refused (${result.reason}): ${result.message}`);
+        return [];
+      }
+      const rows = result.cells ?? [];
+      if (rows.length > limit) truncated = true;
+      return rows.slice(0, limit);
+    };
+    const attributes = await rowsOf('attributes');
+    const relations = await rowsOf('relations');
+    const links = node.kind === 'relation' ? await rowsOf('links') : [];
+    return { detail: detailOf(node, { attributes, relations, links, truncated }), log };
   }
 
   /**

@@ -72,6 +72,7 @@ describe('the Graph tab', () => {
     expect(html).toContain('id="graph-search"');
     expect(html).toContain('1 node(s), 0 edge(s), 3 not drawn');
     expect(html).toContain('id="graph-host"');
+    expect(html).toContain('id="detail"');
     expect(html).toContain('drawn only where a row of the answer states it');
   });
 
