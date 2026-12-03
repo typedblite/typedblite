@@ -1,6 +1,6 @@
 ---
 kind: checklist
-status: in-progress
+status: complete
 feature: graph-explorer
 phase: 05-exploring
 ---
@@ -66,5 +66,6 @@ open the detail of one thing. Every expansion is a read and says what it did not
 
 - [x] Docs: `AGENTS.md`, the extension README and CHANGELOG
       *Evidence:* AGENTS.md, apps/vscode README and CHANGELOG.
-- [ ] Exit gate: clean-tree `npm run gate` (without `CI=true`), `npm run check-packages`, coverage floor
-- [ ] `summary.md`; feature-doc Phase Plan row 05 → Complete with link
+- [x] Exit gate: clean-tree `npm run gate` (without `CI=true`), `npm run check-packages`, coverage floor
+      *Evidence:* gate passed, 14 of 14, first run.
+- [x] `summary.md`; feature-doc Phase Plan row 05 → Complete with link
