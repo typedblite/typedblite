@@ -40,7 +40,7 @@ either way.
       `workspaces` (`libs/doc-ingest/*`, which `npm install` then links)
 - [x] `npm run check-packages` passes after a build: the tarball ships `out` and `src`, no specs, no tsconfig
       *Evidence:* `@typedblite/doc-ingest-domain@0.3.4: 8 files, 6.3 kB packed`, and "Every package ships what it should." (re-run at the exit gate, once the library has its code).
-- [ ] It is listed where the other store libraries are: the README's package table, AGENTS.md's layout diagram and project list
+- [x] It is listed where the other store libraries are: the README's package table, AGENTS.md's layout diagram and project list
 
 ## Front matter
 
