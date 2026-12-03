@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # Adding a TypeQLite construct
 
 This is the path a new piece of TypeQL takes through TypeDBLite: from grammar, through validation and

@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # Releasing
 
 How the npm packages are versioned, checked and published. The promises a version makes to users are in

@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # When to use TypeDBLite, and when not
 
 > **Draft, for the maintainer's review.** The tone, and the section on TypeDB, need a person's eye before this is

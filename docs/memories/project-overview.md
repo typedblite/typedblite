@@ -1,3 +1,7 @@
+---
+kind: memory
+---
+
 # TypeDBLite — Project Overview
 
 Canonical reference for AI agents and automated tools. Keep this in sync with the repo as it evolves; it is the source of truth for project context across sessions.

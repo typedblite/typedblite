@@ -1,3 +1,7 @@
+---
+kind: note
+---
+
 # Testing
 
 TypeDBLite is tested at four levels. Specs test the language library, tests test the engine, the
