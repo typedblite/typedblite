@@ -49,7 +49,7 @@ flowchart LR
 | Ingest | **None here.** The stores arrived with `document.add` only. Nothing reads a folder of Markdown |
 | Extension | `apps/vscode` (0.3.4) has the language server, notebook, debugger and an engine-host client. **No webview, no tree view, no data-store client**, and no menu on the Explorer context |
 | Graph UI | The [graph-explorer feature](../workbench/graph-explorer/graph-explorer.feature.md) is proposed, not started. It owns the webview and graph-library questions (the workbench initiative's decision 3) |
-| ADRs | ADR-015 (the stores live here) is **Accepted** (2026-12-02). The next free number is **ADR-016** |
+| ADRs | ADR-015 (the stores live here) and ADR-016 (the documentation ingest) are **Accepted** (2026-12-02). The next free number is **ADR-017** |
 
 ### Two gaps in the data-store that the explorer cannot work around
 
@@ -194,7 +194,7 @@ All six took the recommendation. Each says what it changes in the build.
 
 ### Follow-ups these decisions create
 
-- **ADR-016** (doc-ingest Phase 00) records D1 and D2, since both change the data-store's public surface.
+- **ADR-016** (doc-ingest Phase 00, accepted 2026-12-02) records D1 and D2, since both change the data-store's public surface.
 - **The release plan and `docs/development/releasing.md`** say 1.0.0 is the live-data graph explorer. They stay true under D4, but should name the minor release that comes before it.
 - **The webview and graph library** are still the graph explorer's open question (workbench decision 3). Whichever feature starts first decides it; D4 only says the two share it.
 

@@ -1,6 +1,6 @@
 ---
 kind: adr
-status: proposed
+status: accepted
 date: 2026-12-02
 decision-owners: [Founder, TypeDBLite maintainers]
 extends: [adr-015]
@@ -8,7 +8,8 @@ extends: [adr-015]
 
 # ADR-016: The documentation ingest reads front matter into both stores and projects the graph
 
-- **Status:** Proposed on 2026-12-02. Every decision below is a recommendation until the founder accepts it.
+- **Status:** Accepted on 2026-12-02. The founder accepted D1 to D12 as written, and answered the feature's five open questions the same
+  day (recorded in the feature document's *Decisions taken in Phase 00*).
 - **Date:** 2026-12-02
 - **Decision owners:** Founder; TypeDBLite maintainers
 - **Extends:** [ADR-015](adr-015-the-document-and-graph-stores-live-in-this-repository.md) (the stores live in this
