@@ -33,12 +33,14 @@ of the phase, it is the natural place to split; decide that at its exit evidence
 
 Both were handed over from Phase 00 as **not measured**, and the design stands on them. Re-run on a scratch store, before any code.
 
-- [ ] 🔴 **A `document.update`-shaped write is one transaction:** replace a document's content inside one
+- [x] 🔴 **A `document.update`-shaped write is one transaction:** replace a document's content inside one
       `TypeDBLiteDatabase.transaction`, throw before it commits, and the document is at its **old** content; commit, and it is at
       its new. Record the script and its output as evidence
-- [ ] 🔴 **The document schema takes `doc-revision` on an existing store:** apply the schema with the new optional attribute and
+      *Evidence:* [update-transaction.mjs](measurements/update-transaction.mjs): a throw leaves `Old`, a commit gives `New`, a SIGKILL between the delete and the insert leaves `Old` (1 document), and the same kill with no transaction leaves 0 documents. Tabled in the summary.
+- [x] 🔴 **The document schema takes `doc-revision` on an existing store:** apply the schema with the new optional attribute and
       its `owns` to a store that already holds documents; it opens, **keeps every row**, reads the old documents as having no
       revision, and takes a revision on a new write
+      *Evidence:* [revision-schema.mjs](measurements/revision-schema.mjs): it reopens, keeps 3 of 3 documents and their facets, reads none as having a revision, takes a revision on an old and a new document, and full-text search still finds all four. Tabled in the summary.
 
 ## The revision (document-store domain, ADR-016 D12)
 
