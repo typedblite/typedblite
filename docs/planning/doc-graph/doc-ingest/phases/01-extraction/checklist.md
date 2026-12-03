@@ -103,8 +103,9 @@ Pure functions, each with specs; ADR-016 D3. Every "checked to fail" item names 
 - [x] **Link resolution** by normalising the target against the file's own path; a target that leaves the project root, or matches no
       known document, is a named problem and draws no edge
       *Evidence:* *Evidence:* `resolve-link.spec.ts` (10 specs): normalised against the file's directory, `..` collapsed, a Windows separator, a leading slash from the root; outside the root and no-such-document are each an `unresolved-link` problem with file, line and reason; a self-link is no edge and no problem.
-- [ ] *Checked to fail:* `extends: [adr-008]` resolves to the ADR whose file starts `adr-008-`; two matches give the ambiguity problem;
+- [x] *Checked to fail:* `extends: [adr-008]` resolves to the ADR whose file starts `adr-008-`; two matches give the ambiguity problem;
       a link inside backticks gives no edge
+      *Evidence:* *Evidence:* `edges.spec.ts` chains text to references to resolution. Mutations, each restored: dropping the prefix-and-hyphen rule turned 7 specs red; raising the ambiguity threshold turned 2 red; not blanking code spans turned 2 red (links.spec.ts and edges.spec.ts). 145 specs pass after.
 
 ## The sweep
 
