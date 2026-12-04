@@ -1,6 +1,6 @@
 ---
 kind: checklist
-status: in-progress
+status: complete
 feature: doc-graph-explorer
 phase: 01-open-a-store
 ---
@@ -53,4 +53,4 @@ documents. **No drawing**: the e2e asserts what was read.
 
 - [ ] Build, typecheck and test green for what is touched; the gate; conformance unchanged at 1742 of 1756
 - [x] `summary.md`, the feature doc's Phase Plan, ADR-018's note on D2 and D6
-- [ ] Merged into `feat/doc-graph-explorer`
+- [x] Merged into `feat/doc-graph-explorer` (PR #191, `04bd853`, 2026-12-04)

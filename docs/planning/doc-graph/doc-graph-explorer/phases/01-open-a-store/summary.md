@@ -1,6 +1,6 @@
 ---
 kind: summary
-status: in-progress
+status: complete
 feature: doc-graph-explorer
 phase: 01-open-a-store
 ---
