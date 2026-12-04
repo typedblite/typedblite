@@ -5,6 +5,13 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://www.npmjs.com/package/@typedblite/runtime"><img alt="npm version" src="https://img.shields.io/npm/v/@typedblite/runtime?label=npm&color=e8590c"></a>
+  <a href="https://github.com/typedblite/typedblite/blob/main/LICENSE"><img alt="License: MPL-2.0" src="https://img.shields.io/badge/license-MPL--2.0-blue"></a>
+  <a href="https://github.com/typedblite/typedblite/blob/main/docs/guides/compatibility.md"><img alt="Node.js 22.16 or later" src="https://img.shields.io/badge/node-%E2%89%A522.16-339933"></a>
+  <a href="https://github.com/typedblite/typedblite/blob/main/CONFORMANCE.md"><img alt="TypeDB conformance: 1,742 of 1,756 scenarios" src="https://img.shields.io/badge/TypeDB%20conformance-1742%2F1756-brightgreen"></a>
+</p>
+
 # TypeDBLite
 
 **TypeDBLite brings TypeDB's data model and the TypeQL query language into your own process.** It is a
