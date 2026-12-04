@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/notebook",
   "description": "The TypeQLite notebook's pure logic, shared by the VS Code extension and the browser notebook: the Markdown file format, running a cell, a notebook's sessions, and how an answer is shown",
-  "version": "0.0.1",
+  "version": "0.3.4",
   "license": "MPL-2.0",
   "private": true,
   "type": "module",

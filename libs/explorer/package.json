@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/explorer",
   "description": "The TypeQLite graph explorer's pure logic, shared by the VS Code extension and its webview: a run's answer as the Log, Table and Raw views, and the messages the panel and the extension send each other",
-  "version": "0.0.1",
+  "version": "0.3.4",
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
