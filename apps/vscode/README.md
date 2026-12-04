@@ -220,8 +220,9 @@ host's answer as JSON). The Graph view comes later.
 
 **TypeDBLite: Doc-Graph: Open a Store** reads the documentation graph of a data store: the first workspace folder that is a project
 (it has a project marker, which the data store itself checks), or a directory you choose with **Doc-Graph: Choose Another
-Project…**. **It draws nothing yet**; the status bar says what it read, for example `$(type-hierarchy) my-project · 130 documents`,
-and clicking it reads the store again. The view refreshes only when asked.
+Project…**. It opens a panel that draws the graph (a node per document coloured by its `kind`, an edge per link with its label); the status
+bar says what it read, for example `$(type-hierarchy) my-project · 130 documents`, and clicking it reads the store again. The view
+refreshes only when asked.
 
 - **It only reads.** It calls the data store's queries (`document.list`, `graph.list`, `graph.node.list`, `graph.edge.list`) and
   never a command, so it adds nothing to the store. A directory with no marker is not made a project by looking at it: you are
@@ -230,6 +231,13 @@ and clicking it reads the store again. The view refreshes only when asked.
 - **At most `typedblite.docGraph.nodeLimit` nodes** (500) are read, the first by id, and the status bar's tooltip says how many were
   not. An edge is kept only when both of its nodes were read.
 - It reads the graph named *Documentation*, which the ingest writes; a store with documents and no such graph says so.
+- **Filter.** The sidebar lists every facet the documents carry (`kind`, `status`, `tags`, and any other) with its values and counts.
+  A document stays when, for each facet you chose, it has any of the chosen values.
+- **Search.** The search box runs the store's content search (`document.search`) and highlights the matches that the filter keeps. Text
+  the store refuses (such as `~`) is reported with its reason.
+- **Detail.** Click a node to see its facets and its neighbours, in and out, with each edge's label; click a neighbour to follow it.
+- **Open file.** The detail's button opens the document's file in the editor. A path that is absolute or climbs out of the project is
+  refused, and a file that is gone says so.
 
 ## Ingest Documentation
 

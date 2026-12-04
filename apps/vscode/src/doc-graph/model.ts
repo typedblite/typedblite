@@ -1,3 +1,4 @@
+import { facetOptions, type FacetOption } from './facets.js';
 import type { DocNode, ReadState, StoreRead } from './store.js';
 
 /**
@@ -46,6 +47,8 @@ export interface GraphModel {
   readonly nodes: readonly ModelNode[];
   readonly edges: readonly ModelEdge[];
   readonly legend: readonly LegendEntry[];
+  /** The facets the drawn nodes carry, to filter by. Empty when nothing is drawn. */
+  readonly facets: readonly FacetOption[];
   /** What was not drawn and why, and what an empty panel should say. Plain text: the panel never sets it as markup. */
   readonly notices: readonly string[];
   readonly totals: { readonly nodes: number; readonly edges: number; readonly undrawnNodes: number; readonly undrawnEdges: number };
@@ -62,8 +65,8 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count.toLoca
 
 export function graphModel(project: string, read: StoreRead): GraphModel {
   const totals = { nodes: read.totalNodes, edges: read.totalEdges, undrawnNodes: read.undrawnNodes, undrawnEdges: read.undrawnEdges };
-  if (read.state === 'no-documents') return { state: read.state, project, nodes: [], edges: [], legend: [], notices: ['This store has no documents. Run Ingest documentation to fill it.'], totals };
-  if (read.state === 'no-documentation-graph') return { state: read.state, project, nodes: [], edges: [], legend: [], notices: [`${plural(read.documents, 'document')}, but no graph named Documentation. Run Ingest documentation.`], totals };
+  if (read.state === 'no-documents') return { state: read.state, project, nodes: [], edges: [], legend: [], facets: [], notices: ['This store has no documents. Run Ingest documentation to fill it.'], totals };
+  if (read.state === 'no-documentation-graph') return { state: read.state, project, nodes: [], edges: [], legend: [], facets: [], notices: [`${plural(read.documents, 'document')}, but no graph named Documentation. Run Ingest documentation.`], totals };
 
   const colors = colorsFor(read.nodes.flatMap((node) => kindOf(node) ?? []));
   const nodes = read.nodes.map((node): ModelNode => {
@@ -89,6 +92,7 @@ export function graphModel(project: string, read: StoreRead): GraphModel {
     nodes,
     edges: read.edges.map((edge): ModelEdge => ({ id: edge.edgeId, source: edge.sourceNodeId, target: edge.targetNodeId, ...(edge.label === undefined ? {} : { label: edge.label }) })),
     legend,
+    facets: facetOptions(nodes),
     notices,
     totals,
   };

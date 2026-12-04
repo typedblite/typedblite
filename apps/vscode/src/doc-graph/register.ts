@@ -6,10 +6,15 @@ import * as vscode from 'vscode';
 import { INGEST_COMMAND } from '../data-store/constants.js';
 import type { DataStoreTools } from '../data-store/register.js';
 import { HostRequestError, HostUnavailableError } from '../host/host-client.js';
-import { CHOOSE_COMMAND, DEFAULT_NODE_LIMIT, NODE_LIMIT_SETTING, OPEN_COMMAND, STATE_COMMAND } from './constants.js';
+import { CHOOSE_COMMAND, DEFAULT_NODE_LIMIT, FILTER_COMMAND, NODE_LIMIT_SETTING, OPEN_COMMAND, OPEN_FILE_COMMAND, SEARCH_COMMAND, SELECT_COMMAND, STATE_COMMAND } from './constants.js';
+import { detailOf, type Detail } from './detail.js';
+import { readSelection, type FilterSelection } from './facets.js';
+import { focusOf, type Focus } from './focus.js';
 import { graphModel, type GraphModel } from './model.js';
 import { docGraphPanelHtml } from './panel-html.js';
-import { isFromDocGraphPanel, type Drawn, type ToDocGraphPanel } from './protocol.js';
+import { projectFile } from './project-file.js';
+import { isFromDocGraphPanel, type Drawn, type Focused, type ToDocGraphPanel } from './protocol.js';
+import { MAX_SEARCH_TEXT, searchDocuments, type SearchResult } from './search.js';
 import { describeRead, firstProjectRoot, readOnly, readStore, type StoreRead } from './store.js';
 import { newNonce } from '../explorer/panel-html.js';
 
@@ -22,7 +27,18 @@ export interface DocGraphSnapshot {
   readonly read?: StoreRead;
   readonly status: { readonly visible: boolean; readonly text: string; readonly tooltip: string };
   /** The panel: whether it is open, what it was last sent, and what it said it drew. */
-  readonly panel: { readonly open: boolean; readonly model?: GraphModel; readonly drawn?: Drawn };
+  readonly panel: {
+    readonly open: boolean;
+    readonly model?: GraphModel;
+    readonly drawn?: Drawn;
+    readonly selection: FilterSelection;
+    readonly search?: { readonly text: string; readonly total: number; readonly refused?: string };
+    readonly focus?: Focus;
+    readonly focused?: Focused;
+    readonly detail?: Detail | null;
+    /** The last file opened from a node: the document, and the path inside the project that was opened. */
+    readonly opened?: { readonly id: string; readonly path: string };
+  };
 }
 
 /** A store to open without a dialog: for a script, a test, or another extension. */
@@ -44,14 +60,76 @@ export function registerDocGraph(context: vscode.ExtensionContext, tools: DataSt
   let panel: vscode.WebviewPanel | undefined;
   let model: GraphModel | undefined;
   let drawn: Drawn | undefined;
+  let selection: FilterSelection = {};
+  let search: SearchResult | undefined;
+  let selected: string | null = null;
+  let focus: Focus | undefined;
+  let focused: Focused | undefined;
+  let detail: Detail | null | undefined;
+  let opened: { id: string; path: string } | undefined;
 
+  const send = (message: ToDocGraphPanel) => void panel?.webview.postMessage(message);
   const post = () => {
-    if (model !== undefined) void panel?.webview.postMessage({ type: 'graph', model } satisfies ToDocGraphPanel);
+    if (model !== undefined) send({ type: 'graph', model });
+  };
+  const reader = () => {
+    if (current === undefined) throw new Error('No store is open.');
+    const { root } = current;
+    return readOnly((operation, input) => client.call(root, operation, input));
+  };
+  const nodeLimit = () => vscode.workspace.getConfiguration().get<number>(NODE_LIMIT_SETTING) ?? DEFAULT_NODE_LIMIT;
+
+  /** What the panel shows follows from the filter, the search and the selection, and the extension decides it (`focusOf`). */
+  const refocus = () => {
+    if (model === undefined) return;
+    focus = focusOf(model, { selection, ...(search === undefined ? {} : { search }), selected });
+    // A selection the filter now hides is closed, so the detail never shows what the graph does not.
+    if (selected !== null && focus.selected === null) {
+      selected = null;
+      detail = null;
+      send({ type: 'detail', detail: null });
+    }
+    send({ type: 'focus', focus });
+  };
+  const onFilter = (next: FilterSelection) => {
+    selection = next;
+    refocus();
+  };
+  const onSearch = async (text: string): Promise<void> => {
+    search = text.trim() === '' || current === undefined ? undefined : await searchDocuments(reader(), text, nodeLimit());
+    refocus();
+  };
+  const onSelect = (id: string | null) => {
+    selected = id;
+    detail = model === undefined || id === null ? null : (detailOf(model, id) ?? null);
+    send({ type: 'detail', detail });
+    refocus();
+  };
+  /** Open the file behind a document. 🔴 Its `path` is the store's data and is not trusted: `projectFile` refuses what leaves the project. */
+  const onOpenFile = async (id: string): Promise<void> => {
+    if (current === undefined || model === undefined || !model.nodes.some((node) => node.id === id)) return;
+    const document = await reader()<{ path?: string } | undefined>('document.get', { 'document-id': id });
+    if (document?.path === undefined) return void vscode.window.showWarningMessage(`The store no longer holds ${id}: ingest the documentation again.`);
+    const file = projectFile(current.root, document.path);
+    if (file === undefined) return void vscode.window.showWarningMessage(`Not opened: the path ${JSON.stringify(document.path)} is not inside the project.`);
+    try {
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.file(file)), { viewColumn: vscode.ViewColumn.One, preview: false });
+      opened = { id, path: document.path };
+    } catch {
+      void vscode.window.showWarningMessage(`The file ${document.path} is gone. Ingest the documentation again.`);
+    }
   };
   /** Draw what was read: the panel opens the first time and is reused after, and a read is what redraws it. */
   const showGraph = (project: string, read: StoreRead): void => {
     model = graphModel(project, read);
     drawn = undefined;
+    // A new read is a new graph: what was filtered, searched and selected in the old one means nothing in it.
+    selection = {};
+    search = undefined;
+    selected = null;
+    focus = undefined;
+    focused = undefined;
+    detail = undefined;
     if (panel !== undefined) {
       panel.reveal(undefined, true);
       return post();
@@ -63,6 +141,11 @@ export function registerDocGraph(context: vscode.ExtensionContext, tools: DataSt
     panel.webview.onDidReceiveMessage((message: unknown) => {
       if (!isFromDocGraphPanel(message)) return;
       if (message.type === 'drawn') drawn = message.drawn;
+      else if (message.type === 'focused') focused = message.focused;
+      else if (message.type === 'filter') onFilter(readSelection(message.selection) ?? {});
+      else if (message.type === 'search') void onSearch(message.text);
+      else if (message.type === 'select') onSelect(message.id);
+      else if (message.type === 'open') void onOpenFile(message.id);
       else post();
     });
     panel.onDidDispose(() => {
@@ -150,7 +233,17 @@ export function registerDocGraph(context: vscode.ExtensionContext, tools: DataSt
   const snapshot = (): DocGraphSnapshot => ({
     ...(current === undefined ? {} : { root: current.root, project: current.project, read: current.read }),
     status: { visible: current !== undefined, text: status.text ?? '', tooltip: typeof status.tooltip === 'string' ? status.tooltip : '' },
-    panel: { open: panel !== undefined, ...(model === undefined ? {} : { model }), ...(drawn === undefined ? {} : { drawn }) },
+    panel: {
+      open: panel !== undefined,
+      ...(model === undefined ? {} : { model }),
+      ...(drawn === undefined ? {} : { drawn }),
+      selection,
+      ...(search === undefined ? {} : { search: { text: search.text, total: search.total, ...(search.refused === undefined ? {} : { refused: search.refused }) } }),
+      ...(focus === undefined ? {} : { focus }),
+      ...(focused === undefined ? {} : { focused }),
+      ...(detail === undefined ? {} : { detail }),
+      ...(opened === undefined ? {} : { opened }),
+    },
   });
 
   context.subscriptions.push(
@@ -162,5 +255,22 @@ export function registerDocGraph(context: vscode.ExtensionContext, tools: DataSt
       return picked === undefined ? snapshot() : open({ root: picked.fsPath });
     }),
     vscode.commands.registerCommand(STATE_COMMAND, snapshot),
+    // What the panel's messages do, as commands, so the e2e can drive them without a webview to click. Hidden from the palette.
+    vscode.commands.registerCommand(FILTER_COMMAND, (value: unknown) => {
+      onFilter(readSelection(value) ?? {});
+      return snapshot();
+    }),
+    vscode.commands.registerCommand(SEARCH_COMMAND, async (text: unknown) => {
+      await onSearch(typeof text === 'string' ? text.slice(0, MAX_SEARCH_TEXT) : '');
+      return snapshot();
+    }),
+    vscode.commands.registerCommand(SELECT_COMMAND, (id: unknown) => {
+      onSelect(typeof id === 'string' ? id : null);
+      return snapshot();
+    }),
+    vscode.commands.registerCommand(OPEN_FILE_COMMAND, async (id: unknown) => {
+      if (typeof id === 'string') await onOpenFile(id);
+      return snapshot();
+    }),
   );
 }

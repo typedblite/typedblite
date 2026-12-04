@@ -7,3 +7,8 @@ export const STATE_COMMAND = 'typedblite.docGraph.state';
 /** The most nodes the explorer reads (ADR-018 D6). */
 export const NODE_LIMIT_SETTING = 'typedblite.docGraph.nodeLimit';
 export const DEFAULT_NODE_LIMIT = 500;
+/** What the panel's messages do, as commands the e2e runs: filter by facets, search the content, select a document, open its file. Hidden from the palette. */
+export const FILTER_COMMAND = 'typedblite.docGraph.filter';
+export const SEARCH_COMMAND = 'typedblite.docGraph.search';
+export const SELECT_COMMAND = 'typedblite.docGraph.select';
+export const OPEN_FILE_COMMAND = 'typedblite.docGraph.openFile';
