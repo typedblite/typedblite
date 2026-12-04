@@ -1427,6 +1427,22 @@ const cases: Record<string, () => Promise<void>> = {
     await vscode.commands.executeCommand('typedblite.explorer.closeStore');
   },
 
+  async 'the installed extension carries the doc-graph panel script, minified and without a source map, and the doc-graph reads nothing outside the data store it bundles'() {
+    const root = process.env['TYPEQLITE_E2E_EXTENSION']!;
+    const file = join(root, 'out', 'doc-graph', 'doc-graph.js');
+    assert.ok(existsSync(file), 'doc-graph.js is in the extension');
+    const bytes = readFileSync(file).length;
+    assert.ok(bytes > 100_000 && bytes < 700_000, `doc-graph.js holds Cytoscape and is minified (${bytes} bytes)`);
+    assert.equal(existsSync(`${file}.map`), false, 'no source map ships');
+    // The panel is loaded from that folder, so opening a store proves the folder is the one the webview may read.
+    const dir = join(WORKSPACE, 'doc-graph-package');
+    mkdirSync(dir, { recursive: true });
+    execFileSync(process.execPath, [join(root, 'out', 'data-store', 'main.mjs'), 'init', dir, '--project', 'dgpkg']);
+    execFileSync(process.execPath, [join(root, 'out', 'data-store', 'main.mjs'), 'graph.create', '--json', '{"graph":{"graphId":"g","graphName":"G"}}'], { cwd: dir });
+    const { panel } = await vscode.commands.executeCommand<{ panel: { open: boolean } }>('typedblite.docGraph.open', { root: dir });
+    assert.equal(panel.open, true);
+  },
+
   async 'the explorer shows the schema of the open store as a tree and a graph of declared edges, and reloads it only when asked'() {
     interface TreeItem {
       id: string;

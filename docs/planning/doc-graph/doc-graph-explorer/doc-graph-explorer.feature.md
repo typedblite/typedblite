@@ -10,7 +10,7 @@ depends-on: [doc-ingest, graph-explorer]
 
 # Doc-Graph Explorer — Feature Doc
 
-> **Status:** 🚧 In progress, Phase 00 done and awaiting its merge · **Written:** 2026-12-04 · **Branch:** `feat/doc-graph-explorer`, from `main`
+> **Status:** ✅ Complete, awaiting the founder's review of the pull request into `main` · **Written:** 2026-12-04 · **Branch:** `feat/doc-graph-explorer`, from `main`
 > (cut 2026-12-04 at `2e76007`) · **Depends on:** [doc-ingest](../doc-ingest/doc-ingest.feature.md) (complete, on `main`) and the
 > [graph explorer](../../workbench/graph-explorer/graph-explorer.feature.md) (complete, on `main`), whose webview and graph library
 > this reuses · **Governed by:** [ADR-018](../../../architecture/adr-018-the-doc-graph-explorer-is-its-own-panel-over-the-data-store.md) (accepted)
@@ -163,7 +163,7 @@ and asserts the model it reports. No pixel tests.
 | 02 | The documentation graph: render, pan, zoom, colour by kind, labelled edges, the node cap | Done, merged (#192) | [summary](phases/02-draw/summary.md) |
 | 03 | Filter, search, a document's detail, open the file | Done, merged (#193) | [summary](phases/03-filter-search-open/summary.md) |
 | 04 | Any graph in the store; the size bound at scale | Done, merged (#194) | [summary](phases/04-other-graphs-and-scale/summary.md) |
-| 05 | Packaging, the e2e cases that need the finished package, README and `AGENTS.md` | Not started | |
+| 05 | Packaging, the e2e cases that need the finished package, README and `AGENTS.md` | Done, in review | [summary](phases/05-package-and-docs/summary.md) |
 
 ## Phase Intent
 
