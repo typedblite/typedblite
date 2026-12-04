@@ -1,6 +1,6 @@
 ---
 kind: checklist
-status: in-progress
+status: complete
 feature: doc-graph-explorer
 phase: 02-draw
 ---
@@ -46,4 +46,4 @@ label, with pan, zoom and drag, the node cap and the count of what was not drawn
 ## Outputs
 
 - [x] `summary.md`, the feature doc's Phase Plan
-- [ ] Merged into `feat/doc-graph-explorer`
+- [x] Merged into `feat/doc-graph-explorer` (PR #192, `e3f85bd`, 2026-12-04)

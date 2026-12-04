@@ -1,6 +1,6 @@
 ---
 kind: summary
-status: in-progress
+status: complete
 feature: doc-graph-explorer
 phase: 02-draw
 ---
