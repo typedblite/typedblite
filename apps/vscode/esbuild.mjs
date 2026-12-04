@@ -53,6 +53,21 @@ const webview = await esbuild.build({
 });
 writeFileSync('dist/meta-webview.json', JSON.stringify(webview.metafile));
 
+// The doc-graph explorer's webview script, the same way: a third Cytoscape copy, on purpose (ADR-018 D1).
+const docGraphWebview = await esbuild.build({
+  entryPoints: { 'doc-graph': 'src/doc-graph/webview/doc-graph.ts' },
+  outdir: 'out/doc-graph',
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: 'es2022',
+  sourcemap: !minify,
+  minify,
+  logLevel: 'warning',
+  metafile: true,
+});
+writeFileSync('dist/meta-doc-graph-webview.json', JSON.stringify(docGraphWebview.metafile));
+
 // The TypeQLite Theme Bridge, a second extension that runs where the color themes are (ADR-010 D7).
 await esbuild.build({
   entryPoints: { extension: 'src/theme-bridge.ts' },

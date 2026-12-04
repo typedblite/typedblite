@@ -879,6 +879,75 @@ const cases: Record<string, () => Promise<void>> = {
     assert.equal(existsSync(join(bare, '.data')), false, 'opening a directory with no marker created nothing in it');
   },
 
+  async 'the doc-graph panel draws the documentation graph: a node for each document coloured by its kind, a labelled edge for each link, a legend, and what the node limit left out'() {
+    const binary = join(process.env['TYPEQLITE_E2E_EXTENSION']!, 'out', 'data-store', 'main.mjs');
+    interface Drawn {
+      nodes: number;
+      edges: number;
+      labelledEdges: number;
+      colors: Record<string, string>;
+    }
+    interface Snapshot {
+      panel: {
+        open: boolean;
+        model?: { state: string; nodes: { id: string; kind?: string; color: string }[]; edges: { label?: string }[]; legend: { kind?: string; count: number }[]; notices: string[] };
+        drawn?: Drawn;
+      };
+    }
+    const state = () => vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.state');
+    /** The panel draws after it is sent the model, and says so: wait for that report, which is the picture and not the message. */
+    const drawn = async (): Promise<Drawn> => {
+      for (let i = 0; i < 200; i += 1) {
+        const { panel } = await state();
+        if (panel.drawn !== undefined) return panel.drawn;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error('the panel never reported what it drew');
+    };
+
+    const root = join(WORKSPACE, 'doc-graph-draw');
+    mkdirSync(join(root, 'docs'), { recursive: true });
+    execFileSync(process.execPath, [binary, 'init', root, '--project', 'dgdraw']);
+    writeFileSync(join(root, 'docs', 'a.md'), '---\nkind: adr\n---\n# A\n\nSee [b](b.md) and [c](c.md).\n');
+    writeFileSync(join(root, 'docs', 'b.md'), '---\nkind: guide\n---\n# B\n\nSee [c](c.md).\n');
+    writeFileSync(join(root, 'docs', 'c.md'), '---\nkind: a-kind-the-explorer-has-never-heard-of\n---\n# C\n');
+    writeFileSync(join(root, 'docs', 'd.md'), '# D, with no kind\n');
+    execFileSync(process.execPath, [binary, 'documentation.ingest', '--path', 'docs'], { cwd: root });
+
+    await vscode.commands.executeCommand('typedblite.docGraph.open', { root });
+    const first = await state();
+    assert.equal(first.panel.open, true, 'opening a store opens the panel');
+    const model = first.panel.model!;
+    assert.equal(model.state, 'read');
+    assert.equal(model.nodes.length, 4);
+    assert.equal(model.edges.length, 3);
+    assert.ok(model.edges.every((edge) => edge.label === 'links-to'), 'every edge carries its label');
+    // A colour for each kind, the unknown one included, and the neutral one for the document with none.
+    const colors = new Map(model.nodes.map((node) => [node.kind ?? '', node.color]));
+    assert.equal(colors.size, 4);
+    assert.equal(new Set(colors.values()).size, 4, 'the four kinds are four colours');
+    assert.deepEqual(model.legend.map((entry) => entry.kind ?? '(none)').sort(), ['(none)', 'a-kind-the-explorer-has-never-heard-of', 'adr', 'guide']);
+
+    // What the panel drew is the model: its report, not only what it was sent.
+    const picture = await drawn();
+    assert.deepEqual([picture.nodes, picture.edges, picture.labelledEdges], [4, 3, 3]);
+    assert.deepEqual(picture.colors, Object.fromEntries(colors), 'each kind is the colour the model gave it');
+
+    // Bounded: a node limit of two draws two documents and says it left two out; the edges between them are the ones drawn.
+    const limit = 'typedblite.docGraph.nodeLimit';
+    await vscode.workspace.getConfiguration().update(limit, 2, vscode.ConfigurationTarget.Global);
+    try {
+      await vscode.commands.executeCommand('typedblite.docGraph.open', { root });
+      const bounded = await drawn();
+      assert.equal(bounded.nodes, 2);
+      assert.equal(bounded.edges, 1, 'only the link between the two documents that were read');
+      const { panel } = await state();
+      assert.deepEqual(panel.model?.notices, ['2 documents drawn of 4: 2 not drawn (the node limit).', '2 links to a document that is not drawn, so not drawn either.']);
+    } finally {
+      await vscode.workspace.getConfiguration().update(limit, undefined, vscode.ConfigurationTarget.Global);
+    }
+  },
+
   async 'the explorer runs the statement at the cursor, and shows its Log, Table and Raw in the results panel'() {
     interface Snapshot {
       state: { open: boolean; location?: string; mode: 'auto' | 'manual'; uncommitted: boolean };
