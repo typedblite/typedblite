@@ -313,6 +313,26 @@
         "category": "TypeDBLite"
       },
       {
+        "command": "typedblite.docGraph.filter",
+        "title": "Doc-Graph: Filter",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.docGraph.search",
+        "title": "Doc-Graph: Search",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.docGraph.select",
+        "title": "Doc-Graph: Select",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.docGraph.openFile",
+        "title": "Doc-Graph: Open File",
+        "category": "TypeDBLite"
+      },
+      {
         "command": "typedblite.notebook.restart",
         "title": "Restart the Notebook's Store",
         "category": "TypeQLite",
@@ -359,6 +379,22 @@
         },
         {
           "command": "typedblite.docGraph.state",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.docGraph.filter",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.docGraph.search",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.docGraph.select",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.docGraph.openFile",
           "when": "false"
         },
         {

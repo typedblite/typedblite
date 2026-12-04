@@ -1,7 +1,7 @@
 /**
  * Reading a data store for the doc-graph explorer (feature doc-graph-explorer, Phase 01, ADR-018).
  *
- * 🔴 **Read-only** (feature invariant 1). The reader takes the *name* of an operation, and only the four below are accepted: a
+ * 🔴 **Read-only** (feature invariant 1). The reader takes the *name* of an operation, and only the queries below are accepted: a
  * command cannot be sent through it, by its type and again at run time. The ingest is its own command; this offers it and never runs it.
  *
  * 🔴 **The extension never defines the model** (invariant 2). A node's kind and facets arrive as the data store holds them and are
@@ -12,8 +12,8 @@
  * that were read are kept: that scan is the cost of D6 until the edge list can be asked for a node's edges. It is what Phase 04 measures.
  */
 
-/** The only operations this reads through. */
-export const READ_OPERATIONS = ['document.list', 'graph.list', 'graph.node.list', 'graph.edge.list'] as const;
+/** The only operations this reads through. Every one is a query: none writes. */
+export const READ_OPERATIONS = ['document.list', 'document.get', 'document.search', 'graph.list', 'graph.node.list', 'graph.edge.list'] as const;
 export type ReadOperation = (typeof READ_OPERATIONS)[number];
 
 /** One operation's data, for a store that is already chosen. */

@@ -186,6 +186,10 @@ describe('the manifest agrees with langium-config.json', () => {
       docGraph.OPEN_COMMAND,
       docGraph.CHOOSE_COMMAND,
       docGraph.STATE_COMMAND,
+      docGraph.FILTER_COMMAND,
+      docGraph.SEARCH_COMMAND,
+      docGraph.SELECT_COMMAND,
+      docGraph.OPEN_FILE_COMMAND,
       RESTART_COMMAND,
       OPEN_STORE_COMMAND,
       COMMIT_COMMAND,
@@ -199,7 +203,9 @@ describe('the manifest agrees with langium-config.json', () => {
     // A path to an executable is the machine's, not a workspace's: a repository must not choose what runs.
     expect(setting.scope).toBe('machine');
     // The doc-graph explorer's state command is for the e2e, so it is hidden too, and its node limit is bounded.
-    expect(manifest.contributes.menus.commandPalette).toContainEqual({ command: docGraph.STATE_COMMAND, when: 'false' });
+    for (const hidden of [docGraph.STATE_COMMAND, docGraph.FILTER_COMMAND, docGraph.SEARCH_COMMAND, docGraph.SELECT_COMMAND, docGraph.OPEN_FILE_COMMAND]) {
+      expect(manifest.contributes.menus.commandPalette).toContainEqual({ command: hidden, when: 'false' });
+    }
     expect(manifest.contributes.configuration.properties[docGraph.NODE_LIMIT_SETTING]).toMatchObject({ type: 'integer', default: docGraph.DEFAULT_NODE_LIMIT, minimum: 1 });
   });
 
