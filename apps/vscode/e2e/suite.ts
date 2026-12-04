@@ -879,6 +879,34 @@ const cases: Record<string, () => Promise<void>> = {
     assert.equal(existsSync(join(bare, '.data')), false, 'opening a directory with no marker created nothing in it');
   },
 
+  async 'the doc-graph panel opens a store that holds no Documentation graph, lists every graph, switches between them, and draws a label it has never heard of in the neutral colour'() {
+    const binary = join(process.env['TYPEQLITE_E2E_EXTENSION']!, 'out', 'data-store', 'main.mjs');
+    interface Snapshot {
+      panel: { model?: { graphId?: string; graphs: { graphId: string; graphName: string }[]; nodes: { id: string; kind?: string; color: string }[]; edges: { label?: string }[]; legend: { kind?: string }[] } };
+    }
+    const root = join(WORKSPACE, 'doc-graph-any');
+    mkdirSync(root, { recursive: true });
+    execFileSync(process.execPath, [binary, 'init', root, '--project', 'dgany']);
+    const run = (operation: string, json: object) => execFileSync(process.execPath, [binary, operation, '--json', JSON.stringify(json)], { cwd: root });
+    for (const [graphId, graphName] of [['deps', 'Deps'], ['teams', 'Teams']]) run('graph.create', { graph: { graphId, graphName } });
+    for (const id of ['a', 'b']) run('graph.node.add', { node: { nodeId: `deps:${id}`, graphId: 'deps', label: `Package ${id}`, facets: [{ name: 'ecosystem', value: 'npm' }] } });
+    run('graph.node.add', { node: { nodeId: 'teams:x', graphId: 'teams', label: 'Team X' } });
+    run('graph.edge.connect', { edge: { edgeId: 'deps:a|requires|deps:b', sourceNodeId: 'deps:a', targetNodeId: 'deps:b', label: 'requires' } });
+
+    let { panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.open', { root });
+    // No document and no graph named Documentation: the first graph by id is read, and every graph is offered.
+    assert.equal(panel.model?.graphId, 'deps');
+    assert.deepEqual(panel.model?.graphs.map((graph) => graph.graphId), ['deps', 'teams']);
+    assert.equal(panel.model?.nodes.length, 2);
+    assert.deepEqual(panel.model?.edges.map((edge) => edge.label), ['requires']);
+    assert.ok(panel.model?.nodes.every((node) => node.kind === undefined && node.color === panel.model?.nodes[0]?.color), 'nodes with no kind share the neutral colour');
+
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.chooseGraph', 'teams'));
+    assert.equal(panel.model?.graphId, 'teams');
+    assert.deepEqual(panel.model?.nodes.map((node) => node.id), ['teams:x']);
+    assert.deepEqual(panel.model?.edges, []);
+  },
+
   async 'the doc-graph panel draws the documentation graph: a node for each document coloured by its kind, a labelled edge for each link, a legend, and what the node limit left out'() {
     const binary = join(process.env['TYPEQLITE_E2E_EXTENSION']!, 'out', 'data-store', 'main.mjs');
     interface Drawn {

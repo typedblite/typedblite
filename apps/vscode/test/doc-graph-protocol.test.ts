@@ -34,6 +34,7 @@ describe('what else the Doc-Graph panel may post', () => {
     expect(isFromDocGraphPanel({ type: 'select', id: 'p:a' })).toBe(true);
     expect(isFromDocGraphPanel({ type: 'select', id: null })).toBe(true);
     expect(isFromDocGraphPanel({ type: 'open', id: 'p:a' })).toBe(true);
+    expect(isFromDocGraphPanel({ type: 'choose', graphId: 'p:deps' })).toBe(true);
     expect(isFromDocGraphPanel({ type: 'focused', focused: { visible: 3, highlighted: 1, selected: 'p:a' } })).toBe(true);
     expect(isFromDocGraphPanel({ type: 'focused', focused: { visible: 0, highlighted: 0, selected: null } })).toBe(true);
   });
@@ -50,6 +51,9 @@ describe('what else the Doc-Graph panel may post', () => {
       { type: 'select', id: 7 },
       { type: 'select', id: '' },
       { type: 'open', id: null },
+      { type: 'choose' },
+      { type: 'choose', graphId: '' },
+      { type: 'choose', graphId: 5 },
       { type: 'open' },
       { type: 'open', id: 'x'.repeat(201) },
       { type: 'focused' },

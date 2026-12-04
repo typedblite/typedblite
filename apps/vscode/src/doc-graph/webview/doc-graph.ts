@@ -4,7 +4,7 @@ import cytoscape from 'cytoscape';
 import type { Detail } from '../detail.js';
 import type { FilterSelection } from '../facets.js';
 import type { Focus } from '../focus.js';
-import type { GraphModel } from '../model.js';
+import { layoutFor, type GraphModel } from '../model.js';
 import type { Drawn, Focused, ToDocGraphPanel } from '../protocol.js';
 
 /**
@@ -25,6 +25,7 @@ const filters = byId('filters');
 const detailPane = byId('detail');
 const searchBox = byId<HTMLInputElement>('search');
 const searchNotice = byId('search-notice');
+const picker = byId<HTMLSelectElement>('graph-pick');
 
 /** Cytoscape takes colours, not CSS variables, so the theme's are read when drawing. */
 const themeColor = (variable: string, fallback: string): string => getComputedStyle(document.body).getPropertyValue(variable).trim() || fallback;
@@ -40,6 +41,9 @@ let cy: cytoscape.Core | undefined;
 let selection: Record<string, string[]> = {};
 
 function paintChrome(model: GraphModel): void {
+  // A store with one graph has nothing to choose; with several, the picker names each by its name and id (two may share a name).
+  picker.replaceChildren(...model.graphs.map((graph) => el('option', { value: graph.graphId, textContent: `${graph.graphName} (${graph.graphId})`, selected: graph.graphId === model.graphId })));
+  picker.hidden = model.graphs.length < 2;
   notices.replaceChildren(...model.notices.map((text) => el('p', { textContent: text })));
   notices.hidden = model.notices.length === 0;
   legend.replaceChildren(
@@ -105,7 +109,10 @@ function draw(model: GraphModel): Drawn {
       { selector: 'node:selected', style: { 'border-width': 4, 'border-color': accent, 'overlay-opacity': 0.15 } },
     ],
     // A graph of hundreds of nodes is laid out once and not animated: the editor must stay responsive (feature invariant 3).
-    layout: { name: 'cose', animate: false, randomize: false, nodeDimensionsIncludeLabels: true, numIter: model.nodes.length > 200 ? 300 : 1000 },
+    layout:
+      layoutFor(model.nodes.length) === 'cose'
+        ? { name: 'cose', animate: false, randomize: false, nodeDimensionsIncludeLabels: true, numIter: model.nodes.length > 200 ? 300 : 1000 }
+        : { name: 'breadthfirst', animate: false, directed: true, spacingFactor: 0.8 },
   });
   cy.on('tap', 'node', (event) => api.postMessage({ type: 'select', id: event.target.id() }));
   cy.on('tap', (event) => {
@@ -174,6 +181,8 @@ window.addEventListener('message', (event: MessageEvent<ToDocGraphPanel>) => {
   else if (message.type === 'focus') api.postMessage({ type: 'focused', focused: applyFocus(message.focus) });
   else if (message.type === 'detail') showDetail(message.detail);
 });
+
+picker.addEventListener('change', () => api.postMessage({ type: 'choose', graphId: picker.value }));
 
 const search = () => api.postMessage({ type: 'search', text: searchBox.value });
 byId('search-go').addEventListener('click', search);

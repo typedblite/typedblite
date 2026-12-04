@@ -44,6 +44,8 @@ export interface GraphModel {
   readonly project: string;
   /** The graph's id, when one was read. */
   readonly graphId?: string;
+  /** Every graph in the store, to pick another from. */
+  readonly graphs: readonly { readonly graphId: string; readonly graphName: string }[];
   readonly nodes: readonly ModelNode[];
   readonly edges: readonly ModelEdge[];
   readonly legend: readonly LegendEntry[];
@@ -53,6 +55,12 @@ export interface GraphModel {
   readonly notices: readonly string[];
   readonly totals: { readonly nodes: number; readonly edges: number; readonly undrawnNodes: number; readonly undrawnEdges: number };
 }
+
+/** The most nodes `cose`, the readable force layout, is given: it is superlinear (1.5 s at 500, 5.8 s at 1,000, 25 s at 2,000: Phase 04). */
+export const COSE_LIMIT = 500;
+
+/** The layout for a graph of this many nodes: `cose` while it is quick, `breadthfirst` after (0.7 s at 5,000). Both run once, unanimated. */
+export const layoutFor = (nodeCount: number): 'cose' | 'breadthfirst' => (nodeCount <= COSE_LIMIT ? 'cose' : 'breadthfirst');
 
 export const kindOf = (node: DocNode): string | undefined => node.facets?.find((facet) => facet.name === KIND_FACET)?.value;
 
@@ -65,8 +73,8 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count.toLoca
 
 export function graphModel(project: string, read: StoreRead): GraphModel {
   const totals = { nodes: read.totalNodes, edges: read.totalEdges, undrawnNodes: read.undrawnNodes, undrawnEdges: read.undrawnEdges };
-  if (read.state === 'no-documents') return { state: read.state, project, nodes: [], edges: [], legend: [], facets: [], notices: ['This store has no documents. Run Ingest documentation to fill it.'], totals };
-  if (read.state === 'no-documentation-graph') return { state: read.state, project, nodes: [], edges: [], legend: [], facets: [], notices: [`${plural(read.documents, 'document')}, but no graph named Documentation. Run Ingest documentation.`], totals };
+  if (read.state === 'no-documents') return { state: read.state, project, nodes: [], edges: [], graphs: read.graphs, legend: [], facets: [], notices: ['This store has no documents. Run Ingest documentation to fill it.'], totals };
+  if (read.state === 'no-documentation-graph') return { state: read.state, project, nodes: [], edges: [], graphs: read.graphs, legend: [], facets: [], notices: [`${plural(read.documents, 'document')}, but no graph named Documentation. Run Ingest documentation.`], totals };
 
   const colors = colorsFor(read.nodes.flatMap((node) => kindOf(node) ?? []));
   const nodes = read.nodes.map((node): ModelNode => {
@@ -83,12 +91,13 @@ export function graphModel(project: string, read: StoreRead): GraphModel {
   const notices: string[] = [];
   if (read.undrawnNodes > 0) notices.push(`${plural(nodes.length, 'document')} drawn of ${read.totalNodes.toLocaleString('en-US')}: ${read.undrawnNodes.toLocaleString('en-US')} not drawn (the node limit).`);
   if (read.undrawnEdges > 0) notices.push(`${plural(read.undrawnEdges, 'link')} to a document that is not drawn, so not drawn either.`);
-  if (nodes.length === 0) notices.push('The Documentation graph has no documents.');
+  if (nodes.length === 0) notices.push(`The ${read.graph?.graphName ?? ''} graph has no nodes.`.replace('The  ', 'The '));
 
   return {
     state: 'read',
     project,
     ...(read.graph === undefined ? {} : { graphId: read.graph.graphId }),
+    graphs: read.graphs,
     nodes,
     edges: read.edges.map((edge): ModelEdge => ({ id: edge.edgeId, source: edge.sourceNodeId, target: edge.targetNodeId, ...(edge.label === undefined ? {} : { label: edge.label }) })),
     legend,

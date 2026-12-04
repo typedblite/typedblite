@@ -236,6 +236,9 @@ refreshes only when asked.
 - **Search.** The search box runs the store's content search (`document.search`) and highlights the matches that the filter keeps. Text
   the store refuses (such as `~`) is reported with its reason.
 - **Detail.** Click a node to see its facets and its neighbours, in and out, with each edge's label; click a neighbour to follow it.
+- **Other graphs.** With no graph named *Documentation* the explorer reads the first graph in the store, and when the store holds two or more a
+  picker lists them. A node with no `kind`, and an edge label it has not seen, are drawn as they are, in a neutral colour. Above 500 nodes the
+  layout is `breadthfirst` instead of the force layout, which takes seconds at that size. The most nodes read is `typedblite.docGraph.nodeLimit` (up to 5,000).
 - **Open file.** The detail's button opens the document's file in the editor. A path that is absolute or climbs out of the project is
   refused, and a file that is gone says so.
 

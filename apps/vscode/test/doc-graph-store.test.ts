@@ -95,13 +95,34 @@ describe('readStore', () => {
     const { read, calls } = fake({ documents: 0 });
     const result = await readStore(read, { nodeLimit: 10 });
     expect(result).toMatchObject({ state: 'no-documents', documents: 0, nodes: [], edges: [], graphs: [] });
-    expect(calls.map((call) => call.operation)).toEqual(['document.list']);
+    expect(calls.map((call) => call.operation)).toEqual(['document.list', 'graph.list']);
   });
 
-  it('says so when there are documents and no graph named Documentation, and lists the graphs it found', async () => {
-    const { read } = fake({ documents: 2, graphs: [{ graphId: 'deps', graphName: 'Deps' }] });
-    const result = await readStore(read, { nodeLimit: 10 });
-    expect(result).toMatchObject({ state: 'no-documentation-graph', documents: 2, graphs: [{ graphId: 'deps', graphName: 'Deps' }], nodes: [] });
+  it('reads another graph by id, and falls back to the Documentation graph when the id is not in the store', async () => {
+    const deps: GraphSummary = { graphId: 'acme:deps', graphName: 'Deps' };
+    const { read } = fake({ documents: 1, graphs: [DOCS, deps], nodes: [node('a')] });
+    expect((await readStore(read, { nodeLimit: 5, graphId: deps.graphId })).graph).toEqual(deps);
+    expect((await readStore(read, { nodeLimit: 5, graphId: 'gone' })).graph).toEqual(DOCS);
+    expect((await readStore(read, { nodeLimit: 5 })).graphs).toEqual([DOCS, deps]);
+  });
+
+  it('reads the Documentation graph before any other when none is asked for, and any graph when it is the only one', async () => {
+    const aaa: GraphSummary = { graphId: 'aaa', graphName: 'Aaa' };
+    const { read } = fake({ documents: 1, graphs: [aaa, DOCS] });
+    expect((await readStore(read, { nodeLimit: 5 })).graph).toEqual(DOCS);
+    expect((await readStore(fake({ documents: 0, graphs: [aaa] }).read, { nodeLimit: 5 })).graph).toEqual(aaa);
+  });
+
+  it('reads nodes and edges in as few requests as the graph allows, since each costs the whole graph', async () => {
+    const { read, calls } = fake({ documents: 1, graphs: [DOCS], nodes: [node('a'), node('b')], edges: [edge('a', 'b')] });
+    await readStore(read, { nodeLimit: 5000 });
+    expect(calls.filter((call) => call.operation === 'graph.node.list')).toEqual([{ operation: 'graph.node.list', input: { 'graph-id': DOCS.graphId, limit: 5000, offset: 0 } }]);
+    expect(calls.filter((call) => call.operation === 'graph.edge.list')).toEqual([{ operation: 'graph.edge.list', input: { 'graph-id': DOCS.graphId, limit: 10000, offset: 0 } }]);
+  });
+
+  it('says so when there are documents and no graph at all', async () => {
+    const result = await readStore(fake({ documents: 2 }).read, { nodeLimit: 10 });
+    expect(result).toMatchObject({ state: 'no-documentation-graph', documents: 2, graphs: [], nodes: [] });
     expect(result.graph).toBeUndefined();
   });
 

@@ -43,7 +43,9 @@ export type FromDocGraphPanel =
   /** A node was clicked (`null`: the background, which clears the selection). */
   | { readonly type: 'select'; readonly id: string | null }
   /** The Open file button of a document's detail. */
-  | { readonly type: 'open'; readonly id: string };
+  | { readonly type: 'open'; readonly id: string }
+  /** Another graph of the store was picked. */
+  | { readonly type: 'choose'; readonly graphId: string };
 
 /** The most a webview may claim to have drawn: a webview is outside the extension's trust, and this is only a report. */
 const MAX_COUNT = 1_000_000;
@@ -56,7 +58,7 @@ const id = (value: unknown): value is string => typeof value === 'string' && val
 /** Whether something the panel posted is one of its messages. Every field is checked: the webview is outside the extension's trust. */
 export function isFromDocGraphPanel(message: unknown): message is FromDocGraphPanel {
   if (typeof message !== 'object' || message === null) return false;
-  const body = message as { type?: unknown; drawn?: unknown; focused?: unknown; selection?: unknown; text?: unknown; id?: unknown };
+  const body = message as { type?: unknown; drawn?: unknown; focused?: unknown; selection?: unknown; text?: unknown; id?: unknown; graphId?: unknown };
   switch (body.type) {
     case 'ready':
       return true;
@@ -64,6 +66,8 @@ export function isFromDocGraphPanel(message: unknown): message is FromDocGraphPa
       return body.id === null || id(body.id);
     case 'open':
       return id(body.id);
+    case 'choose':
+      return id(body.graphId);
     case 'search':
       return typeof body.text === 'string' && body.text.length <= MAX_SEARCH_TEXT;
     case 'filter':

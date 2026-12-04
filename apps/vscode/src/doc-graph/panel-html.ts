@@ -41,7 +41,7 @@ export function docGraphPanelHtml(options: { readonly nonce: string; readonly cs
 </style>
 </head>
 <body>
-<div id="bar"><input id="search" type="search" placeholder="Search the documents" aria-label="Search the documents" maxlength="200"><button id="search-go">Search</button><button id="search-clear">Clear</button><span id="search-notice"></span></div>
+<div id="bar"><select id="graph-pick" aria-label="Graph" hidden></select><input id="search" type="search" placeholder="Search the documents" aria-label="Search the documents" maxlength="200"><button id="search-go">Search</button><button id="search-clear">Clear</button><span id="search-notice"></span></div>
 <div id="notices" hidden></div>
 <div id="legend"></div>
 <div id="main">

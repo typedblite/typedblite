@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { NEUTRAL_COLOR, PALETTE, colorsFor, graphModel, kindOf } from '../src/doc-graph/model';
+import { COSE_LIMIT, NEUTRAL_COLOR, PALETTE, colorsFor, graphModel, kindOf, layoutFor } from '../src/doc-graph/model';
 import type { DocEdge, DocNode, StoreRead } from '../src/doc-graph/store';
 
 const node = (id: string, kind?: string, extra: DocNode['facets'] = []): DocNode => ({ nodeId: id, label: id.toUpperCase(), facets: [...(kind === undefined ? [] : [{ name: 'kind', value: kind }]), ...extra] });
@@ -78,11 +78,18 @@ describe('graphModel', () => {
     const empty = { documents: 0, graphs: [], nodes: [], edges: [], totalNodes: 0, undrawnNodes: 0, totalEdges: 0, undrawnEdges: 0 } as const;
     expect(graphModel('p', { ...empty, state: 'no-documents' })).toMatchObject({ state: 'no-documents', nodes: [], notices: ['This store has no documents. Run Ingest documentation to fill it.'] });
     expect(graphModel('p', { ...empty, documents: 2, state: 'no-documentation-graph' }).notices).toEqual(['2 documents, but no graph named Documentation. Run Ingest documentation.']);
-    expect(graphModel('p', read()).notices).toEqual(['The Documentation graph has no documents.']);
+    expect(graphModel('p', read()).notices).toEqual(['The Documentation graph has no nodes.']);
   });
 
   it('reads the kind from the facet named kind and no other', () => {
     expect(kindOf(node('a', 'adr'))).toBe('adr');
     expect(kindOf({ nodeId: 'a', label: 'A', facets: [{ name: 'type', value: 'adr' }] })).toBeUndefined();
+  });
+});
+
+describe('layoutFor', () => {
+  it('keeps the force layout while it is quick and changes to a linear one after', () => {
+    expect([0, 1, COSE_LIMIT].map(layoutFor)).toEqual(['cose', 'cose', 'cose']);
+    expect([COSE_LIMIT + 1, 5000].map(layoutFor)).toEqual(['breadthfirst', 'breadthfirst']);
   });
 });
