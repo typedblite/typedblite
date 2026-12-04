@@ -48,4 +48,4 @@ phase: 00-scope-and-adr
 - [x] ADR-018 accepted by the founder (2026-12-04, as written)
 - [x] The feature document updated: status, the Phase Plan, the Phase Intent, Deferred
 - [x] `summary.md`
-- [ ] Merged into `feat/doc-graph-explorer`
+- [x] Merged into `feat/doc-graph-explorer` (PR #190, `889f418`, 2026-12-04)
