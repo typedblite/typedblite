@@ -32,6 +32,10 @@ export default defineConfig({
         // clicked item are `vscode.window` and `vscode.workspace` calls. What it decides is `src/data-store/ingest.ts`, tested
         // here, and the client is `data-store-client.ts`, tested here. `e2e/suite.ts` runs the command in a real VS Code (Phase 05).
         'src/data-store/register.ts',
+        // The doc-graph explorer's registration: the status bar item, the notifications, the folder picker and the commands are
+        // `vscode.window` and `vscode.commands` calls. What it decides is `src/doc-graph/store.ts`, tested here. `e2e/suite.ts` runs
+        // the commands in a real VS Code against the bundled data store.
+        'src/doc-graph/register.ts',
         // The graph explorer's registration: the results panel, the status bar item, the CodeLens provider, the quick picks and the
         // commands are `vscode.window`, `vscode.languages` and `vscode.commands` calls. What they decide is `@typedblite/explorer`
         // (`ExplorerSession`, `resultsOf`, `renderResults`, `statementAt`), tested in libs/explorer including against the real host,

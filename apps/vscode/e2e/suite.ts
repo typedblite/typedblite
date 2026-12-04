@@ -805,6 +805,80 @@ const cases: Record<string, () => Promise<void>> = {
     assert.equal(read('graph.node.list').data.length, 2);
   },
 
+  async 'the doc-graph explorer opens the store of a project through the bundled data store, reads the Documentation graph within its node limit, and offers the ingest to an empty store without writing to it'() {
+    const binary = join(process.env['TYPEQLITE_E2E_EXTENSION']!, 'out', 'data-store', 'main.mjs');
+    const store = (cwd: string, ...args: string[]): { data: any } => JSON.parse(execFileSync(process.execPath, [binary, ...args], { cwd, encoding: 'utf8' }));
+    interface Read {
+      state: string;
+      documents: number;
+      graph?: { graphId: string; graphName: string };
+      nodes: { nodeId: string; label: string; facets?: { name: string; value: string }[] }[];
+      edges: { label?: string }[];
+      totalNodes: number;
+      undrawnNodes: number;
+    }
+    interface Snapshot {
+      root?: string;
+      project?: string;
+      read?: Read;
+      status: { visible: boolean; text: string; tooltip: string };
+    }
+    const open = (root: string) => vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.open', { root });
+    assert.ok((await vscode.commands.getCommands(true)).includes('typedblite.docGraph.open'), 'the command is registered');
+
+    // A project with documents, made through the bundled binary: three documents, two links.
+    const full = join(WORKSPACE, 'doc-graph-full');
+    mkdirSync(join(full, 'docs'), { recursive: true });
+    execFileSync(process.execPath, [binary, 'init', full, '--project', 'dgfull']);
+    writeFileSync(join(full, 'docs', 'a.md'), '---\nkind: adr\nstatus: accepted\n---\n# A\n\nSee [b](b.md) and [c](c.md).\n');
+    writeFileSync(join(full, 'docs', 'b.md'), '# B\n\nSee [c](c.md).\n');
+    writeFileSync(join(full, 'docs', 'c.md'), '# C\n');
+    store(full, 'documentation.ingest', '--path', 'docs');
+
+    const snapshot = await open(full);
+    assert.equal(snapshot.root, full);
+    assert.equal(snapshot.project, 'dgfull');
+    assert.equal(snapshot.read?.state, 'read');
+    assert.deepEqual(snapshot.read?.graph, { graphId: 'dgfull:documentation', graphName: 'Documentation' });
+    assert.deepEqual(snapshot.read?.nodes.map((node) => node.label), ['A', 'B', 'C']);
+    // The facets arrive as the store holds them: the explorer passes on what it is sent.
+    assert.deepEqual(snapshot.read?.nodes[0]?.facets?.map((facet) => `${facet.name}=${facet.value}`).sort(), ['kind=adr', 'status=accepted']);
+    assert.deepEqual(snapshot.read?.edges.map((edge) => edge.label), ['links-to', 'links-to', 'links-to']);
+    assert.equal(snapshot.read?.undrawnNodes, 0);
+    assert.ok(snapshot.status.visible && snapshot.status.text.includes('dgfull') && snapshot.status.text.includes('3 documents'), snapshot.status.text);
+    assert.deepEqual(await vscode.commands.executeCommand('typedblite.docGraph.state').then((state) => (state as Snapshot).read?.totalNodes), 3, 'the state command reports what was read');
+
+    // Bounded: with a node limit of one, the explorer reads one node and says it did not read the other two.
+    const limit = 'typedblite.docGraph.nodeLimit';
+    await vscode.workspace.getConfiguration().update(limit, 1, vscode.ConfigurationTarget.Global);
+    try {
+      const bounded = await open(full);
+      assert.deepEqual(bounded.read?.nodes.map((node) => node.label), ['A']);
+      assert.deepEqual([bounded.read?.totalNodes, bounded.read?.undrawnNodes], [3, 2]);
+      assert.equal(bounded.read?.edges.length, 0, 'an edge to a node that was not read is not kept');
+      assert.ok(bounded.status.tooltip.includes('2 not read'), bounded.status.tooltip);
+    } finally {
+      await vscode.workspace.getConfiguration().update(limit, undefined, vscode.ConfigurationTarget.Global);
+    }
+
+    // An empty store: the explorer says so, and writes nothing to it.
+    const empty = join(WORKSPACE, 'doc-graph-empty');
+    mkdirSync(empty, { recursive: true });
+    execFileSync(process.execPath, [binary, 'init', empty, '--project', 'dgempty']);
+    const nothing = await open(empty);
+    assert.equal(nothing.read?.state, 'no-documents');
+    assert.deepEqual([nothing.read?.documents, nothing.read?.nodes.length], [0, 0]);
+    assert.ok(nothing.status.text.includes('no documents'), nothing.status.text);
+    assert.equal(store(empty, 'document.list').data.total, 0, 'reading did not add a document');
+    assert.equal(store(empty, 'graph.list').data.total, 0, 'reading did not add a graph');
+
+    // A directory with no marker is not made a project by looking at it.
+    const bare = join(WORKSPACE, 'doc-graph-bare');
+    mkdirSync(bare, { recursive: true });
+    await open(bare);
+    assert.equal(existsSync(join(bare, '.data')), false, 'opening a directory with no marker created nothing in it');
+  },
+
   async 'the explorer runs the statement at the cursor, and shows its Log, Table and Raw in the results panel'() {
     interface Snapshot {
       state: { open: boolean; location?: string; mode: 'auto' | 'manual'; uncommitted: boolean };

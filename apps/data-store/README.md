@@ -299,10 +299,10 @@ and are replicated.
 | `graph.node.add` | command | `node` | none |
 | `graph.node.update` | command | `node` | none |
 | `graph.node.delete` | command | `node-id` | none |
-| `graph.node.list` | query | `graph-id` | array of nodes |
+| `graph.node.list` | query | `graph-id`; optional `limit`, `offset` | array of nodes, or with `limit` or `offset` `{ nodes, total, limit, offset }` |
 | `graph.edge.connect` | command | `edge` | none |
 | `graph.edge.delete` | command | `edge-id` | none |
-| `graph.edge.list` | query | `graph-id` | array of edges |
+| `graph.edge.list` | query | `graph-id`; optional `limit`, `offset` | array of edges, or with `limit` or `offset` `{ edges, total, limit, offset }` |
 
 `data-store --help` and the REPL's `help` print the whole list. Over HTTP, `/help/<operation>` returns
 the entry for one.
@@ -491,7 +491,14 @@ the edges behind. A node that is not stored is not an error.
 
 #### `graph.node.list`
 
-`--graph-id deps` returns `[{ "nodeId", "graphId", "label", "facets"?, "revision"? }, …]`.
+`--graph-id deps` returns `[{ "nodeId", "graphId", "label", "facets"?, "revision"? }, …]`: every node of the graph.
+
+Give `--limit` or `--offset` (or both) and it returns one page instead: `{ "nodes": [...], "total", "limit", "offset" }`, the nodes in
+node-id order, with `total` every node the graph holds. The default `limit` is 100 and the default `offset` 0, as for `graph.list`. A
+`limit` that is not a positive whole number, or an `offset` below zero, is refused (exit 2). **A call with neither returns the whole
+array, exactly as before**, so an existing caller is unaffected; the answer's shape follows whether you asked for a page.
+**Check `total` against the number of nodes.** A page bounds what crosses to the caller; the store still reads the whole graph to
+answer it. A graph that does not exist is an empty page with a `total` of 0.
 
 #### `graph.edge.connect`, `graph.edge.delete` and `graph.edge.list`
 
@@ -503,7 +510,9 @@ data-store graph.edge.list --graph-id deps
 
 `label` is optional: what the relation is. An edge from a node to itself is refused (exit 1, code `graph-store-error`).
 `graph.edge.delete` removes that edge and no other, and refuses an id nothing holds (exit 3, code `edge-not-found`).
-`graph.edge.list` returns `[{ "edgeId", "sourceNodeId", "targetNodeId", "label"? }, …]` for the graph.
+`graph.edge.list` returns `[{ "edgeId", "sourceNodeId", "targetNodeId", "label"? }, …]` for the graph. Like `graph.node.list`, it takes
+`--limit` and `--offset` and then returns `{ "edges": [...], "total", "limit", "offset" }`, the edges in edge-id order. An edge is paged
+by its own id, not by its endpoints: a page can hold an edge whose node is on another page.
 
 ## Results, errors and exit codes
 

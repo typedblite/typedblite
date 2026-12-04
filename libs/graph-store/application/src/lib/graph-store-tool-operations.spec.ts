@@ -102,10 +102,10 @@ describe('createGraphStoreToolOperations', () => {
       'graph.node.add': { node: { nodeId: 'n', graphId: 'g', label: 'N', facets: [{ name: 'a', value: 'b' }], revision: '1-x' } },
       'graph.node.update': { node: { nodeId: 'n', graphId: 'g', label: 'N', facets: [{ name: 'a', value: 'b' }], revision: '1-x' } },
       'graph.node.delete': { 'node-id': 'n' },
-      'graph.node.list': { 'graph-id': 'g' },
+      'graph.node.list': { 'graph-id': 'g', limit: 5, offset: 0 },
       'graph.edge.connect': { edge: { edgeId: 'e', sourceNodeId: 'a', targetNodeId: 'b', label: 'extends' } },
       'graph.edge.delete': { 'edge-id': 'e' },
-      'graph.edge.list': { 'graph-id': 'g' },
+      'graph.edge.list': { 'graph-id': 'g', limit: 5, offset: 0 },
       'graph.list': { limit: 5, offset: 0 },
     };
 
@@ -210,6 +210,35 @@ describe('createGraphStoreToolOperations', () => {
         expect(commandBus.received[0]).toEqual(
           new UpdateNodeCommand({ nodeId: 'n-1', graphId: 'g-1', label: 'Node', facets: [{ name: 'status', value: 'draft' }], revision: '2-abc' }),
         );
+      });
+    });
+
+    describe.each(['graph.node.list', 'graph.edge.list'] as const)('%s paging', (name) => {
+      const Query = name === 'graph.node.list' ? ListNodesQuery : ListEdgesQuery;
+
+      it('asks for the whole graph when it is given neither limit nor offset', async () => {
+        const { queryBus, tool } = runtime();
+        await tool.dispatch(name, { 'graph-id': 'g' });
+        expect(queryBus.received[0]).toEqual(new Query('g'));
+        expect((queryBus.received[0] as { page?: unknown }).page).toBeUndefined();
+      });
+
+      it('asks for a page when it is given either, and takes digit strings from a flag', async () => {
+        const { queryBus, tool } = runtime();
+        await tool.dispatch(name, { 'graph-id': 'g', limit: '3', offset: '1' });
+        await tool.dispatch(name, { 'graph-id': 'g', offset: 4 });
+        await tool.dispatch(name, { 'graph-id': 'g', limit: 9 });
+        expect(queryBus.received).toEqual([
+          new Query('g', { limit: 3, offset: 1 }),
+          new Query('g', { offset: 4 }),
+          new Query('g', { limit: 9 }),
+        ]);
+      });
+
+      it('refuses a zero limit, a negative offset and a word', async () => {
+        expect((await errorFor(name, { 'graph-id': 'g', limit: 0 })).error?.message).toContain("positive 'limit'");
+        expect((await errorFor(name, { 'graph-id': 'g', offset: -1 })).error?.message).toContain("'offset' of zero or more");
+        expect((await errorFor(name, { 'graph-id': 'g', limit: 'many' })).error?.message).toContain("whole number 'limit'");
       });
     });
 

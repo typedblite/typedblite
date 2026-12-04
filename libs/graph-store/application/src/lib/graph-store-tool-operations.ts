@@ -183,6 +183,32 @@ const graphIdInput: OperationInputSchema = {
   properties: { 'graph-id': text },
   required: ['graph-id'],
 };
+const pagedGraphIdInput: OperationInputSchema = {
+  type: 'object',
+  properties: { 'graph-id': text, limit: { type: 'number' }, offset: { type: 'number' } },
+  required: ['graph-id'],
+};
+
+const PAGED_SUMMARY = (what: 'node' | 'edge'): string =>
+  `Every ${what} in a graph as an array, or, given a 'limit' or an 'offset', one page of them in id order with the total`;
+
+/** `limit` and `offset` of a paged list, checked as `graph.list` checks them; absent when the caller sent neither. */
+function pageOf(input: Record<string, unknown>, operation: string): Record<string, number> {
+  const limit = wholeNumber(input, 'limit', operation);
+  const offset = wholeNumber(input, 'offset', operation);
+  if (limit !== undefined && limit <= 0) invalid(`${operation} needs a positive 'limit'; received ${limit}.`);
+  if (offset !== undefined && offset < 0) invalid(`${operation} needs an 'offset' of zero or more; received ${offset}.`);
+  return { ...(limit === undefined ? {} : { limit }), ...(offset === undefined ? {} : { offset }) };
+}
+
+/** A page only when the caller asked for one: a list with neither input answers the whole array, as it always did. */
+function pageFrom(input: Record<string, unknown>): { limit?: number; offset?: number } | undefined {
+  if (input['limit'] === undefined && input['offset'] === undefined) return undefined;
+  return {
+    ...(input['limit'] === undefined ? {} : { limit: input['limit'] as number }),
+    ...(input['offset'] === undefined ? {} : { offset: input['offset'] as number }),
+  };
+}
 
 /**
  * The `graph-store` tool surface, shared by every transport so `--help` text and REPL completion
@@ -271,13 +297,14 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
     },
     {
       name: 'graph.node.list',
-      summary: 'Every node in a graph',
+      summary: PAGED_SUMMARY('node'),
       kind: 'query',
-      inputSchema: graphIdInput,
+      inputSchema: pagedGraphIdInput,
       validate: (input) => ({
         'graph-id': required(input, 'graph-id', 'graph.node.list'),
+        ...pageOf(input, 'graph.node.list'),
       }),
-      createRequest: (input) => new ListNodesQuery(input['graph-id'] as string),
+      createRequest: (input) => new ListNodesQuery(input['graph-id'] as string, pageFrom(input)),
     },
     {
       name: 'graph.edge.connect',
@@ -326,13 +353,14 @@ export function createGraphStoreToolOperations(): readonly ToolOperationDescript
     },
     {
       name: 'graph.edge.list',
-      summary: 'Every edge in a graph',
+      summary: PAGED_SUMMARY('edge'),
       kind: 'query',
-      inputSchema: graphIdInput,
+      inputSchema: pagedGraphIdInput,
       validate: (input) => ({
         'graph-id': required(input, 'graph-id', 'graph.edge.list'),
+        ...pageOf(input, 'graph.edge.list'),
       }),
-      createRequest: (input) => new ListEdgesQuery(input['graph-id'] as string),
+      createRequest: (input) => new ListEdgesQuery(input['graph-id'] as string, pageFrom(input)),
     },
     {
       name: 'graph.edge.delete',

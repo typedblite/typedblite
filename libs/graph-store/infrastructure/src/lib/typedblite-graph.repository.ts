@@ -25,7 +25,10 @@ import {
   normalisedNode,
   type Graph,
   type GraphEdge,
+  type GraphEdgePage,
   type GraphListCriteria,
+  type GraphNodePage,
+  type GraphPageCriteria,
   type GraphListResult,
   type GraphNode,
 } from '@typedblite/graph-store-domain';
@@ -64,6 +67,21 @@ export async function openGraphStore(
     readGraphStoreSchema(),
   );
 }
+
+/** The bounds of a page, defaulted and checked: the same for the graph listing and for a graph's nodes and edges. */
+function pageBounds(criteria: GraphPageCriteria): { readonly limit: number; readonly offset: number } {
+  const limit = criteria.limit ?? DEFAULT_GRAPH_LIST_LIMIT;
+  const offset = criteria.offset ?? 0;
+  if (!Number.isInteger(limit) || limit <= 0) {
+    throw new GraphStoreError(`List limit must be a positive whole number; received ${limit}.`);
+  }
+  if (!Number.isInteger(offset) || offset < 0) {
+    throw new GraphStoreError(`List offset must be zero or a positive whole number; received ${offset}.`);
+  }
+  return { limit, offset };
+}
+
+const compareIds = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * GraphStore on TypeDBLite.
@@ -230,22 +248,32 @@ export class TypeDBLiteGraphRepository extends GraphRepository {
     });
   }
 
+  /**
+   * A page of a graph's nodes, in node-id order. **The store still reads the whole graph to answer it**: what a page saves is what
+   * crosses to the caller (measured, Phase 01), not what the engine reads.
+   */
+  public async nodePage(graphId: string, criteria: GraphPageCriteria): Promise<GraphNodePage> {
+    const { limit, offset } = pageBounds(criteria);
+    const all = [...(await this.nodesOf(graphId))].sort((a, b) => compareIds(a.nodeId, b.nodeId));
+    return { nodes: all.slice(offset, offset + limit), total: all.length, limit, offset };
+  }
+
+  /** A page of a graph's edges, in edge-id order. As with {@link nodePage}, the whole graph is read to answer it. */
+  public async edgePage(graphId: string, criteria: GraphPageCriteria): Promise<GraphEdgePage> {
+    const { limit, offset } = pageBounds(criteria);
+    const all = [...(await this.edgesOf(graphId))].sort((a, b) => compareIds(a.edgeId, b.edgeId));
+    return { edges: all.slice(offset, offset + limit), total: all.length, limit, offset };
+  }
+
   public async listGraphs(criteria: GraphListCriteria): Promise<GraphListResult> {
-    const limit = criteria.limit ?? DEFAULT_GRAPH_LIST_LIMIT;
-    const offset = criteria.offset ?? 0;
-    if (!Number.isInteger(limit) || limit <= 0) {
-      throw new GraphStoreError(`List limit must be a positive whole number; received ${limit}.`);
-    }
-    if (!Number.isInteger(offset) || offset < 0) {
-      throw new GraphStoreError(`List offset must be zero or a positive whole number; received ${offset}.`);
-    }
+    const { limit, offset } = pageBounds(criteria);
     const result = await this.database.query(`
       match $g isa graph, has graph-id $id, has graph-name $name;
       select $id, $name;
     `);
     const all = result.rows
       .map((row: TypeDBLiteRow) => ({ graphId: requiredRowString(row, 'id'), graphName: requiredRowString(row, 'name') }))
-      .sort((a, b) => (a.graphId < b.graphId ? -1 : a.graphId > b.graphId ? 1 : 0));
+      .sort((a, b) => compareIds(a.graphId, b.graphId));
     return { graphs: all.slice(offset, offset + limit), total: all.length, limit, offset };
   }
 

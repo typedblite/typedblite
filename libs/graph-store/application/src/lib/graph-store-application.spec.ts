@@ -8,8 +8,11 @@ import type {
   Graph,
   GraphEdge,
   GraphListCriteria,
+  GraphEdgePage,
   GraphListResult,
   GraphNode,
+  GraphNodePage,
+  GraphPageCriteria,
   GraphRepository,
   WriteOutcome,
 } from '@typedblite/graph-store-domain';
@@ -66,6 +69,15 @@ class FakeGraphRepository implements GraphRepository {
   }
   async edgesOf(): Promise<readonly GraphEdge[]> {
     return this.edges;
+  }
+  public pages: { readonly of: 'nodes' | 'edges'; readonly graphId: string; readonly criteria: GraphPageCriteria }[] = [];
+  async nodePage(graphId: string, criteria: GraphPageCriteria): Promise<GraphNodePage> {
+    this.pages.push({ of: 'nodes', graphId, criteria });
+    return { nodes: this.nodes.filter((node) => node.graphId === graphId), total: 1, limit: criteria.limit ?? 100, offset: criteria.offset ?? 0 };
+  }
+  async edgePage(graphId: string, criteria: GraphPageCriteria): Promise<GraphEdgePage> {
+    this.pages.push({ of: 'edges', graphId, criteria });
+    return { edges: this.edges, total: this.edges.length, limit: criteria.limit ?? 100, offset: criteria.offset ?? 0 };
   }
   async deleteNode(nodeId: string): Promise<void> {
     this.deleted.push(nodeId);
@@ -174,6 +186,23 @@ describe('GraphStoreApplicationModule.withRepository', () => {
     });
     await expect(queries.execute(new ListNodesQuery('g-1'))).resolves.toHaveLength(1);
     await expect(queries.execute(new ListEdgesQuery('g-1'))).resolves.toEqual([]);
+    expect(repository.pages).toEqual([]);
+  });
+
+  it('answers a page only when one is asked for, and the whole array otherwise', async () => {
+    await commands.execute(new AddNodeCommand({ nodeId: 'n-1', graphId: 'g-1', label: 'Domain' }));
+
+    await expect(queries.execute(new ListNodesQuery('g-1', { limit: 5, offset: 2 }))).resolves.toEqual({
+      nodes: [{ nodeId: 'n-1', graphId: 'g-1', label: 'Domain' }],
+      total: 1,
+      limit: 5,
+      offset: 2,
+    });
+    await expect(queries.execute(new ListEdgesQuery('g-1', { limit: 7 }))).resolves.toEqual({ edges: [], total: 0, limit: 7, offset: 0 });
+    expect(repository.pages).toEqual([
+      { of: 'nodes', graphId: 'g-1', criteria: { limit: 5, offset: 2 } },
+      { of: 'edges', graphId: 'g-1', criteria: { limit: 7 } },
+    ]);
   });
   /**
    * 🔴 ADR-004, proved end to end rather than by inspecting a report in place.
