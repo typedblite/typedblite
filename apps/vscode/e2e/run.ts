@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { accessSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { accessSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import {
@@ -63,9 +63,15 @@ async function main(): Promise<void> {
   const workspace = join(root, 'workspace');
   const userData = join(root, 'user-data');
   const extensions = join(root, 'extensions');
-  cpSync(join(app, 'e2e/workspace'), workspace, { recursive: true });
+  const capturing = process.env['TYPEQLITE_E2E_SUITE'] === 'captures.cjs';
+  cpSync(join(app, capturing ? 'e2e/capture-workspace' : 'e2e/workspace'), workspace, { recursive: true });
   // The five-minute tour, which is a notebook, run as written: the repository's own copy, so the case cannot drift from it.
-  cpSync(join(app, '../../docs/guides/five-minute-tour.tql.md'), join(workspace, 'five-minute-tour.tql.md'));
+  if (!capturing) cpSync(join(app, '../../docs/guides/five-minute-tour.tql.md'), join(workspace, 'five-minute-tour.tql.md'));
+  // The screenshots are of the extension, not of the editor's chat: leave the AI features and the secondary side bar out.
+  if (capturing) {
+    mkdirSync(join(userData, 'User'), { recursive: true });
+    writeFileSync(join(userData, 'User', 'settings.json'), JSON.stringify({ 'chat.disableAIFeatures': true, 'workbench.startupEditor': 'none', 'workbench.colorTheme': 'Default Dark Modern', 'window.commandCenter': false, 'workbench.secondarySideBar.defaultVisibility': 'hidden', 'editor.minimap.enabled': false, 'update.mode': 'none' }));
+  }
   // 🔴 VS Code puts its IPC socket in $XDG_RUNTIME_DIR, not in --user-data-dir. Where that directory is unset or
   // does not exist (WSL without a systemd user session points it at a /run/user/<uid> that is not there, and so do
   // some containers), VS Code stops on a dialog, "Unable to write program user data ... listen EACCES", and the
@@ -135,7 +141,7 @@ async function main(): Promise<void> {
     await runTests({
       vscodeExecutablePath: vscode,
       extensionDevelopmentPath: [extension, ...companionPaths],
-      extensionTestsPath: resolve(__dirname, 'suite.cjs'),
+      extensionTestsPath: resolve(__dirname, process.env['TYPEQLITE_E2E_SUITE'] ?? 'suite.cjs'),
       launchArgs: [
         workspace,
         '--disable-extensions',
@@ -143,7 +149,7 @@ async function main(): Promise<void> {
         `--user-data-dir=${userData}`,
         `--extensions-dir=${extensions}`,
       ],
-      extensionTestsEnv: { TYPEQLITE_E2E_WORKSPACE: workspace, TYPEQLITE_E2E_EXTENSION: extension, TYPEQLITE_E2E_REPO: resolve(app, '../..') },
+      extensionTestsEnv: { TYPEQLITE_E2E_WORKSPACE: workspace, TYPEQLITE_E2E_EXTENSION: extension, TYPEQLITE_E2E_REPO: resolve(app, '../..'), ...(process.env['TYPEQLITE_CAPTURE_DIR'] ? { TYPEQLITE_CAPTURE_DIR: process.env['TYPEQLITE_CAPTURE_DIR'] } : {}) },
     });
   } finally {
     rmSync(root, { recursive: true, force: true });

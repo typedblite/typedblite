@@ -8,6 +8,7 @@
 /src/generated/
 /src/assets/brand/
 /public/brand/
+/public/guide-images/
 /public/favicon.svg
 # Astro
 /dist/

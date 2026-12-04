@@ -7,7 +7,7 @@
  * template prints the title), takes the description from the first paragraph, adds an "edit on GitHub"
  * link, and rewrites relative links (see content-map.mjs). Code fences are left alone.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ADR_DIR, ADR_ROUTE, BRANCH, PAGES, REPO_PUBLIC, REPO_URL, UNPUBLISHED } from './content-map.mjs';
@@ -50,6 +50,9 @@ function rewriteTarget(target, source) {
     errors.push(`${source}: link to ${target} resolves to nothing (${repoPath})`);
     return target;
   }
+  // A screenshot or walkthrough of a guide (docs/guides/images/...) is served from /guide-images/.
+  const picture = repoPath.match(/^docs\/guides\/images\/(.+\.(?:png|gif))$/);
+  if (picture) return `/guide-images/${picture[1]}`;
   const page = bySource.get(repoPath);
   if (page) return `/${page.route}/${fragment}`;
   // A folder with a README that is a page links to that page (apps/cli/ -> the CLI page).
@@ -163,6 +166,8 @@ function copyBrand() {
     copyFileSync(join(brand, name), join(SITE, 'src/assets/brand', name));
   }
   copyFileSync(join(brand, 'typedblite-icon.svg'), join(SITE, 'public/favicon.svg'));
+  // The guides' screenshots, beside the pages that show them.
+  if (existsSync(join(ROOT, 'docs/guides/images'))) cpSync(join(ROOT, 'docs/guides/images'), join(SITE, 'public/guide-images'), { recursive: true });
   // The TypeQLite grammar the code fences are colored with: the extension's own, so the site and the editor agree.
   mkdirSync(join(SITE, 'src/generated'), { recursive: true });
   copyFileSync(join(ROOT, 'apps/vscode/syntaxes/typeqlite.tmLanguage.json'), join(SITE, 'src/generated/typeqlite.tmLanguage.json'));

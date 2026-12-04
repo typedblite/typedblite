@@ -87,6 +87,7 @@ export default defineConfig({
           label: 'Guides',
           items: [
             { slug: 'guide/embedding-the-runtime' },
+            { slug: 'guide/workbench' },
             { slug: 'guide/typeqlite-language' },
             { slug: 'guide/replication-and-search' },
             { slug: 'guide/compatibility' },
