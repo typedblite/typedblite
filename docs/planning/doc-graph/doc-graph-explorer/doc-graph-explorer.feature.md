@@ -162,7 +162,7 @@ and asserts the model it reports. No pixel tests.
 | 01 | Open a store: the workspace's or a chosen one, the Documentation graph read through the sidecar, the empty-store offer | Done, merged (#191) | [summary](phases/01-open-a-store/summary.md) |
 | 02 | The documentation graph: render, pan, zoom, colour by kind, labelled edges, the node cap | Done, merged (#192) | [summary](phases/02-draw/summary.md) |
 | 03 | Filter, search, a document's detail, open the file | Done, merged (#193) | [summary](phases/03-filter-search-open/summary.md) |
-| 04 | Any graph in the store; the size bound at scale | Done, in review | [summary](phases/04-other-graphs-and-scale/summary.md) |
+| 04 | Any graph in the store; the size bound at scale | Done, merged (#194) | [summary](phases/04-other-graphs-and-scale/summary.md) |
 | 05 | Packaging, the e2e cases that need the finished package, README and `AGENTS.md` | Not started | |
 
 ## Phase Intent

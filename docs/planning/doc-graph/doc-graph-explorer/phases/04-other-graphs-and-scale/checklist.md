@@ -31,4 +31,4 @@ measure the 5,000-node case and decide D6 on the numbers.
 ## Outputs
 
 - [x] `summary.md`, ADR-018 amendment, the feature doc's Phase Plan
-- [ ] Merged into `feat/doc-graph-explorer`
+- [x] Merged into `feat/doc-graph-explorer` (#194)
