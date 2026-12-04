@@ -62,6 +62,25 @@ export interface GraphListCriteria {
   readonly offset?: number;
 }
 
+/** What a page of a graph's nodes or edges asks for. The same bounds as {@link GraphListCriteria}. */
+export type GraphPageCriteria = GraphListCriteria;
+
+/** A page of a graph's nodes in node-id order, with `total` the number of nodes the graph holds. */
+export interface GraphNodePage {
+  readonly nodes: readonly GraphNode[];
+  readonly total: number;
+  readonly limit: number;
+  readonly offset: number;
+}
+
+/** A page of a graph's edges in edge-id order, with `total` the number of edges the graph holds. */
+export interface GraphEdgePage {
+  readonly edges: readonly GraphEdge[];
+  readonly total: number;
+  readonly limit: number;
+  readonly offset: number;
+}
+
 /** A page of graphs in id order, with `total` the number of graphs the store holds. */
 export interface GraphListResult {
   readonly graphs: readonly GraphSummary[];
@@ -161,6 +180,10 @@ export abstract class GraphRepository {
   abstract updateNode(node: GraphNode): Promise<void>;
   abstract nodesOf(graphId: string): Promise<readonly GraphNode[]>;
   abstract edgesOf(graphId: string): Promise<readonly GraphEdge[]>;
+  /** A page of the graph's nodes in node-id order. A graph nothing holds is an empty page with a total of 0. */
+  abstract nodePage(graphId: string, criteria: GraphPageCriteria): Promise<GraphNodePage>;
+  /** A page of the graph's edges in edge-id order. A graph nothing holds is an empty page with a total of 0. */
+  abstract edgePage(graphId: string, criteria: GraphPageCriteria): Promise<GraphEdgePage>;
   /** Page through the graphs, in id order. */
   abstract listGraphs(criteria: GraphListCriteria): Promise<GraphListResult>;
   /**

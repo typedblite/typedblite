@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
@@ -805,6 +805,265 @@ const cases: Record<string, () => Promise<void>> = {
     assert.equal(read('graph.node.list').data.length, 2);
   },
 
+  async 'the doc-graph explorer opens the store of a project through the bundled data store, reads the Documentation graph within its node limit, and offers the ingest to an empty store without writing to it'() {
+    const binary = join(process.env['TYPEQLITE_E2E_EXTENSION']!, 'out', 'data-store', 'main.mjs');
+    const store = (cwd: string, ...args: string[]): { data: any } => JSON.parse(execFileSync(process.execPath, [binary, ...args], { cwd, encoding: 'utf8' }));
+    interface Read {
+      state: string;
+      documents: number;
+      graph?: { graphId: string; graphName: string };
+      nodes: { nodeId: string; label: string; facets?: { name: string; value: string }[] }[];
+      edges: { label?: string }[];
+      totalNodes: number;
+      undrawnNodes: number;
+    }
+    interface Snapshot {
+      root?: string;
+      project?: string;
+      read?: Read;
+      status: { visible: boolean; text: string; tooltip: string };
+    }
+    const open = (root: string) => vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.open', { root });
+    assert.ok((await vscode.commands.getCommands(true)).includes('typedblite.docGraph.open'), 'the command is registered');
+
+    // A project with documents, made through the bundled binary: three documents, two links.
+    const full = join(WORKSPACE, 'doc-graph-full');
+    mkdirSync(join(full, 'docs'), { recursive: true });
+    execFileSync(process.execPath, [binary, 'init', full, '--project', 'dgfull']);
+    writeFileSync(join(full, 'docs', 'a.md'), '---\nkind: adr\nstatus: accepted\n---\n# A\n\nSee [b](b.md) and [c](c.md).\n');
+    writeFileSync(join(full, 'docs', 'b.md'), '# B\n\nSee [c](c.md).\n');
+    writeFileSync(join(full, 'docs', 'c.md'), '# C\n');
+    store(full, 'documentation.ingest', '--path', 'docs');
+
+    const snapshot = await open(full);
+    assert.equal(snapshot.root, full);
+    assert.equal(snapshot.project, 'dgfull');
+    assert.equal(snapshot.read?.state, 'read');
+    assert.deepEqual(snapshot.read?.graph, { graphId: 'dgfull:documentation', graphName: 'Documentation' });
+    assert.deepEqual(snapshot.read?.nodes.map((node) => node.label), ['A', 'B', 'C']);
+    // The facets arrive as the store holds them: the explorer passes on what it is sent.
+    assert.deepEqual(snapshot.read?.nodes[0]?.facets?.map((facet) => `${facet.name}=${facet.value}`).sort(), ['kind=adr', 'status=accepted']);
+    assert.deepEqual(snapshot.read?.edges.map((edge) => edge.label), ['links-to', 'links-to', 'links-to']);
+    assert.equal(snapshot.read?.undrawnNodes, 0);
+    assert.ok(snapshot.status.visible && snapshot.status.text.includes('dgfull') && snapshot.status.text.includes('3 documents'), snapshot.status.text);
+    assert.deepEqual(await vscode.commands.executeCommand('typedblite.docGraph.state').then((state) => (state as Snapshot).read?.totalNodes), 3, 'the state command reports what was read');
+
+    // Bounded: with a node limit of one, the explorer reads one node and says it did not read the other two.
+    const limit = 'typedblite.docGraph.nodeLimit';
+    await vscode.workspace.getConfiguration().update(limit, 1, vscode.ConfigurationTarget.Global);
+    try {
+      const bounded = await open(full);
+      assert.deepEqual(bounded.read?.nodes.map((node) => node.label), ['A']);
+      assert.deepEqual([bounded.read?.totalNodes, bounded.read?.undrawnNodes], [3, 2]);
+      assert.equal(bounded.read?.edges.length, 0, 'an edge to a node that was not read is not kept');
+      assert.ok(bounded.status.tooltip.includes('2 not read'), bounded.status.tooltip);
+    } finally {
+      await vscode.workspace.getConfiguration().update(limit, undefined, vscode.ConfigurationTarget.Global);
+    }
+
+    // An empty store: the explorer says so, and writes nothing to it.
+    const empty = join(WORKSPACE, 'doc-graph-empty');
+    mkdirSync(empty, { recursive: true });
+    execFileSync(process.execPath, [binary, 'init', empty, '--project', 'dgempty']);
+    const nothing = await open(empty);
+    assert.equal(nothing.read?.state, 'no-documents');
+    assert.deepEqual([nothing.read?.documents, nothing.read?.nodes.length], [0, 0]);
+    assert.ok(nothing.status.text.includes('no documents'), nothing.status.text);
+    assert.equal(store(empty, 'document.list').data.total, 0, 'reading did not add a document');
+    assert.equal(store(empty, 'graph.list').data.total, 0, 'reading did not add a graph');
+
+    // A directory with no marker is not made a project by looking at it.
+    const bare = join(WORKSPACE, 'doc-graph-bare');
+    mkdirSync(bare, { recursive: true });
+    await open(bare);
+    assert.equal(existsSync(join(bare, '.data')), false, 'opening a directory with no marker created nothing in it');
+  },
+
+  async 'the doc-graph panel opens a store that holds no Documentation graph, lists every graph, switches between them, and draws a label it has never heard of in the neutral colour'() {
+    const binary = join(process.env['TYPEQLITE_E2E_EXTENSION']!, 'out', 'data-store', 'main.mjs');
+    interface Snapshot {
+      panel: { model?: { graphId?: string; graphs: { graphId: string; graphName: string }[]; nodes: { id: string; kind?: string; color: string }[]; edges: { label?: string }[]; legend: { kind?: string }[] } };
+    }
+    const root = join(WORKSPACE, 'doc-graph-any');
+    mkdirSync(root, { recursive: true });
+    execFileSync(process.execPath, [binary, 'init', root, '--project', 'dgany']);
+    const run = (operation: string, json: object) => execFileSync(process.execPath, [binary, operation, '--json', JSON.stringify(json)], { cwd: root });
+    for (const [graphId, graphName] of [['deps', 'Deps'], ['teams', 'Teams']]) run('graph.create', { graph: { graphId, graphName } });
+    for (const id of ['a', 'b']) run('graph.node.add', { node: { nodeId: `deps:${id}`, graphId: 'deps', label: `Package ${id}`, facets: [{ name: 'ecosystem', value: 'npm' }] } });
+    run('graph.node.add', { node: { nodeId: 'teams:x', graphId: 'teams', label: 'Team X' } });
+    run('graph.edge.connect', { edge: { edgeId: 'deps:a|requires|deps:b', sourceNodeId: 'deps:a', targetNodeId: 'deps:b', label: 'requires' } });
+
+    let { panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.open', { root });
+    // No document and no graph named Documentation: the first graph by id is read, and every graph is offered.
+    assert.equal(panel.model?.graphId, 'deps');
+    assert.deepEqual(panel.model?.graphs.map((graph) => graph.graphId), ['deps', 'teams']);
+    assert.equal(panel.model?.nodes.length, 2);
+    assert.deepEqual(panel.model?.edges.map((edge) => edge.label), ['requires']);
+    assert.ok(panel.model?.nodes.every((node) => node.kind === undefined && node.color === panel.model?.nodes[0]?.color), 'nodes with no kind share the neutral colour');
+
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.chooseGraph', 'teams'));
+    assert.equal(panel.model?.graphId, 'teams');
+    assert.deepEqual(panel.model?.nodes.map((node) => node.id), ['teams:x']);
+    assert.deepEqual(panel.model?.edges, []);
+  },
+
+  async 'the doc-graph panel draws the documentation graph: a node for each document coloured by its kind, a labelled edge for each link, a legend, and what the node limit left out'() {
+    const binary = join(process.env['TYPEQLITE_E2E_EXTENSION']!, 'out', 'data-store', 'main.mjs');
+    interface Drawn {
+      nodes: number;
+      edges: number;
+      labelledEdges: number;
+      colors: Record<string, string>;
+    }
+    interface Snapshot {
+      panel: {
+        open: boolean;
+        model?: { state: string; nodes: { id: string; kind?: string; color: string }[]; edges: { label?: string }[]; legend: { kind?: string; count: number }[]; notices: string[] };
+        drawn?: Drawn;
+      };
+    }
+    const state = () => vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.state');
+    /** The panel draws after it is sent the model, and says so: wait for that report, which is the picture and not the message. */
+    const drawn = async (): Promise<Drawn> => {
+      for (let i = 0; i < 200; i += 1) {
+        const { panel } = await state();
+        if (panel.drawn !== undefined) return panel.drawn;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error('the panel never reported what it drew');
+    };
+
+    const root = join(WORKSPACE, 'doc-graph-draw');
+    mkdirSync(join(root, 'docs'), { recursive: true });
+    execFileSync(process.execPath, [binary, 'init', root, '--project', 'dgdraw']);
+    writeFileSync(join(root, 'docs', 'a.md'), '---\nkind: adr\n---\n# A\n\nSee [b](b.md) and [c](c.md).\n');
+    writeFileSync(join(root, 'docs', 'b.md'), '---\nkind: guide\n---\n# B\n\nSee [c](c.md).\n');
+    writeFileSync(join(root, 'docs', 'c.md'), '---\nkind: a-kind-the-explorer-has-never-heard-of\n---\n# C\n');
+    writeFileSync(join(root, 'docs', 'd.md'), '# D, with no kind\n');
+    execFileSync(process.execPath, [binary, 'documentation.ingest', '--path', 'docs'], { cwd: root });
+
+    await vscode.commands.executeCommand('typedblite.docGraph.open', { root });
+    const first = await state();
+    assert.equal(first.panel.open, true, 'opening a store opens the panel');
+    const model = first.panel.model!;
+    assert.equal(model.state, 'read');
+    assert.equal(model.nodes.length, 4);
+    assert.equal(model.edges.length, 3);
+    assert.ok(model.edges.every((edge) => edge.label === 'links-to'), 'every edge carries its label');
+    // A colour for each kind, the unknown one included, and the neutral one for the document with none.
+    const colors = new Map(model.nodes.map((node) => [node.kind ?? '', node.color]));
+    assert.equal(colors.size, 4);
+    assert.equal(new Set(colors.values()).size, 4, 'the four kinds are four colours');
+    assert.deepEqual(model.legend.map((entry) => entry.kind ?? '(none)').sort(), ['(none)', 'a-kind-the-explorer-has-never-heard-of', 'adr', 'guide']);
+
+    // What the panel drew is the model: its report, not only what it was sent.
+    const picture = await drawn();
+    assert.deepEqual([picture.nodes, picture.edges, picture.labelledEdges], [4, 3, 3]);
+    assert.deepEqual(picture.colors, Object.fromEntries(colors), 'each kind is the colour the model gave it');
+
+    // Bounded: a node limit of two draws two documents and says it left two out; the edges between them are the ones drawn.
+    const limit = 'typedblite.docGraph.nodeLimit';
+    await vscode.workspace.getConfiguration().update(limit, 2, vscode.ConfigurationTarget.Global);
+    try {
+      await vscode.commands.executeCommand('typedblite.docGraph.open', { root });
+      const bounded = await drawn();
+      assert.equal(bounded.nodes, 2);
+      assert.equal(bounded.edges, 1, 'only the link between the two documents that were read');
+      const { panel } = await state();
+      assert.deepEqual(panel.model?.notices, ['2 documents drawn of 4: 2 not drawn (the node limit).', '2 links to a document that is not drawn, so not drawn either.']);
+    } finally {
+      await vscode.workspace.getConfiguration().update(limit, undefined, vscode.ConfigurationTarget.Global);
+    }
+  },
+
+  async 'the doc-graph panel filters by facet, searches the content and highlights the matches within the filter, shows a document with its neighbours, and opens its file'() {
+    const binary = join(process.env['TYPEQLITE_E2E_EXTENSION']!, 'out', 'data-store', 'main.mjs');
+    interface Snapshot {
+      panel: {
+        model?: { facets: { name: string; values: { value: string; count: number }[] }[] };
+        selection: Record<string, string[]>;
+        search?: { text: string; total: number; refused?: string };
+        focus?: { visible: string[] | null; highlight: string[]; selected: string | null; notice?: string };
+        focused?: { visible: number; highlighted: number; selected: string | null };
+        detail?: { id: string; title: string; facets: { name: string; value: string }[]; outgoing: { id: string; title: string; label?: string }[]; incoming: { id: string; title: string }[] } | null;
+        opened?: { id: string; path: string };
+      };
+    }
+    const state = () => vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.state');
+    /** The panel reports what it shows after it is sent a focus: wait for the report that matches, which is the picture and not the message. */
+    const showing = async (visible: number, highlighted: number): Promise<NonNullable<Snapshot['panel']['focused']>> => {
+      for (let i = 0; i < 200; i += 1) {
+        const { focused } = (await state()).panel;
+        if (focused?.visible === visible && focused.highlighted === highlighted) return focused;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error(`the panel never showed ${visible} nodes with ${highlighted} highlighted: ${JSON.stringify((await state()).panel.focused)}`);
+    };
+
+    const root = join(WORKSPACE, 'doc-graph-explore');
+    mkdirSync(join(root, 'docs'), { recursive: true });
+    execFileSync(process.execPath, [binary, 'init', root, '--project', 'dgx']);
+    writeFileSync(join(root, 'docs', 'a.md'), '---\nkind: adr\nstatus: accepted\n---\n# Alpha\n\nA zebra crosses. See [beta](b.md) and [gamma](c.md).\n');
+    writeFileSync(join(root, 'docs', 'b.md'), '---\nkind: guide\nstatus: accepted\nx-colour: green\n---\n# Beta\n\nA zebra too.\n');
+    writeFileSync(join(root, 'docs', 'c.md'), '---\nkind: adr\nstatus: draft\n---\n# Gamma\n\nA zebra as well.\n');
+    writeFileSync(join(root, 'docs', 'd.md'), '---\nkind: note\nstatus: draft\n---\n# Delta\n\nSee [alpha](a.md).\n');
+    execFileSync(process.execPath, [binary, 'documentation.ingest', '--path', 'docs'], { cwd: root });
+
+    await vscode.commands.executeCommand('typedblite.docGraph.open', { root });
+    const opened = (await state()).panel;
+    // The facets on offer are the ones the nodes carry, a name the explorer has never heard of included.
+    assert.deepEqual(opened.model?.facets.map((facet) => facet.name), ['kind', 'status', 'x-colour']);
+    assert.deepEqual(opened.model?.facets.find((facet) => facet.name === 'kind')?.values, [{ value: 'adr', count: 2 }, { value: 'guide', count: 1 }, { value: 'note', count: 1 }]);
+    await showing(4, 0).catch(() => undefined);
+
+    // A filter keeps exactly the nodes whose facets match.
+    let { panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.filter', { kind: ['adr'] });
+    assert.deepEqual(panel.focus?.visible?.slice().sort(), ['dgx:a', 'dgx:c']);
+    await showing(2, 0);
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.filter', { kind: ['adr', 'guide'], status: ['accepted'] }));
+    assert.deepEqual(panel.focus?.visible?.slice().sort(), ['dgx:a', 'dgx:b']);
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.filter', { 'x-colour': ['green'] }));
+    assert.deepEqual(panel.focus?.visible, ['dgx:b']);
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.filter', {}));
+    assert.equal(panel.focus?.visible, null, 'no filter hides nothing');
+    await showing(4, 0);
+
+    // A search through the store highlights the nodes it matched; the same filter narrows it.
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.search', 'zebra'));
+    assert.deepEqual(panel.focus?.highlight.slice().sort(), ['dgx:a', 'dgx:b', 'dgx:c']);
+    assert.equal(panel.search?.total, 3);
+    await showing(4, 3);
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.filter', { status: ['accepted'] }));
+    assert.deepEqual(panel.focus?.highlight.slice().sort(), ['dgx:a', 'dgx:b'], 'the filter narrows the search');
+    await showing(2, 2);
+    // The store refuses some text by name, and says why; nothing is highlighted.
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.search', 'zeb~ra'));
+    assert.ok(panel.search?.refused?.includes('fuzzy'), String(panel.search?.refused));
+    assert.deepEqual(panel.focus?.highlight, []);
+    await vscode.commands.executeCommand('typedblite.docGraph.filter', {});
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.search', ''));
+    assert.equal(panel.search, undefined, 'clearing the search clears it');
+
+    // Selecting a document shows its facets and its neighbours, and the edge to follow.
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.select', 'dgx:a'));
+    assert.equal(panel.detail?.title, 'Alpha');
+    assert.deepEqual(panel.detail?.outgoing.map((n) => [n.id, n.title, n.label]).sort(), [['dgx:b', 'Beta', 'links-to'], ['dgx:c', 'Gamma', 'links-to']]);
+    assert.deepEqual(panel.detail?.incoming.map((n) => n.title), ['Delta']);
+    assert.deepEqual(panel.detail?.facets.map((facet) => `${facet.name}=${facet.value}`).sort(), ['kind=adr', 'status=accepted']);
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.select', 'dgx:b'));
+    assert.equal(panel.detail?.title, 'Beta', 'following an edge selects the document it leads to');
+
+    // Opening a node opens the file behind it, inside the project.
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.openFile', 'dgx:a'));
+    assert.deepEqual(panel.opened, { id: 'dgx:a', path: 'docs/a.md' });
+    assert.equal(vscode.window.activeTextEditor?.document.uri.fsPath, join(root, 'docs', 'a.md'));
+    // A document whose file is gone is said to be gone, and nothing else is opened.
+    rmSync(join(root, 'docs', 'd.md'));
+    ({ panel } = await vscode.commands.executeCommand<Snapshot>('typedblite.docGraph.openFile', 'dgx:d'));
+    assert.deepEqual(panel.opened, { id: 'dgx:a', path: 'docs/a.md' }, 'the file that is gone was not opened');
+    assert.equal(vscode.window.activeTextEditor?.document.uri.fsPath, join(root, 'docs', 'a.md'));
+  },
+
   async 'the explorer runs the statement at the cursor, and shows its Log, Table and Raw in the results panel'() {
     interface Snapshot {
       state: { open: boolean; location?: string; mode: 'auto' | 'manual'; uncommitted: boolean };
@@ -1166,6 +1425,22 @@ const cases: Record<string, () => Promise<void>> = {
     await vscode.commands.executeCommand('typedblite.explorer.run', 'define attribute a value string;');
     assert.equal((await vscode.commands.executeCommand<{ panelOpen: boolean }>('typedblite.explorer.state')).panelOpen, true);
     await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
+  async 'the installed extension carries the doc-graph panel script, minified and without a source map, and the doc-graph reads nothing outside the data store it bundles'() {
+    const root = process.env['TYPEQLITE_E2E_EXTENSION']!;
+    const file = join(root, 'out', 'doc-graph', 'doc-graph.js');
+    assert.ok(existsSync(file), 'doc-graph.js is in the extension');
+    const bytes = readFileSync(file).length;
+    assert.ok(bytes > 100_000 && bytes < 700_000, `doc-graph.js holds Cytoscape and is minified (${bytes} bytes)`);
+    assert.equal(existsSync(`${file}.map`), false, 'no source map ships');
+    // The panel is loaded from that folder, so opening a store proves the folder is the one the webview may read.
+    const dir = join(WORKSPACE, 'doc-graph-package');
+    mkdirSync(dir, { recursive: true });
+    execFileSync(process.execPath, [join(root, 'out', 'data-store', 'main.mjs'), 'init', dir, '--project', 'dgpkg']);
+    execFileSync(process.execPath, [join(root, 'out', 'data-store', 'main.mjs'), 'graph.create', '--json', '{"graph":{"graphId":"g","graphName":"G"}}'], { cwd: dir });
+    const { panel } = await vscode.commands.executeCommand<{ panel: { open: boolean } }>('typedblite.docGraph.open', { root: dir });
+    assert.equal(panel.open, true);
   },
 
   async 'the explorer shows the schema of the open store as a tree and a graph of declared edges, and reloads it only when asked'() {

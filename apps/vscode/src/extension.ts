@@ -19,6 +19,7 @@ import { NotebookSessions } from '@typedblite/notebook';
 import type { DataStoreClient } from './data-store/data-store-client.js';
 import { registerExplorer } from './explorer/register.js';
 import { registerDataStore } from './data-store/register.js';
+import { registerDocGraph } from './doc-graph/register.js';
 import { registerDebugger } from './debug/register.js';
 import { TypeQLiteNotebookSerializer } from './notebook/serializer.js';
 
@@ -82,7 +83,10 @@ export async function activate(
   // (feature graph-explorer, Phase 02). Over the same engine host.
   registerExplorer(context, hostClient);
   // *Ingest documentation*: the data store as a second process, one per project, started on the first ingest (feature doc-ingest, Phase 04).
-  dataStore = registerDataStore(context);
+  const dataStoreTools = registerDataStore(context);
+  dataStore = dataStoreTools.client;
+  // The doc-graph explorer: a view of a data store, read through the same sidecar (feature doc-graph-explorer, Phase 01).
+  registerDocGraph(context, dataStoreTools);
 
   const serverModule = context.asAbsolutePath('out/language-server/main.cjs');
   // The server is a separate process, so a debugger can only attach to it if ITS argv carries

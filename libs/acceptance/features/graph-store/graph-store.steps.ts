@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 
 import { Then, When, type DataTable } from '@cucumber/cucumber';
 import type { Actor } from '@cucumber/screenplay';
-import type { Graph, GraphListResult, GraphNode, NodeFacet } from '@typedblite/graph-store-domain';
+import type { Graph, GraphEdgePage, GraphListResult, GraphNode, GraphNodePage, NodeFacet } from '@typedblite/graph-store-domain';
 
 import { attempt } from '../support/attempt.js';
-import { addNode, connectNodes, createGraph, deleteEdge, deleteNode, edgesOf, graphListFor, graphWithId, nodesOf, updateNode } from '../support/graph-store.js';
+import { addNode, connectNodes, createGraph, deleteEdge, deleteNode, edgePageOf, edgesOf, graphListFor, graphWithId, nodePageOf, nodesOf, updateNode } from '../support/graph-store.js';
 import type { StoresWorld } from '../support/world.js';
 
 type Who = Actor<StoresWorld>;
@@ -123,6 +123,46 @@ Then('the graph listing shows, in order: {string}', function (this: StoresWorld,
 
 Then('the graph listing matched {int} graph(s) in all', function (this: StoresWorld, total: number) {
   assert.equal(graphsListed(this).total, total);
+});
+
+When('{actor} lists the nodes of the graph {string} with a limit of {int} and an offset of {int}', async function (actor: Who, graphId: string, limit: number, offset: number) {
+  await actor.attemptsTo(attempt(nodePageOf(graphId, { limit, offset })));
+});
+
+When('{actor} lists the nodes of the graph {string} with a limit of {int}', async function (actor: Who, graphId: string, limit: number) {
+  await actor.attemptsTo(attempt(nodePageOf(graphId, { limit })));
+});
+
+When('{actor} lists the edges of the graph {string} with a limit of {int} and an offset of {int}', async function (actor: Who, graphId: string, limit: number, offset: number) {
+  await actor.attemptsTo(attempt(edgePageOf(graphId, { limit, offset })));
+});
+
+When('{actor} lists the edges of the graph {string} with a limit of {int}', async function (actor: Who, graphId: string, limit: number) {
+  await actor.attemptsTo(attempt(edgePageOf(graphId, { limit })));
+});
+
+Then('the node listing shows, in order: {string}', function (this: StoresWorld, ids: string) {
+  assert.ok(this.refusal === undefined, `the listing was refused: ${String(this.refusal)}`);
+  assert.deepEqual(
+    (this.answer as GraphNodePage).nodes.map((node) => node.nodeId),
+    ids === '' ? [] : ids.split(',').map((id) => id.trim()),
+  );
+});
+
+Then('the node listing matched {int} node(s) in all', function (this: StoresWorld, total: number) {
+  assert.equal((this.answer as GraphNodePage).total, total);
+});
+
+Then('the edge listing shows, in order: {string}', function (this: StoresWorld, ids: string) {
+  assert.ok(this.refusal === undefined, `the listing was refused: ${String(this.refusal)}`);
+  assert.deepEqual(
+    (this.answer as GraphEdgePage).edges.map((edge) => edge.edgeId),
+    ids === '' ? [] : ids.split(',').map((id) => id.trim()),
+  );
+});
+
+Then('the edge listing matched {int} edge(s) in all', function (this: StoresWorld, total: number) {
+  assert.equal((this.answer as GraphEdgePage).total, total);
 });
 
 Then('the graph {string} is named {string}', async function (this: StoresWorld, graphId: string, name: string) {
