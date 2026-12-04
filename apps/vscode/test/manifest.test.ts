@@ -360,6 +360,14 @@ describe('the graph explorer’s schema view (Phase 03)', () => {
   });
 });
 
+describe('the doc-graph explorer package', () => {
+  it('ships the panel script with Cytoscape inside it, credits it, and bounds the node limit at 5,000', () => {
+    expect(readFileSync(resolve(APP, 'out/doc-graph/doc-graph.js'), 'utf8')).toContain('cytoscape');
+    expect(readFileSync(resolve(APP, 'src/doc-graph/register.ts'), 'utf8')).toContain("'out', 'doc-graph'");
+    expect(manifest.contributes.configuration.properties['typedblite.docGraph.nodeLimit']).toMatchObject({ type: 'integer', default: 500, minimum: 1, maximum: 5000 });
+  });
+});
+
 describe('the graph explorer’s answer graph (Phase 04)', () => {
   const palette = manifest.contributes.menus.commandPalette as { command: string; when?: string }[];
   const properties = manifest.contributes.configuration.properties;
