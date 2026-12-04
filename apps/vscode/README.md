@@ -175,6 +175,47 @@ is a bundle inside the `.vsix` (`out/host/sidecar.cjs`), and the extension **nev
 
 The operations are the host's: see [its README](https://github.com/typedblite/typedblite/blob/main/apps/engine-host/README.md).
 
+## The explorer: run a statement, read its answer
+
+Open a store, put the cursor in a statement in a `.tql` file and press **Ctrl+Enter** (Cmd+Enter on a Mac), or click the **Run** lens
+above it. The answer opens in a panel beside the editor as **Log** (the statement, then the engine's own account of the run, and
+a refusal's reason), **Table** (a row for each answer, a thing as its type and iid, an attribute as its value) and **Raw** (the
+host's answer as JSON). The Graph view comes later.
+
+- **Explorer: Open a Store…** offers a store in memory with the workspace's schema (every `.typeqlite` file in the workspace,
+  applied in an order that works), one in memory and empty (define the schema from a `.tql` file), or a SQLite file.
+- **Nothing is written unless you chose to write.** A store is opened only by your choice. In **auto** mode each statement is its
+  own transaction, so a write is permanent, and the status bar says `auto`. **Begin** opens a transaction (`manual`): a write inside it
+  marks the status bar `manual*`, and is gone after **Rollback** and permanent after **Commit**. A read never opens a transaction.
+- **The Table shows up to 100 rows** (`typedblite.explorer.rowLimit`, 1 to 100,000) and says how many it did not show.
+- **Columns follow the order the engine answers them**, which is not always the order of the `select`.
+- It runs on the engine host (above), one session for the explorer's store.
+- **The answer, as a graph.** The results panel has a **Graph** tab beside Log, Table and Raw: each entity (rounded rectangle),
+  relation (diamond) and attribute (ellipse) the answer holds is one node, however many rows it is in. Zoom, pan and drag. Click a
+  node to highlight what it is joined to; the search box finds nodes by iid, value, type or label. **An edge is drawn only where a row
+  of the answer says it**: a relation, a role and its players in one row (`links ($r: $x)`) give `links` edges labelled with the
+  role, and one thing with its attributes in a row gives `has` edges. With two things in a row the answer does not say who owns an
+  attribute, so none is drawn. At most `typedblite.explorer.nodeLimit` nodes (500) are drawn, and the Log says how many were not.
+- **Exploring from a node.** Right-click a node in the Graph to load more: its attributes, the relations it plays in, a relation's
+  players (**links**), each for that node or for every node of its type. Double-click a node for its detail (what it owns, the
+  relations it plays in with its role, a relation's players) beside the graph. Every expansion is a read, takes at most
+  `typedblite.explorer.rowLimit` rows and says in the Log when more exist, and the Log shows the exact statement it ran, which you
+  can copy. **Explorer: Browse the Instances of a Type…**, or the search icon on a type in the schema tree, runs
+  `match $x isa <type>; select $x; limit N;` like any statement.
+- **History, saved queries and export.** **Explorer: Run Again from History…** lists what you ran or browsed this session, newest
+  first (100 at most, kept until the window closes; an expansion is not an entry), and runs the one you pick. **Explorer: Save the
+  Statement as a Query…** keeps the statement at the cursor (or the last one run) under a name for this workspace (up to 200, names
+  up to 80 characters; asks before replacing a name in use); **Run a Saved Query…** and **Delete a Saved Query…** use them. Neither
+  ever runs anything you did not pick. **Export…** (the button on the results panel, or **Explorer: Export the Results…**) writes the
+  Table as CSV or JSON, the Graph as JSON, or the Graph as a PNG, to a file you choose; nothing is sent anywhere. An export holds the
+  rows the Table shows (and says how many it left out), and values are written as the store holds them, so a spreadsheet that
+  evaluates a cell beginning with `=` will evaluate it.
+- **The schema, as a tree and a graph.** While a store is open, *TypeDBLite Schema* appears in the Explorer sidebar: entities,
+  relations and attributes, a subtype under its parent, and under each type what it **declares** (`owns`, `relates`, `plays`).
+  **Show the Schema Graph** draws the same facts with Cytoscape.js. Only declared edges are drawn; a subtype's inherited `owns`
+  is not. The schema is read when you open a store and when you press **Refresh**, never by itself: after a `define` (or a
+  Rollback that undoes one) the view says *out of date: refresh*.
+
 ## Ingest Documentation
 
 **TypeDBLite: Ingest Documentation** reads a folder of Markdown into the project's document store and documentation graph, with

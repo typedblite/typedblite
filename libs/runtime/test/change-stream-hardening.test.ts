@@ -41,7 +41,7 @@ async function hub(options: ChangeStreamOptions = {}) {
   const served = serveChangeStream(db.changeLog, { pollMs: 30, ...options });
   closers.push(served.close);
   const url = `http://127.0.0.1:${await served.port}/changes`;
-  const post = (body: BodyInit, headers: Record<string, string> = { 'content-type': 'application/json' }) =>
+  const post = (body: string, headers: Record<string, string> = { 'content-type': 'application/json' }) =>
     fetch(url, { method: 'POST', headers, body });
   return { db, url, post };
 }
@@ -70,7 +70,7 @@ describe('the body size', () => {
     const { db, post } = await hub({ maxBodyBytes: 1_000 });
     const refused = await post(JSON.stringify([record('probe/a')]) + ' '.repeat(2_000));
     expect(refused.status).toBe(413);
-    expect((await refused.json()).error).toMatch(/larger than 1000 bytes/);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/larger than 1000 bytes/);
     expect(held(db)).toEqual([]);
   });
 
@@ -111,7 +111,7 @@ describe('a malformed batch', () => {
     const { db, post } = await hub();
     const response = await post(body);
     expect(response.status).toBe(400);
-    expect((await response.json()).error).toMatch(message);
+    expect(((await response.json()) as { error: string }).error).toMatch(message);
     expect(held(db)).toEqual([]);
   });
 });

@@ -17,7 +17,7 @@
   "scripts": {
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
-    "typecheck": "nx run-many -t typecheck",
+    "typecheck": "node tools/check-test-typechecks.mjs && nx run-many -t typecheck",
     "gate": "node tools/gate.mjs",
     "playground": "nx run playground:serve",
     "site": "nx run website:serve",
@@ -29,7 +29,8 @@
     "clean-room": "node tools/clean-room.mjs",
     "tour": "node tools/tour.mjs",
     "check-api": "node tools/check-api.mjs",
-    "docs:api": "typedoc --out dist/api"
+    "docs:api": "typedoc --out dist/api",
+    "check-test-typechecks": "node tools/check-test-typechecks.mjs"
   },
   "devDependencies": {
     "@cucumber/cucumber": "^10.9.0",

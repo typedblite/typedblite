@@ -6,6 +6,21 @@ packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **The explorer: history, saved queries and export.** Run again from this session's history; save statements by name for the
+  workspace, run and delete them; export the Table as CSV or JSON, and the Graph as JSON or a PNG, to a file you choose. The
+  panel has an **Export…** button.
+- **The explorer: exploring from a node.** Right-click a node in the Graph to load its attributes, the relations it plays in or a
+  relation's players, for it or for every node of its type; double-click for a thing's detail. Each is a read with a limit, shown in
+  the Log. **Explorer: Browse the Instances of a Type…** and a search icon on a type in the schema tree.
+- **The explorer: the answer as a graph.** A **Graph** tab in the results panel (Cytoscape.js): things as nodes by kind, the roles
+  labelled on `links` edges, zoom, pan, drag, a click highlights a node's neighbourhood and a search finds nodes by iid, value, type
+  or label. Setting `typedblite.explorer.nodeLimit`.
+- **The explorer: the schema.** While a store is open, a *TypeDBLite Schema* tree in the Explorer sidebar lists its types with what
+  each declares, and **Explorer: Show the Schema Graph** draws the declared `sub`, `owns`, `relates` and `plays` edges (Cytoscape.js).
+  Read when a store opens and on Refresh only; a `define` marks it out of date.
+- **The explorer: Run, and the results.** *Explorer: Open a Store…*, then Ctrl+Enter or a Run lens on a statement in a `.tql` file:
+  the answer opens beside the editor as Log, Table and Raw. The status bar shows the store and its transaction (`auto`, `manual`,
+  `manual*` when a transaction holds a write), with Begin, Commit and Rollback. Setting `typedblite.explorer.rowLimit`.
 - **TypeDBLite: Ingest Documentation**, on the Command Palette and on the Explorer menu for a folder and for a Markdown file. It
   runs the data store's `documentation.ingest` over a sidecar process the extension starts for the project, and shows the report
   in a notification and the *TypeDBLite documentation* output channel. The setting `typedblite.dataStore.path` names the

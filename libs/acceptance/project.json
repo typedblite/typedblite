@@ -20,6 +20,7 @@
         "cwd": "libs/acceptance"
       },
       "dependsOn": [
+        "typecheck",
         {
           "projects": [
             "data-store"

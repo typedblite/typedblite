@@ -61,10 +61,19 @@ export function createHostOperations(): ToolOperationDescriptor<any>[] {
     inputSchema: { type: 'object', properties: { location: string(), schema: string() } },
   };
 
-  const run: ToolOperationDescriptor<{ session?: string; location?: string; statement: string }> = {
+  /** A boolean input: a JSON `true` or `false`, or the words from a command-line flag. */
+  const optionalBoolean = (input: Record<string, unknown>, key: string, operation: string): boolean | undefined => {
+    const value = input[key];
+    if (value === undefined) return undefined;
+    if (value === true || value === 'true') return true;
+    if (value === false || value === 'false') return false;
+    return invalidInput(`${operation}'s '${key}' must be true or false.`);
+  };
+
+  const run: ToolOperationDescriptor<{ session?: string; location?: string; statement: string; structured?: boolean }> = {
     name: 'session.run',
     summary:
-      'Run one statement. Name a session, or a location to open, run and close in one call. A refusal is returned as data.',
+      'Run one statement. Name a session, or a location to open, run and close in one call. A refusal is returned as data. With structured, also answer each cell with its kind, type and iid.',
     kind: 'command',
     validate: (input) => {
       const session = optionalString(input, 'session', 'session.run');
@@ -73,12 +82,13 @@ export function createHostOperations(): ToolOperationDescriptor<any>[] {
       if ((session === undefined) === (location === undefined)) {
         invalidInput("session.run needs exactly one of 'session' and 'location'.");
       }
-      return { session, location, statement };
+      const structured = optionalBoolean(input, 'structured', 'session.run');
+      return structured === undefined ? { session, location, statement } : { session, location, statement, structured };
     },
-    createRequest: ({ session, location, statement }) => new RunStatementCommand(session, statement, location),
+    createRequest: ({ session, location, statement, structured }) => new RunStatementCommand(session, statement, location, structured),
     inputSchema: {
       type: 'object',
-      properties: { session: string(), location: string(), statement: string() },
+      properties: { session: string(), location: string(), statement: string(), structured: { type: 'boolean' } },
       required: ['statement'],
     },
   };

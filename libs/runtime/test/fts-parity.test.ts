@@ -59,9 +59,8 @@ async function nouveau(query: string, limit = 200): Promise<string[]> {
 describe(
   'FTS5 parity with Nouveau over the real corpus',
   {
-    skip:
-      !available &&
-      'the external corpus is unavailable — start the documentation store\'s search index and sync it',
+    // Skipped when the external corpus is unavailable: start the documentation store's search index and sync it.
+    skip: !available,
   },
   () => {
     let index: FullTextIndex;

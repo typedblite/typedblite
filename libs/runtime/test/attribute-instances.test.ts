@@ -28,7 +28,7 @@ beforeEach(() => {
 const column = (rows: ReadonlyArray<Record<string, TypeDBLiteValue>>, variable: string): string[] =>
   rows.map((row) => String(row[variable]?.asString())).sort();
 const values = (query: string, variable: string): string[] => column(engine.query(query).rows, variable);
-const refusal = (write: () => unknown): string | undefined => {
+const refusal = (write: () => unknown): string | number | undefined => {
   try {
     write();
   } catch (error) {

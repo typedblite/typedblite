@@ -21,6 +21,29 @@ async function open(name: string): Promise<vscode.TextDocument> {
   return document;
 }
 
+/** The explorer state without whether its schema is out of date, for cases about something else. */
+const core = (state: object): object => Object.fromEntries(Object.entries(state).filter(([key]) => key !== 'schemaStale'));
+
+/**
+ * Puts the cursor somewhere and waits until it stays there. Setting `editor.selection` is applied here at once and sent to the
+ * window, which echoes it back; under load the echo of an earlier assignment can arrive after a later one and put the cursor
+ * back, so a command that reads the cursor right away reads the old place (seen as a Run on the wrong statement).
+ */
+async function placeCursor(editor: vscode.TextEditor, line: number, character: number): Promise<void> {
+  const wanted = new vscode.Selection(line, character, line, character);
+  editor.selection = wanted;
+  let steady = 0;
+  for (let waited = 0; steady < 5; waited += 40) {
+    if (waited > 10_000) throw new Error(`the cursor did not settle on ${line}:${character}`);
+    await new Promise((done) => setTimeout(done, 40));
+    if (editor.selection.isEqual(wanted)) steady += 1;
+    else {
+      steady = 0;
+      editor.selection = wanted;
+    }
+  }
+}
+
 /** Diagnostics arrive asynchronously, after the server has built the document. */
 async function diagnosticsOf(uri: vscode.Uri, timeout = 20_000): Promise<vscode.Diagnostic[]> {
   const started = Date.now();
@@ -780,6 +803,458 @@ const cases: Record<string, () => Promise<void>> = {
     // A second run over the same folder changes nothing: the unchanged-content rule, through the editor.
     await vscode.commands.executeCommand('typedblite.documentation.ingest', uriOf('ingest-docs/a.md'));
     assert.equal(read('graph.node.list').data.length, 2);
+  },
+
+  async 'the explorer runs the statement at the cursor, and shows its Log, Table and Raw in the results panel'() {
+    interface Snapshot {
+      state: { open: boolean; location?: string; mode: 'auto' | 'manual'; uncommitted: boolean };
+      model?: { state: string; statement: string; log: string[]; table?: { columns: string[]; rows: string[][]; total: number; hidden: number }; raw: string };
+      view: string;
+      panelOpen: boolean;
+    }
+    const snapshot = () => vscode.commands.executeCommand<Snapshot>('typedblite.explorer.state');
+    const document = await open('explore.tql');
+    const editor = await vscode.window.showTextDocument(document);
+
+    // A store is opened only by a choice: with none open, nothing is open and the status says so.
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    assert.equal((await snapshot()).state.open, false);
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    assert.deepEqual(core((await snapshot()).state), { open: true, location: ':memory:', mode: 'auto', uncommitted: false });
+
+    // One Run lens on each statement, found by the host.
+    const lenses = (await vscode.commands.executeCommand<vscode.CodeLens[]>('vscode.executeCodeLensProvider', document.uri)) ?? [];
+    const runs = lenses.filter((lens) => lens.command?.command === 'typedblite.explorer.run');
+    assert.deepEqual(runs.map((lens) => lens.range.start.line), [0, 4, 6]);
+
+    // Run with the cursor in each statement, the way Ctrl+Enter does.
+    for (const line of [0, 4]) {
+      await placeCursor(editor, line, 1);
+      await vscode.commands.executeCommand('typedblite.explorer.run');
+      assert.equal((await snapshot()).model?.state, 'ok', `statement on line ${line} ran`);
+    }
+    await placeCursor(editor, 6, 3);
+    await vscode.commands.executeCommand('typedblite.explorer.run');
+    const after = await snapshot();
+    assert.equal(after.panelOpen, true, 'the results panel opened');
+    const model = after.model!;
+    assert.equal(model.state, 'rows');
+    assert.ok(model.statement.startsWith('match $p isa xperson'), 'the statement under the cursor, and not the one before it');
+    assert.deepEqual(model.table?.columns, ['n']);
+    assert.deepEqual(model.table?.rows, [['Ada']]);
+    assert.equal(model.log[0], model.statement);
+    assert.ok(model.log.some((line) => line.startsWith('Matched 1 row(s)')), 'the engine\'s own account of the run is in the Log');
+    assert.equal((JSON.parse(model.raw) as { kind: string }).kind, 'rows', 'the Raw view is the host\'s answer');
+
+    // A refusal is a model with its reason, not an error, and the next statement still runs.
+    await vscode.commands.executeCommand('typedblite.explorer.run', 'match $x isa nothing; select $x;');
+    assert.equal((await snapshot()).model?.state, 'refused');
+    assert.match((await snapshot()).model!.log.at(-1)!, /^Refused \(engine\)/);
+    await vscode.commands.executeCommand('typedblite.explorer.run', 'match $p isa xperson; select $p;');
+    assert.equal((await snapshot()).model?.state, 'rows');
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
+  async 'the explorer writes nothing unless the user chose to: a write in manual mode is gone after Rollback and present after Commit'() {
+    const snapshot = () => vscode.commands.executeCommand<{ state: { mode: string; uncommitted: boolean }; model?: { table?: { rows: string[][] } } }>('typedblite.explorer.state');
+    const run = (statement: string) => vscode.commands.executeCommand('typedblite.explorer.run', statement);
+    const names = async () => {
+      await run('match $p isa xperson, has xname $n; select $n;');
+      return ((await snapshot()).model?.table?.rows ?? []).map((row) => row[0]).sort();
+    };
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    await run('define attribute xname value string; entity xperson, owns xname;');
+    assert.equal((await snapshot()).state.mode, 'auto');
+
+    await vscode.commands.executeCommand('typedblite.explorer.begin');
+    assert.deepEqual(core((await snapshot()).state), { open: true, location: ':memory:', mode: 'manual', uncommitted: false });
+    await run('insert $p isa xperson, has xname "Rolled";');
+    assert.equal((await snapshot()).state.uncommitted, true, 'the status bar marks a transaction that holds a write');
+    assert.deepEqual(await names(), ['Rolled'], 'inside the transaction the write is visible');
+    await vscode.commands.executeCommand('typedblite.explorer.rollback');
+    assert.deepEqual(core((await snapshot()).state), { open: true, location: ':memory:', mode: 'auto', uncommitted: false });
+    assert.deepEqual(await names(), [], 'after Rollback it is gone');
+
+    await vscode.commands.executeCommand('typedblite.explorer.begin');
+    await run('insert $p isa xperson, has xname "Kept";');
+    await vscode.commands.executeCommand('typedblite.explorer.commit');
+    assert.deepEqual(await names(), ['Kept'], 'after Commit it is there');
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
+  async 'the explorer draws an answer as a graph: things as nodes, roles on the links, an attribute once, and a click or a search highlights'() {
+    interface Node {
+      id: string;
+      kind: string;
+      type: string;
+      label: string;
+    }
+    interface Edge {
+      id: string;
+      source: string;
+      target: string;
+      kind: string;
+      label?: string;
+    }
+    interface Focus {
+      reason: string;
+      id?: string;
+      query?: string;
+      nodes: string[];
+      edges: string[];
+    }
+    interface Snapshot {
+      model?: { graph?: { nodes: Node[]; edges: Edge[]; hiddenNodes: number }; log: string[] };
+      focus: Focus | null;
+    }
+    const snapshot = () => vscode.commands.executeCommand<Snapshot>('typedblite.explorer.state');
+    const run = (statement: string) => vscode.commands.executeCommand('typedblite.explorer.run', statement);
+    const graph = async () => (await snapshot()).model?.graph;
+
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    await run(`define
+      attribute name value string;
+      attribute since value integer;
+      entity person, owns name, plays employment:employee;
+      entity company, owns name, plays employment:employer;
+      relation employment, relates employee, relates employer, owns since;`);
+    await run('insert $p isa person, has name "Ada"; $c isa company, has name "Acme"; $e isa employment, links (employee: $p, employer: $c), has since 2020;');
+
+    // The relation, each role and each player: one node for each, a links edge for each role, labelled with it.
+    await run('match $e isa employment, links ($r: $x); select $e, $r, $x;');
+    const relation = (await graph())!;
+    assert.deepEqual(relation.nodes.map((node) => node.kind).sort(), ['entity', 'entity', 'relation']);
+    assert.deepEqual(relation.edges.map((edge) => edge.label).sort(), ['employee', 'employer'], 'the roles label the links');
+    const joint = relation.nodes.find((node) => node.kind === 'relation')!;
+    assert.ok(relation.edges.every((edge) => edge.kind === 'links' && edge.source === joint.id), 'each link runs from the relation to a player');
+    assert.equal(relation.hiddenNodes, 0);
+
+    // An attribute: a node of its own, keyed by its type and value, joined to its owner by a has edge.
+    await run('match $p isa person, has name $n; select $p, $n;');
+    const owned = (await graph())!;
+    assert.deepEqual(owned.nodes.map((node) => `${node.kind}:${node.label}`).sort(), ['attribute:Ada', 'entity:person']);
+    assert.deepEqual(owned.nodes.find((node) => node.kind === 'attribute')!.id, 'attribute:name:Ada');
+    assert.deepEqual(owned.edges.map((edge) => edge.kind), ['has']);
+
+    // A count holds no things, and a refusal draws nothing.
+    await run('match $p isa person; reduce $c = count;');
+    assert.equal(await graph(), undefined);
+    await run('match $x isa nothing; select $x;');
+    assert.equal(await graph(), undefined);
+
+    // A click on a node highlights its neighbourhood, and the background clears it. The panel's messages reach the same handlers.
+    await run('match $e isa employment, links ($r: $x); select $e, $r, $x;');
+    assert.equal((await snapshot()).focus, null, 'a new answer starts with nothing highlighted');
+    await vscode.commands.executeCommand('typedblite.explorer.graph.select', joint.id);
+    const clicked = (await snapshot()).focus!;
+    assert.equal(clicked.reason, 'select');
+    assert.equal(clicked.nodes.length, 3, 'the relation and both its players');
+    assert.equal(clicked.edges.length, 2);
+    const player = (await graph())!.nodes.find((node) => node.type === 'company')!;
+    await vscode.commands.executeCommand('typedblite.explorer.graph.select', player.id);
+    assert.deepEqual((await snapshot()).focus!.nodes.length, 2, 'a player and the relation, not the other player');
+    await vscode.commands.executeCommand('typedblite.explorer.graph.select', null);
+    assert.equal((await snapshot()).focus, null);
+
+    // Search by type, by iid and by nothing.
+    await vscode.commands.executeCommand('typedblite.explorer.graph.search', 'COMPANY');
+    assert.deepEqual((await snapshot()).focus!.nodes, [player.id], 'ignoring case, by type');
+    await vscode.commands.executeCommand('typedblite.explorer.graph.search', joint.id);
+    assert.deepEqual((await snapshot()).focus!.nodes, [joint.id], 'by iid');
+    await vscode.commands.executeCommand('typedblite.explorer.graph.search', 'no such thing');
+    assert.deepEqual((await snapshot()).focus!.nodes, []);
+    await vscode.commands.executeCommand('typedblite.explorer.graph.search', '  ');
+    assert.equal((await snapshot()).focus, null, 'blank text clears it');
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
+  async 'the explorer loads from a node, for it or for its type, stops at the limit and says so, shows a thing in detail, and browses a type'() {
+    interface Node {
+      id: string;
+      kind: string;
+      type: string;
+      label: string;
+      iid?: string;
+    }
+    interface Edge {
+      kind: string;
+      label?: string;
+      source: string;
+      target: string;
+    }
+    interface Detail {
+      kind: string;
+      type: string;
+      attributes: { type: string; value: string }[];
+      playsIn: { relation: string; role: string }[];
+      players: { type: string; role: string }[];
+    }
+    interface Snapshot {
+      model?: { statement: string; log: string[]; graph?: { nodes: Node[]; edges: Edge[]; hiddenNodes: number } };
+      detail: Detail | null;
+    }
+    const snapshot = () => vscode.commands.executeCommand<Snapshot>('typedblite.explorer.state');
+    const run = (statement: string) => vscode.commands.executeCommand('typedblite.explorer.run', statement);
+    const graph = async () => (await snapshot()).model!.graph!;
+    const log = async () => (await snapshot()).model!.log;
+    const expand = (id: string, what: string, scope: string) => vscode.commands.executeCommand('typedblite.explorer.expand', { id, what, scope });
+
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    await run(`define
+      attribute name value string;
+      attribute since value integer;
+      entity person, owns name, plays employment:employee;
+      entity company, owns name, plays employment:employer;
+      relation employment, relates employee, relates employer, owns since;`);
+    await run('insert $p isa person, has name "Ada"; $q isa person, has name "Bob"; $r isa person, has name "Cy"; $c isa company, has name "Acme"; $e isa employment, links (employee: $p, employer: $c), has since 2020;');
+
+    // Start from one person, and load what it owns: a has edge, and the statement in the Log, pinned by its iid and with a limit.
+    await run('match $x isa person, has name "Ada"; select $x;');
+    const ada = (await graph()).nodes[0]!;
+    await expand(ada.id, 'attributes', 'node');
+    let now = await graph();
+    assert.deepEqual(now.nodes.map((n) => n.label).sort(), ['Ada', 'person']);
+    assert.deepEqual(now.edges.map((e) => e.kind), ['has']);
+    assert.ok((await log()).includes(`match $x iid ${ada.iid}; $x has $a; select $x, $a; limit 101;`), 'the Log shows the statement that ran');
+
+    // The relations it plays in, and then that relation's players: the roles label the links.
+    await expand(ada.id, 'relations', 'node');
+    now = await graph();
+    const job = now.nodes.find((n) => n.kind === 'relation')!;
+    assert.deepEqual(now.edges.filter((e) => e.kind === 'links').map((e) => [e.source, e.target, e.label]), [[job.id, ada.id, 'employee']]);
+    await expand(job.id, 'links', 'node');
+    now = await graph();
+    assert.deepEqual(now.edges.filter((e) => e.kind === 'links').map((e) => e.label).sort(), ['employee', 'employer']);
+    assert.ok(now.nodes.some((n) => n.type === 'company'));
+
+    // For every node of a type: the other people's names arrive, and a node already drawn is not drawn twice.
+    await expand(ada.id, 'attributes', 'type');
+    now = await graph();
+    assert.equal(now.nodes.filter((n) => n.type === 'person').length, 3);
+    assert.deepEqual(now.nodes.filter((n) => n.kind === 'attribute' && n.type === 'name').map((n) => n.label).sort(), ['Ada', 'Bob', 'Cy']);
+    assert.ok((await log()).some((line) => line.startsWith('match $x isa person; $x has $a;')));
+
+    // The detail of a thing, and of a relation.
+    await vscode.commands.executeCommand('typedblite.explorer.detail', ada.id);
+    const thing = (await snapshot()).detail!;
+    assert.deepEqual(thing.attributes, [{ type: 'name', value: 'Ada' }]);
+    assert.deepEqual(thing.playsIn.map((r) => `${r.role} in ${r.relation}`), ['employee in employment']);
+    await vscode.commands.executeCommand('typedblite.explorer.detail', job.id);
+    const relation = (await snapshot()).detail!;
+    assert.equal(relation.kind, 'relation');
+    assert.deepEqual(relation.players.map((p) => `${p.role}:${p.type}`).sort(), ['employee:person', 'employer:company']);
+    assert.deepEqual(relation.attributes, [{ type: 'since', value: '2020' }]);
+
+    // Browse a type, from the command and with a tree item as its argument, as an ordinary run that is in the Log.
+    await vscode.commands.executeCommand('typedblite.explorer.browse', 'company');
+    let browsed = (await snapshot()).model!;
+    assert.equal(browsed.statement, 'match $x isa company; select $x; limit 100;');
+    assert.equal(browsed.graph!.nodes.length, 1);
+    await vscode.commands.executeCommand('typedblite.explorer.browse', { label: 'person', kind: 'entity' });
+    browsed = (await snapshot()).model!;
+    assert.equal(browsed.statement, 'match $x isa person; select $x; limit 100;');
+    assert.equal(browsed.graph!.nodes.length, 3);
+
+    // The limit: it takes that many rows, says more exist, and the Log names how to load them.
+    const configuration = vscode.workspace.getConfiguration();
+    await configuration.update('typedblite.explorer.rowLimit', 1, vscode.ConfigurationTarget.Global);
+    try {
+      await vscode.commands.executeCommand('typedblite.explorer.browse', 'person');
+      assert.equal((await snapshot()).model!.statement, 'match $x isa person; select $x; limit 1;');
+      const one = (await graph()).nodes[0]!;
+      await expand(one.id, 'attributes', 'type');
+      now = await graph();
+      assert.equal(now.nodes.filter((n) => n.kind === 'attribute').length, 1, 'one row was loaded');
+      assert.match((await log()).at(-1)!, /stopped at 1 row\(s\), more exist/);
+    } finally {
+      await configuration.update('typedblite.explorer.rowLimit', undefined, vscode.ConfigurationTarget.Global);
+    }
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
+  async 'the explorer keeps a history of what was run, saves queries for the workspace, and exports the table and the graph to files'() {
+    interface Snapshot {
+      model?: { statement: string };
+      history: { statement: string; state: string; rows?: number }[];
+      saved: { name: string; statement: string }[];
+    }
+    const snapshot = () => vscode.commands.executeCommand<Snapshot>('typedblite.explorer.state');
+    const run = (statement: string) => vscode.commands.executeCommand('typedblite.explorer.run', statement);
+    const saved = async () => (await snapshot()).saved.map((q) => q.name);
+    const dir = mkdtempSync(join(tmpdir(), 'typedblite-export-'));
+
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    await run('define attribute name value string; entity person, owns name;');
+    await run('insert $p isa person, has name "Ada, \\"the\\" first"; $q isa person, has name "Bob";');
+    await run('match $p isa person, has name $n; select $p, $n;');
+    await run('match $x isa nothing; select $x;');
+
+    // History: newest first, a refusal is an entry, and an entry run again moves to the front without being listed twice.
+    let history = (await snapshot()).history;
+    assert.deepEqual(history.slice(0, 4).map((h) => h.state), ['refused', 'rows', 'ok', 'ok'], 'earlier cases of this session are further down');
+    const before = history.length;
+    assert.equal(history[1]!.rows, 2);
+    await vscode.commands.executeCommand('typedblite.explorer.history', 1);
+    history = (await snapshot()).history;
+    assert.equal(history.length, before, 'no statement is listed twice');
+    assert.match(history[0]!.statement, /^match \$p isa person/);
+    assert.equal(history[0]!.rows, 2, 'run again, the same answer');
+
+    // Saved queries are for the workspace: saved by name, refused when the name is taken unless replacing, run, deleted.
+    const query = 'match $p isa person, has name $n; select $p, $n;';
+    assert.equal(await vscode.commands.executeCommand('typedblite.explorer.saveQuery', { name: 'people', statement: query }), 'saved');
+    assert.equal(await vscode.commands.executeCommand('typedblite.explorer.saveQuery', { name: 'people', statement: 'match $x isa person; select $x;' }), 'exists');
+    assert.equal(await vscode.commands.executeCommand('typedblite.explorer.saveQuery', { name: 'people', statement: 'match $x isa person; select $x;', replace: true }), 'replaced');
+    assert.deepEqual(await vscode.commands.executeCommand('typedblite.explorer.saveQuery', { name: '', statement: query }), { invalid: 'A saved query needs a name.' });
+    await vscode.commands.executeCommand('typedblite.explorer.saveQuery', { name: 'a first one', statement: query });
+    assert.deepEqual(await saved(), ['a first one', 'people']);
+    await vscode.commands.executeCommand('typedblite.explorer.runSaved', 'people');
+    assert.equal((await snapshot()).model!.statement, 'match $x isa person; select $x;');
+    assert.equal(await vscode.commands.executeCommand('typedblite.explorer.deleteSaved', 'people'), true);
+    assert.equal(await vscode.commands.executeCommand('typedblite.explorer.deleteSaved', 'people'), false);
+    assert.deepEqual(await saved(), ['a first one']);
+    await vscode.commands.executeCommand('typedblite.explorer.deleteSaved', 'a first one');
+
+    // Export: the Table as CSV and JSON, the Graph as JSON and as a PNG, each to the path given; nothing is written until asked.
+    await run(query);
+    const csvPath = join(dir, 'table.csv');
+    assert.equal(await vscode.commands.executeCommand('typedblite.explorer.export', { format: 'csv', path: csvPath }), csvPath);
+    const csv = readFileSync(csvPath, 'utf8').split('\r\n');
+    assert.equal(csv.length, 4, 'a header, two rows and the final CRLF');
+    assert.ok(csv.some((line) => line.includes('"Ada, ""the"" first"')), 'a field with a comma and quotes is quoted');
+    const jsonPath = join(dir, 'table.json');
+    await vscode.commands.executeCommand('typedblite.explorer.export', { format: 'json', path: jsonPath });
+    const rows = JSON.parse(readFileSync(jsonPath, 'utf8')) as Record<string, string>[];
+    assert.deepEqual(rows.map((r) => r['n']).sort(), ['Ada, "the" first', 'Bob']);
+    const graphPath = join(dir, 'graph.json');
+    await vscode.commands.executeCommand('typedblite.explorer.export', { format: 'graph', path: graphPath });
+    const exported = JSON.parse(readFileSync(graphPath, 'utf8')) as { nodes: unknown[]; edges: unknown[] };
+    assert.equal(exported.nodes.length, 4);
+    assert.equal(exported.edges.length, 2);
+    const pngPath = join(dir, 'graph.png');
+    await vscode.commands.executeCommand('typedblite.explorer.export', { format: 'png', path: pngPath });
+    const png = readFileSync(pngPath);
+    assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'a PNG signature');
+    assert.ok(png.length > 1000, 'a picture, not an empty file');
+
+    // An answer with no graph is not exported as one, and a format that is not offered writes nothing.
+    await run('match $p isa person; reduce $c = count;');
+    const none = join(dir, 'none.json');
+    await vscode.commands.executeCommand('typedblite.explorer.export', { format: 'graph', path: none });
+    assert.equal(existsSync(none), false);
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
+  async 'the installed extension carries the two explorer webview scripts, minified and without source maps, and credits Cytoscape'() {
+    // What only the finished package can show: the files are in the .vsix the editor installed, and they are small enough to have been minified.
+    const root = process.env['TYPEQLITE_E2E_EXTENSION']!;
+    for (const script of ['panel.js', 'schema-graph.js']) {
+      const file = join(root, 'out', 'explorer', script);
+      assert.ok(existsSync(file), `${script} is in the extension`);
+      const bytes = readFileSync(file).length;
+      assert.ok(bytes > 100_000, `${script} holds Cytoscape (${bytes} bytes)`);
+      assert.ok(bytes < 700_000, `${script} is minified (${bytes} bytes; the packaged size was 460 KB)`);
+      assert.equal(existsSync(`${file}.map`), false, `${script} ships no source map`);
+    }
+    assert.match(readFileSync(join(root, 'ThirdPartyNotices.txt'), 'utf8'), /^cytoscape@\d+\.\d+\.\d+$/m, 'the notices name Cytoscape');
+    // The results panel loads its script from that folder, so a run that opens it proves the folder is the one served.
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    await vscode.commands.executeCommand('typedblite.explorer.run', 'define attribute a value string;');
+    assert.equal((await vscode.commands.executeCommand<{ panelOpen: boolean }>('typedblite.explorer.state')).panelOpen, true);
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+  },
+
+  async 'the explorer shows the schema of the open store as a tree and a graph of declared edges, and reloads it only when asked'() {
+    interface TreeItem {
+      id: string;
+      label: string;
+      kind: string;
+      description?: string;
+      children: TreeItem[];
+    }
+    interface Snapshot {
+      state: { open: boolean; schemaStale: boolean };
+      schema: { tree: TreeItem[]; graph: { nodes: { id: string; kind: string }[]; edges: { id: string; kind: string }[] }; stale: boolean; graphPanelOpen: boolean; loads: number };
+    }
+    const snapshot = () => vscode.commands.executeCommand<Snapshot>('typedblite.explorer.state');
+    const run = (statement: string) => vscode.commands.executeCommand('typedblite.explorer.run', statement);
+    const labels = (items: TreeItem[]): string[] => items.flatMap((item) => [item.label, ...labels(item.children)]);
+    /** Opening a store reads its schema once, asynchronously: wait for that read before looking. */
+    const until = async (done: (s: Snapshot) => boolean, what: string) => {
+      for (let i = 0; i < 200; i++) {
+        const s = await snapshot();
+        if (done(s)) return s;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert.fail(what);
+    };
+
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    assert.deepEqual((await snapshot()).schema.tree, [], 'no store, no tree');
+    // The count is the extension's lifetime, so the earlier cases' stores are already in it.
+    const base = (await snapshot()).schema.loads;
+    await vscode.commands.executeCommand('typedblite.explorer.openStore', { kind: 'memory' });
+    const opened = await until((s) => s.schema.loads === base + 1, 'opening a store reads its schema');
+    assert.deepEqual(opened.schema.tree, [], 'an empty store has an empty tree');
+
+    // A define marks the view out of date and does not reload it (ADR-017 D3).
+    await run(`define
+      attribute name value string;
+      attribute nick sub name;
+      attribute since value integer;
+      entity person @abstract, owns name @key, plays employment:employee;
+      entity employee sub person, owns nick;
+      entity company, owns name, plays employment:employer;
+      relation employment, relates employee, relates employer, owns since;`);
+    const stale = await snapshot();
+    assert.equal(stale.schema.stale, true);
+    assert.equal(stale.schema.loads, base + 1, 'nothing read the schema again');
+    assert.deepEqual(stale.schema.tree, [], 'the view still shows what it was given');
+
+    // Refresh reads it: the tree, and the graph with the declared edges and no inherited ones.
+    await vscode.commands.executeCommand('typedblite.explorer.schema.refresh');
+    const fresh = await snapshot();
+    assert.equal(fresh.schema.stale, false);
+    assert.equal(fresh.schema.loads, base + 2);
+    assert.deepEqual(fresh.schema.tree.map((group) => group.label), ['Entities', 'Relations', 'Attributes']);
+    assert.deepEqual([...new Set(labels(fresh.schema.tree))].filter((label) => ['person', 'employee', 'employment', 'company', 'nick'].includes(label)).sort(), ['company', 'employee', 'employment', 'nick', 'person']);
+    const employeeUnderPerson = fresh.schema.tree[0]!.children.find((type) => type.label === 'person')!.children.some((child) => child.kind === 'entity' && child.label === 'employee');
+    assert.ok(employeeUnderPerson, 'a subtype is nested under its parent');
+    assert.deepEqual(
+      fresh.schema.graph.edges.map((edge) => edge.id).sort(),
+      [
+        'owns:company>name', 'owns:employee>nick', 'owns:employment>since', 'owns:person>name',
+        'plays:company>employment:employer', 'plays:person>employment:employee',
+        'relates:employment>employment:employee', 'relates:employment>employment:employer',
+        'sub:employee>person', 'sub:nick>name',
+      ].sort(),
+      'exactly the declared edges',
+    );
+    assert.ok(!fresh.schema.graph.edges.some((edge) => edge.id === 'owns:employee>name'), 'the subtype does not own what its parent does');
+
+    // The graph panel opens on the same data.
+    assert.equal(fresh.schema.graphPanelOpen, false);
+    await vscode.commands.executeCommand('typedblite.explorer.schema.graph');
+    assert.equal((await snapshot()).schema.graphPanelOpen, true, 'the schema graph panel opened');
+
+    // A Rollback that undoes a define the view had already shown makes it out of date again.
+    await vscode.commands.executeCommand('typedblite.explorer.begin');
+    await run('define entity ghost;');
+    await vscode.commands.executeCommand('typedblite.explorer.schema.refresh');
+    assert.ok(labels((await snapshot()).schema.tree).includes('ghost'));
+    await vscode.commands.executeCommand('typedblite.explorer.rollback');
+    assert.equal((await snapshot()).schema.stale, true);
+    await vscode.commands.executeCommand('typedblite.explorer.schema.refresh');
+    assert.ok(!labels((await snapshot()).schema.tree).includes('ghost'), 'after Rollback and Refresh it is gone');
+
+    await vscode.commands.executeCommand('typedblite.explorer.closeStore');
+    const closed = await snapshot();
+    assert.deepEqual(closed.schema.tree, []);
+    assert.deepEqual(closed.schema.graph, { nodes: [], edges: [] });
   },
 
   // Last, because it deletes a file from the workspace.

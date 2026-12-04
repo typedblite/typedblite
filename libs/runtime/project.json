@@ -24,6 +24,7 @@
     "test": {
       "executor": "nx:run-commands",
       "dependsOn": [
+        "typecheck",
         "^build"
       ],
       "parallelism": false,
@@ -73,6 +74,20 @@
       "options": {
         "command": "tsc -p bench/tsconfig.json && tsx --tsconfig bench/tsconfig.json bench/run.ts",
         "cwd": "libs/runtime"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": [
+        "^build"
+      ],
+      "options": {
+        "commands": [
+          "tsc -p tsconfig.spec.json --noEmit"
+        ],
+        "cwd": "libs/runtime",
+        "parallel": true
       }
     }
   }

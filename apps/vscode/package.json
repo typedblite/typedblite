@@ -195,6 +195,109 @@
         "category": "TypeDBLite"
       },
       {
+        "command": "typedblite.explorer.openStore",
+        "title": "Explorer: Open a Store…",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.closeStore",
+        "title": "Explorer: Close the Store",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.run",
+        "title": "Explorer: Run the Statement at the Cursor",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.begin",
+        "title": "Explorer: Begin a Transaction",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.commit",
+        "title": "Explorer: Commit",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.rollback",
+        "title": "Explorer: Rollback",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.menu",
+        "title": "Explorer: Store Menu",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.schema.refresh",
+        "title": "Explorer: Refresh the Schema",
+        "category": "TypeDBLite",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "typedblite.explorer.schema.graph",
+        "title": "Explorer: Show the Schema Graph",
+        "category": "TypeDBLite",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "typedblite.explorer.graph.select",
+        "title": "Explorer: Select a Graph Node",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.graph.search",
+        "title": "Explorer: Search the Graph",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.expand",
+        "title": "Explorer: Load from a Graph Node",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.detail",
+        "title": "Explorer: Show a Thing's Detail",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.browse",
+        "title": "Explorer: Browse the Instances of a Type…",
+        "category": "TypeDBLite",
+        "icon": "$(search)"
+      },
+      {
+        "command": "typedblite.explorer.history",
+        "title": "Explorer: Run Again from History…",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.saveQuery",
+        "title": "Explorer: Save the Statement as a Query…",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.runSaved",
+        "title": "Explorer: Run a Saved Query…",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.deleteSaved",
+        "title": "Explorer: Delete a Saved Query…",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.export",
+        "title": "Explorer: Export the Results…",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.explorer.state",
+        "title": "Explorer: State",
+        "category": "TypeDBLite"
+      },
+      {
         "command": "typedblite.notebook.restart",
         "title": "Restart the Notebook's Store",
         "category": "TypeQLite",
@@ -202,7 +305,7 @@
       },
       {
         "command": "typedblite.notebook.openStore",
-        "title": "Choose the Notebook's Store\u2026",
+        "title": "Choose the Notebook's Store…",
         "category": "TypeQLite",
         "icon": "$(database)"
       },
@@ -220,12 +323,12 @@
       },
       {
         "command": "typedblite.notebook.exportScript",
-        "title": "Export the Notebook as a TypeQLite Script\u2026",
+        "title": "Export the Notebook as a TypeQLite Script…",
         "category": "TypeQLite"
       },
       {
         "command": "typedblite.notebook.exportMarkdown",
-        "title": "Export the Notebook as Markdown\u2026",
+        "title": "Export the Notebook as Markdown…",
         "category": "TypeQLite"
       }
     ],
@@ -233,6 +336,14 @@
       "commandPalette": [
         {
           "command": "typedblite.host.request",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.explorer.state",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.explorer.menu",
           "when": "false"
         },
         {
@@ -258,6 +369,30 @@
         {
           "command": "typedblite.notebook.rollback",
           "when": "notebookType == 'typeqlite-notebook' || notebookType == 'typeqlite-notebook-markdown' && typedblite.notebook.holdsChanges"
+        },
+        {
+          "command": "typedblite.explorer.schema.refresh",
+          "when": "typedblite.explorer.storeOpen"
+        },
+        {
+          "command": "typedblite.explorer.schema.graph",
+          "when": "typedblite.explorer.storeOpen"
+        },
+        {
+          "command": "typedblite.explorer.graph.select",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.explorer.graph.search",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.explorer.expand",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.explorer.detail",
+          "when": "false"
         }
       ],
       "notebook/toolbar": [
@@ -293,6 +428,25 @@
           "when": "!explorerResourceIsFolder && resourceExtname == .md",
           "group": "typedblite@1"
         }
+      ],
+      "view/title": [
+        {
+          "command": "typedblite.explorer.schema.refresh",
+          "when": "view == typedblite.explorer.schema",
+          "group": "navigation@1"
+        },
+        {
+          "command": "typedblite.explorer.schema.graph",
+          "when": "view == typedblite.explorer.schema",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "typedblite.explorer.browse",
+          "when": "view == typedblite.explorer.schema && viewItem == type",
+          "group": "inline"
+        }
       ]
     },
     "configuration": {
@@ -316,6 +470,20 @@
           "default": "",
           "scope": "machine",
           "markdownDescription": "The `data-store` binary (`main.mjs`) that *Ingest Documentation* runs: a path, or empty for the one bundled in the extension. For development and for a checkout."
+        },
+        "typedblite.explorer.rowLimit": {
+          "type": "integer",
+          "default": 100,
+          "minimum": 1,
+          "maximum": 100000,
+          "markdownDescription": "How many rows the explorer's Table shows. A run that answers more says how many it did not show."
+        },
+        "typedblite.explorer.nodeLimit": {
+          "type": "integer",
+          "default": 500,
+          "minimum": 1,
+          "maximum": 10000,
+          "markdownDescription": "The most nodes the explorer's Graph view draws. Nodes past it are counted, not drawn."
         }
       }
     },
@@ -340,7 +508,24 @@
         ],
         "priority": "option"
       }
-    ]
+    ],
+    "keybindings": [
+      {
+        "command": "typedblite.explorer.run",
+        "key": "ctrl+enter",
+        "mac": "cmd+enter",
+        "when": "editorTextFocus && editorLangId == typeqlite"
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "typedblite.explorer.schema",
+          "name": "TypeDBLite Schema",
+          "when": "typedblite.explorer.storeOpen"
+        }
+      ]
+    }
   },
   "vsce": {
     "dependencies": false
@@ -361,6 +546,7 @@
     "@vscode/debugadapter-testsupport": "1.68.0",
     "@vscode/test-electron": "~3.1.0",
     "@vscode/vsce": "~4.1.1",
+    "cytoscape": "~3.35.0",
     "esbuild": "~0.28.1",
     "markdown-it": "~14.3.3",
     "vscode-jsonrpc": "~9.0.0"

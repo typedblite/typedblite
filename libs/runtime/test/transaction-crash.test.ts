@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
-import { SqliteEngine } from '../src/sqlite-engine';
-import { notKilledOnPurpose } from './fixtures/kill-self';
+import { SqliteEngine } from '../src/sqlite-engine.js';
+import { notKilledOnPurpose } from './fixtures/kill-self.js';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 

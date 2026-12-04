@@ -1,0 +1,100 @@
+{
+  "schema": "define\n  attribute name value string;\n  attribute nick sub name;\n  attribute since value integer;\n  entity person @abstract, owns name @key, plays employment:employee;\n  entity employee sub person, owns nick;\n  entity company, owns name, plays employment:employer;\n  relation employment, relates employee, relates employer, owns since;",
+  "snapshot": {
+    "types": [
+      "company",
+      "employee",
+      "employment",
+      "person"
+    ],
+    "relations": [
+      "employment"
+    ],
+    "attributes": [
+      "name",
+      "nick",
+      "since"
+    ],
+    "owns": [
+      {
+        "owner": "company",
+        "attribute": "name"
+      },
+      {
+        "owner": "employee",
+        "attribute": "nick"
+      },
+      {
+        "owner": "employment",
+        "attribute": "since"
+      },
+      {
+        "owner": "person",
+        "attribute": "name"
+      }
+    ],
+    "parents": [
+      {
+        "type": "employee",
+        "parent": "person"
+      },
+      {
+        "type": "nick",
+        "parent": "name"
+      }
+    ],
+    "valueTypes": [
+      {
+        "attribute": "name",
+        "valueType": "string"
+      },
+      {
+        "attribute": "since",
+        "valueType": "integer"
+      }
+    ],
+    "roles": [
+      {
+        "relation": "employment",
+        "role": "employee"
+      },
+      {
+        "relation": "employment",
+        "role": "employer"
+      }
+    ],
+    "plays": [
+      {
+        "player": "company",
+        "role": "employment:employer"
+      },
+      {
+        "player": "person",
+        "role": "employment:employee"
+      }
+    ],
+    "annotations": [
+      {
+        "subject": "person",
+        "category": "abstract",
+        "text": "@abstract"
+      },
+      {
+        "subject": "person/owns/name",
+        "category": "key",
+        "text": "@key"
+      }
+    ]
+  },
+  "empty": {
+    "types": [],
+    "relations": [],
+    "attributes": [],
+    "owns": [],
+    "parents": [],
+    "valueTypes": [],
+    "roles": [],
+    "plays": [],
+    "annotations": []
+  }
+}

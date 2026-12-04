@@ -32,6 +32,23 @@ export default defineConfig({
         // clicked item are `vscode.window` and `vscode.workspace` calls. What it decides is `src/data-store/ingest.ts`, tested
         // here, and the client is `data-store-client.ts`, tested here. `e2e/suite.ts` runs the command in a real VS Code (Phase 05).
         'src/data-store/register.ts',
+        // The graph explorer's registration: the results panel, the status bar item, the CodeLens provider, the quick picks and the
+        // commands are `vscode.window`, `vscode.languages` and `vscode.commands` calls. What they decide is `@typedblite/explorer`
+        // (`ExplorerSession`, `resultsOf`, `renderResults`, `statementAt`), tested in libs/explorer including against the real host,
+        // and the panel's page is `panel-html.ts`, tested here. `e2e/suite.ts` runs the commands in a real VS Code.
+        'src/explorer/register.ts',
+        // The script that runs inside the panel's webview: a browser, not this runner. It paints `renderResults` (tested) and posts
+        // the tab chosen; the message it posts is `isFromPanel`'s (tested).
+        'src/explorer/webview/panel.ts',
+        // The schema half: the tree view, the graph panel and the commands are `vscode.window` calls; what they show is `schemaTree`
+        // and `schemaGraph` (libs/explorer, tested against a real host's snapshot), and the page is `schemaPanelHtml`, tested here.
+        // `e2e/suite.ts` runs the commands and reads what the view and the panel were given.
+        'src/explorer/schema-view.ts',
+        // Cytoscape's script inside the schema panel's webview: a browser. It draws the graph it is sent (asserted through the state).
+        'src/explorer/webview/schema-graph.ts',
+        // Cytoscape's drawing of an answer inside the results panel's webview: a browser. It draws the graph it is sent and applies a
+        // focus the extension computed; `answerGraph`, `neighbourhood` and `searchGraph` are tested in libs/explorer.
+        'src/explorer/webview/answer-draw.ts',
       ],
     },
   },

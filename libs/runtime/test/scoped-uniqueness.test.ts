@@ -23,7 +23,7 @@ beforeEach(() => {
   engine.define(SCHEMA);
 });
 
-const refused = (write: () => unknown): string | undefined => {
+const refused = (write: () => unknown): string | number | undefined => {
   try {
     write();
   } catch (error) {

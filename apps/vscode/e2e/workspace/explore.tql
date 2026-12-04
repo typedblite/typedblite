@@ -1,0 +1,7 @@
+define
+  attribute xname value string;
+  entity xperson, owns xname;
+
+insert $p isa xperson, has xname "Ada";
+
+match $p isa xperson, has xname $n; select $n;

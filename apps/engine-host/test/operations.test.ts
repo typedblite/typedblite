@@ -14,7 +14,7 @@ const named = (name: string) => {
 // One valid input per operation, supplying every property its schema declares.
 const EXAMPLES: Record<string, Record<string, unknown>> = {
   'session.open': { location: ':memory:', schema: 'define entity a;' },
-  'session.run': { session: 's1', location: ':memory:', statement: 'match $a isa a;' },
+  'session.run': { session: 's1', location: ':memory:', statement: 'match $a isa a;', structured: true },
   'session.begin': { session: 's1' },
   'session.commit': { session: 's1' },
   'session.rollback': { session: 's1' },

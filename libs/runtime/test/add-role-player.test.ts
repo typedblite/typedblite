@@ -2,6 +2,7 @@ import { beforeEach, describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { TypeDBLiteInterpreter } from '../src/interpreter.js';
 import { DiagnosticCode, diagnosticOf } from '../src/diagnostics.js';
+import { messageOf } from './support/message.js';
 
 /**
  * 🔴 Adding a role player to an existing relation must either work or say it did not — it works.
@@ -56,7 +57,7 @@ describe('adding a role player to an existing relation', () => {
       'match $l isa link, has edge-id "e"; $b isa node, has node-id "b";' + ' insert $l links (source: $b);',
     );
     assert.deepEqual(sourcesOf('e'), ['a', 'b']);
-    assert.ok(report.diagnostics.some((d) => /1 role player/.test(d.message)));
+    assert.ok(report.diagnostics.some((d) => /1 role player/.test(messageOf(d.message))));
   });
 
   // 🔴 The case that made the first enabling a corruption rather than a feature.

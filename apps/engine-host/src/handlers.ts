@@ -58,11 +58,12 @@ export class RunStatementHandler implements ICommandHandler<RunStatementCommand,
    * A refusal, the engine's own included, is the answer and not an exception. An unknown id is an exception.
    * 🔴 Every handler is `async`, so an exception is always a rejection and never a synchronous throw.
    */
-  async execute({ sessionId, statement, location }: RunStatementCommand): Promise<RunResult> {
-    if (sessionId !== undefined) return this.registry.get(sessionId).run(statement);
+  async execute({ sessionId, statement, location, structured }: RunStatementCommand): Promise<RunResult> {
+    const options = structured === true ? { structured: true } : {};
+    if (sessionId !== undefined) return this.registry.get(sessionId).run(statement, options);
     const session = this.registry.once(location ?? ':memory:');
     try {
-      return await session.run(statement);
+      return await session.run(statement, options);
     } finally {
       await session.close();
     }

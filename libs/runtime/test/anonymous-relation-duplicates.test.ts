@@ -2,6 +2,7 @@ import { beforeEach, describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { TypeDBLiteInterpreter } from '../src/interpreter.js';
 import { DiagnosticCode } from '../src/diagnostics.js';
+import { messageOf } from './support/message.js';
 
 /**
  * 🔴 An anonymous relation is a **test**, not a binding, and must not multiply the answer.
@@ -66,7 +67,7 @@ describe('an anonymous relation does not multiply the answer', () => {
     );
     const wrote = report.diagnostics.find((d) => d.code === DiagnosticCode.wrote);
     assert.ok(wrote);
-    assert.match(wrote.message, /1 attribute\(s\)/, 'one tag was asked for, one must be written');
+    assert.match(messageOf(wrote.message), /1 attribute\(s\)/, 'one tag was asked for, one must be written');
 
     const { rows } = engine.query('match $s isa node, has tag $t; select $t;');
     assert.deepEqual(rows.map((row) => row['t']?.asString()), ['T']);
