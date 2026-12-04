@@ -15,7 +15,14 @@ const run = promisify(execFile);
  * *Ingest documentation* on the palette and on the Explorer's context menu, over the data store's sidecar. The decisions are in
  * `ingest.ts`; this is only the calls into VS Code, so `e2e/suite.ts` is what runs it (see `vitest.config.ts`).
  */
-export function registerDataStore(context: vscode.ExtensionContext): DataStoreClient {
+/** What *Ingest documentation* and the doc-graph explorer share: the client, and how to run the binary the client runs. */
+export interface DataStoreTools {
+  readonly client: DataStoreClient;
+  readonly binaryPath: () => string;
+  readonly configuredNode: () => string | undefined;
+}
+
+export function registerDataStore(context: vscode.ExtensionContext): DataStoreTools {
   const configuration = () => vscode.workspace.getConfiguration();
   const binaryPath = () => configuration().get<string>(DATA_STORE_PATH_SETTING)?.trim() || context.asAbsolutePath(join('out', 'data-store', 'main.mjs'));
   const configuredNode = () => configuration().get<string>(HOST_NODE_SETTING) || undefined;
@@ -78,5 +85,5 @@ export function registerDataStore(context: vscode.ExtensionContext): DataStoreCl
       if (event.affectsConfiguration(HOST_NODE_SETTING) || event.affectsConfiguration(DATA_STORE_PATH_SETTING)) void client.stop();
     }),
   );
-  return client;
+  return { client, binaryPath, configuredNode };
 }

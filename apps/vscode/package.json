@@ -298,6 +298,21 @@
         "category": "TypeDBLite"
       },
       {
+        "command": "typedblite.docGraph.open",
+        "title": "Doc-Graph: Open a Store",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.docGraph.chooseStore",
+        "title": "Doc-Graph: Choose Another Project…",
+        "category": "TypeDBLite"
+      },
+      {
+        "command": "typedblite.docGraph.state",
+        "title": "Doc-Graph: State",
+        "category": "TypeDBLite"
+      },
+      {
         "command": "typedblite.notebook.restart",
         "title": "Restart the Notebook's Store",
         "category": "TypeQLite",
@@ -340,6 +355,10 @@
         },
         {
           "command": "typedblite.explorer.state",
+          "when": "false"
+        },
+        {
+          "command": "typedblite.docGraph.state",
           "when": "false"
         },
         {
@@ -470,6 +489,13 @@
           "default": "",
           "scope": "machine",
           "markdownDescription": "The `data-store` binary (`main.mjs`) that *Ingest Documentation* runs: a path, or empty for the one bundled in the extension. For development and for a checkout."
+        },
+        "typedblite.docGraph.nodeLimit": {
+          "type": "integer",
+          "default": 500,
+          "minimum": 1,
+          "maximum": 50000,
+          "markdownDescription": "The most nodes the doc-graph explorer reads from a data store, the first by id. A store with more says how many it did not read."
         },
         "typedblite.explorer.rowLimit": {
           "type": "integer",

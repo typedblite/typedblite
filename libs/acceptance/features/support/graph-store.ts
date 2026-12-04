@@ -11,7 +11,7 @@ import {
   ListNodesQuery,
   UpdateNodeCommand,
 } from '@typedblite/graph-store-application';
-import type { Graph, GraphEdge, GraphListCriteria, GraphListResult, GraphNode } from '@typedblite/graph-store-domain';
+import type { Graph, GraphEdge, GraphEdgePage, GraphListCriteria, GraphListResult, GraphNode, GraphNodePage, GraphPageCriteria } from '@typedblite/graph-store-domain';
 
 import type { StoresWorld } from './world.js';
 
@@ -64,3 +64,13 @@ export const edgesOf =
   (graphId: string): PromiseAction<readonly GraphEdge[], StoresWorld> =>
   async (actor) =>
     actor.world.queries.execute(new ListEdgesQuery(graphId));
+
+export const nodePageOf =
+  (graphId: string, page: GraphPageCriteria): PromiseAction<GraphNodePage, StoresWorld> =>
+  async (actor) =>
+    (await actor.world.queries.execute(new ListNodesQuery(graphId, page))) as GraphNodePage;
+
+export const edgePageOf =
+  (graphId: string, page: GraphPageCriteria): PromiseAction<GraphEdgePage, StoresWorld> =>
+  async (actor) =>
+    (await actor.world.queries.execute(new ListEdgesQuery(graphId, page))) as GraphEdgePage;

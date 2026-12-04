@@ -68,3 +68,16 @@ nodes may need an input the edge list does not have yet (a node-id filter). Phas
 - Opening a file costs a round trip (D4), which is fine for a click and wrong for a bulk action. A bulk action would need a decision of
   its own.
 - This ADR does not decide the release: question 7 is deferred, so the version this ships in is chosen when it is cut.
+
+## Amendments
+
+**2026-12-04, Phase 01 (D2 and D6).** D2 is built: `graph.node.list` and `graph.edge.list` take `limit` and `offset` and answer
+`{ nodes|edges, total, limit, offset }`; **with neither input they answer the whole array as before**, so the shape follows whether a page
+was asked for and no existing caller changed. Measured at 5,000 nodes
+([page-cost.mjs](../planning/doc-graph/doc-graph-explorer/phases/01-open-a-store/measurements/page-cost.mjs)): a page of 500 is 81 KiB
+against 809 KiB for the whole list, but **it takes the same time (261 ms against 292 ms)**, because the store still reads the whole graph
+to answer. So D2 bounds what crosses to the caller and what the editor holds, not the store's work; pushing the page into the engine's
+query is a follow-up, not done. For D6, the extension reads the first N nodes by id and then **scans every edge page**, keeping the edges
+between the nodes it read: that is linear in the graph's edges whatever the cap, and a node-id filter on `graph.edge.list` would remove it.
+Phase 04 measures it at scale and decides.
+

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { TEXTMATE_OUT } from '../../../libs/language/src/typeqlite-textmate';
+import * as docGraph from '../src/doc-graph/constants';
 import * as explorer from '../src/explorer/constants';
 import { DATA_STORE_PATH_SETTING, INGEST_COMMAND } from '../src/data-store/constants';
 import { HOST_NODE_SETTING, HOST_REQUEST_COMMAND } from '../src/host/constants';
@@ -182,6 +183,9 @@ describe('the manifest agrees with langium-config.json', () => {
       explorer.DELETE_SAVED_COMMAND,
       explorer.EXPORT_COMMAND,
       explorer.STATE_COMMAND,
+      docGraph.OPEN_COMMAND,
+      docGraph.CHOOSE_COMMAND,
+      docGraph.STATE_COMMAND,
       RESTART_COMMAND,
       OPEN_STORE_COMMAND,
       COMMIT_COMMAND,
@@ -194,6 +198,9 @@ describe('the manifest agrees with langium-config.json', () => {
     expect(setting).toMatchObject({ type: 'string', default: '' });
     // A path to an executable is the machine's, not a workspace's: a repository must not choose what runs.
     expect(setting.scope).toBe('machine');
+    // The doc-graph explorer's state command is for the e2e, so it is hidden too, and its node limit is bounded.
+    expect(manifest.contributes.menus.commandPalette).toContainEqual({ command: docGraph.STATE_COMMAND, when: 'false' });
+    expect(manifest.contributes.configuration.properties[docGraph.NODE_LIMIT_SETTING]).toMatchObject({ type: 'integer', default: docGraph.DEFAULT_NODE_LIMIT, minimum: 1 });
   });
 
   it('ships the engine host bundle the client starts, where the client looks for it', () => {

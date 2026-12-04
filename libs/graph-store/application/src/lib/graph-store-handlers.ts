@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, EventBus, ICommandHandler, IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { GraphNodeAddedEvent } from '@typedblite/graph-store-domain';
-import type { Graph, GraphEdge, GraphListResult, GraphNode, GraphRepository } from '@typedblite/graph-store-domain';
+import type { Graph, GraphEdge, GraphEdgePage, GraphListResult, GraphNode, GraphNodePage, GraphRepository } from '@typedblite/graph-store-domain';
 
 import {
   AddNodeCommand,
@@ -133,8 +133,8 @@ export class ListNodesHandler implements IQueryHandler<ListNodesQuery> {
     @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
   ) {}
 
-  public async execute({ graphId }: ListNodesQuery): Promise<readonly GraphNode[]> {
-    return this.repository.nodesOf(graphId);
+  public async execute({ graphId, page }: ListNodesQuery): Promise<readonly GraphNode[] | GraphNodePage> {
+    return page === undefined ? this.repository.nodesOf(graphId) : this.repository.nodePage(graphId, page);
   }
 }
 
@@ -144,8 +144,8 @@ export class ListEdgesHandler implements IQueryHandler<ListEdgesQuery> {
     @Inject(GRAPH_REPOSITORY) private readonly repository: GraphRepository,
   ) {}
 
-  public async execute({ graphId }: ListEdgesQuery): Promise<readonly GraphEdge[]> {
-    return this.repository.edgesOf(graphId);
+  public async execute({ graphId, page }: ListEdgesQuery): Promise<readonly GraphEdge[] | GraphEdgePage> {
+    return page === undefined ? this.repository.edgesOf(graphId) : this.repository.edgePage(graphId, page);
   }
 }
 

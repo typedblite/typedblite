@@ -159,7 +159,7 @@ and asserts the model it reports. No pixel tests.
 | # | Phase | Status | Summary |
 | - | ----- | ------ | ------- |
 | 00 | Scope, the open questions answered, ADR-018, this table re-verified | Done, awaiting merge | [summary](phases/00-scope-and-adr/summary.md) |
-| 01 | Open a store: the workspace's or a chosen one, the Documentation graph read through the sidecar, the empty-store offer | Not started | |
+| 01 | Open a store: the workspace's or a chosen one, the Documentation graph read through the sidecar, the empty-store offer | Done, awaiting merge | [summary](phases/01-open-a-store/summary.md) |
 | 02 | The documentation graph: render, pan, zoom, colour by kind, labelled edges, the node cap | Not started | |
 | 03 | Filter, search, a document's detail, open the file | Not started | |
 | 04 | Any graph in the store; the size bound at scale | Not started | |

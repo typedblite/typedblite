@@ -216,6 +216,21 @@ host's answer as JSON). The Graph view comes later.
   is not. The schema is read when you open a store and when you press **Refresh**, never by itself: after a `define` (or a
   Rollback that undoes one) the view says *out of date: refresh*.
 
+## Doc-Graph: open a store
+
+**TypeDBLite: Doc-Graph: Open a Store** reads the documentation graph of a data store: the first workspace folder that is a project
+(it has a project marker, which the data store itself checks), or a directory you choose with **Doc-Graph: Choose Another
+Project…**. **It draws nothing yet**; the status bar says what it read, for example `$(type-hierarchy) my-project · 130 documents`,
+and clicking it reads the store again. The view refreshes only when asked.
+
+- **It only reads.** It calls the data store's queries (`document.list`, `graph.list`, `graph.node.list`, `graph.edge.list`) and
+  never a command, so it adds nothing to the store. A directory with no marker is not made a project by looking at it: you are
+  offered **Create project**, and it is created only if you choose it.
+- **A store with no documents** says so and offers **Ingest documentation** (above). It does not run the ingest itself.
+- **At most `typedblite.docGraph.nodeLimit` nodes** (500) are read, the first by id, and the status bar's tooltip says how many were
+  not. An edge is kept only when both of its nodes were read.
+- It reads the graph named *Documentation*, which the ingest writes; a store with documents and no such graph says so.
+
 ## Ingest Documentation
 
 **TypeDBLite: Ingest Documentation** reads a folder of Markdown into the project's document store and documentation graph, with
