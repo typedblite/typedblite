@@ -7,7 +7,11 @@ import { INGEST_COMMAND } from '../data-store/constants.js';
 import type { DataStoreTools } from '../data-store/register.js';
 import { HostRequestError, HostUnavailableError } from '../host/host-client.js';
 import { CHOOSE_COMMAND, DEFAULT_NODE_LIMIT, NODE_LIMIT_SETTING, OPEN_COMMAND, STATE_COMMAND } from './constants.js';
+import { graphModel, type GraphModel } from './model.js';
+import { docGraphPanelHtml } from './panel-html.js';
+import { isFromDocGraphPanel, type Drawn, type ToDocGraphPanel } from './protocol.js';
 import { describeRead, firstProjectRoot, readOnly, readStore, type StoreRead } from './store.js';
+import { newNonce } from '../explorer/panel-html.js';
 
 const run = promisify(execFile);
 
@@ -17,6 +21,8 @@ export interface DocGraphSnapshot {
   readonly project?: string;
   readonly read?: StoreRead;
   readonly status: { readonly visible: boolean; readonly text: string; readonly tooltip: string };
+  /** The panel: whether it is open, what it was last sent, and what it said it drew. */
+  readonly panel: { readonly open: boolean; readonly model?: GraphModel; readonly drawn?: Drawn };
 }
 
 /** A store to open without a dialog: for a script, a test, or another extension. */
@@ -35,6 +41,35 @@ export interface OpenRequest {
 export function registerDocGraph(context: vscode.ExtensionContext, tools: DataStoreTools): void {
   const { client } = tools;
   let current: { root: string; project: string; read: StoreRead } | undefined;
+  let panel: vscode.WebviewPanel | undefined;
+  let model: GraphModel | undefined;
+  let drawn: Drawn | undefined;
+
+  const post = () => {
+    if (model !== undefined) void panel?.webview.postMessage({ type: 'graph', model } satisfies ToDocGraphPanel);
+  };
+  /** Draw what was read: the panel opens the first time and is reused after, and a read is what redraws it. */
+  const showGraph = (project: string, read: StoreRead): void => {
+    model = graphModel(project, read);
+    drawn = undefined;
+    if (panel !== undefined) {
+      panel.reveal(undefined, true);
+      return post();
+    }
+    panel = vscode.window.createWebviewPanel('typedblite.docGraph', 'Doc-Graph', { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true }, { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'out', 'doc-graph')] });
+    const script = panel.webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, 'out', 'doc-graph', 'doc-graph.js'));
+    panel.webview.html = docGraphPanelHtml({ nonce: newNonce(), cspSource: panel.webview.cspSource, scriptUri: script.toString() });
+    // A webview is outside the extension's trust: only the messages the protocol names are read.
+    panel.webview.onDidReceiveMessage((message: unknown) => {
+      if (!isFromDocGraphPanel(message)) return;
+      if (message.type === 'drawn') drawn = message.drawn;
+      else post();
+    });
+    panel.onDidDispose(() => {
+      panel = undefined;
+      drawn = undefined;
+    });
+  };
 
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 49);
   status.command = OPEN_COMMAND;
@@ -103,6 +138,7 @@ export function registerDocGraph(context: vscode.ExtensionContext, tools: DataSt
       const read = await readStore(readOnly((operation, input) => client.call(root, operation, input)), { nodeLimit });
       current = { root, project, read };
       paint();
+      showGraph(project, read);
       if (read.state !== 'read') void offerIngest(root);
     } catch (error) {
       if (!(error instanceof HostRequestError || error instanceof HostUnavailableError)) throw error;
@@ -114,10 +150,12 @@ export function registerDocGraph(context: vscode.ExtensionContext, tools: DataSt
   const snapshot = (): DocGraphSnapshot => ({
     ...(current === undefined ? {} : { root: current.root, project: current.project, read: current.read }),
     status: { visible: current !== undefined, text: status.text ?? '', tooltip: typeof status.tooltip === 'string' ? status.tooltip : '' },
+    panel: { open: panel !== undefined, ...(model === undefined ? {} : { model }), ...(drawn === undefined ? {} : { drawn }) },
   });
 
   context.subscriptions.push(
     status,
+    { dispose: () => panel?.dispose() },
     vscode.commands.registerCommand(OPEN_COMMAND, (request?: OpenRequest) => open(request)),
     vscode.commands.registerCommand(CHOOSE_COMMAND, async () => {
       const [picked] = (await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, openLabel: 'Open this project', title: 'Open the store of…' })) ?? [];
