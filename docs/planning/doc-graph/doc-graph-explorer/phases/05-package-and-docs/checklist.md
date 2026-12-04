@@ -15,4 +15,4 @@ phase: 05-package-and-docs
 - [x] The notices credit the panel script's bundle (done in Phase 02: `meta-doc-graph-webview.json`)
 - [x] `AGENTS.md` and `docs/memories/project-overview.md` name the explorer; the extension README documents it (Phases 01 to 04)
 - [x] `summary.md`, the feature doc marked complete
-- [ ] Merged into `feat/doc-graph-explorer`, then the final PR into `main`: opened, CI green, **left for the founder's review**
+- [x] Merged into `feat/doc-graph-explorer` (#195), then the final PR into `main`: opened, CI green, **left for the founder's review**

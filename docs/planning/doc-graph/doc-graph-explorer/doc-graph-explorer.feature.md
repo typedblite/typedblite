@@ -163,7 +163,7 @@ and asserts the model it reports. No pixel tests.
 | 02 | The documentation graph: render, pan, zoom, colour by kind, labelled edges, the node cap | Done, merged (#192) | [summary](phases/02-draw/summary.md) |
 | 03 | Filter, search, a document's detail, open the file | Done, merged (#193) | [summary](phases/03-filter-search-open/summary.md) |
 | 04 | Any graph in the store; the size bound at scale | Done, merged (#194) | [summary](phases/04-other-graphs-and-scale/summary.md) |
-| 05 | Packaging, the e2e cases that need the finished package, README and `AGENTS.md` | Done, in review | [summary](phases/05-package-and-docs/summary.md) |
+| 05 | Packaging, the e2e cases that need the finished package, README and `AGENTS.md` | Done, merged (#195) | [summary](phases/05-package-and-docs/summary.md) |
 
 ## Phase Intent
 
