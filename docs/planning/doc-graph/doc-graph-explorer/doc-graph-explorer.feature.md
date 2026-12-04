@@ -10,10 +10,10 @@ depends-on: [doc-ingest, graph-explorer]
 
 # Doc-Graph Explorer — Feature Doc
 
-> **Status:** 📝 Proposed, Phase 00 not started · **Written:** 2026-12-04 · **Branch:** `feat/doc-graph-explorer`, from `main`
+> **Status:** 🚧 In progress, Phase 00 done and awaiting its merge · **Written:** 2026-12-04 · **Branch:** `feat/doc-graph-explorer`, from `main`
 > (cut 2026-12-04 at `2e76007`) · **Depends on:** [doc-ingest](../doc-ingest/doc-ingest.feature.md) (complete, on `main`) and the
 > [graph explorer](../../workbench/graph-explorer/graph-explorer.feature.md) (complete, on `main`), whose webview and graph library
-> this reuses · **Governed by:** an ADR written in Phase 00 (see [the open questions](#open-questions-for-phase-00))
+> this reuses · **Governed by:** [ADR-018](../../../architecture/adr-018-the-doc-graph-explorer-is-its-own-panel-over-the-data-store.md) (accepted)
 >
 > Request, 2026-12-02: *a Doc-Graph Explorer that runs against any data-store and defaults to the ingested documentation.*
 >
@@ -119,7 +119,8 @@ This is load-bearing. Check it again before relying on it.
 
 ## Open questions for Phase 00
 
-These are for the founder. Each has my recommendation.
+**Answered 2026-12-04** (the founder took every recommendation below except question 7, which is decided later; see the
+[Phase 00 summary](phases/00-scope-and-adr/summary.md) and ADR-018). Each had my recommendation.
 
 1. **One panel or the graph explorer's?** *Recommend a separate Doc-Graph panel with its own webview script,* reusing the patterns
    (panel HTML, message protocol, Cytoscape) and none of `ExplorerSession`. The two read different things through different hosts,
@@ -157,7 +158,7 @@ and asserts the model it reports. No pixel tests.
 
 | # | Phase | Status | Summary |
 | - | ----- | ------ | ------- |
-| 00 | Scope, the open questions answered, ADR-018, this table re-verified | Not started | |
+| 00 | Scope, the open questions answered, ADR-018, this table re-verified | Done, awaiting merge | [summary](phases/00-scope-and-adr/summary.md) |
 | 01 | Open a store: the workspace's or a chosen one, the Documentation graph read through the sidecar, the empty-store offer | Not started | |
 | 02 | The documentation graph: render, pan, zoom, colour by kind, labelled edges, the node cap | Not started | |
 | 03 | Filter, search, a document's detail, open the file | Not started | |
@@ -169,9 +170,11 @@ and asserts the model it reports. No pixel tests.
 A forward plan. Each phase's checklist is written when that phase starts, and phase 00 may move work between these.
 
 **00 — Scope.** Take the seven questions. Write ADR-018. Re-check the "what exists" table and measure the cost of
-`graph.node.list` on a generated 5,000-node graph, so question 2 is decided on a number.
+`graph.node.list` on a generated 5,000-node graph, so question 2 is decided on a number. *Done: 284 ms and 809 KiB for the nodes,
+752 ms and 795 KiB for the edges; the founder chose to page both lists.*
 
-**01 — Open a store.** A command and a status-bar item; `DataStoreClient` reads `graph.list` and the Documentation graph's nodes and
+**01 — Open a store.** First, **page `graph.node.list` and `graph.edge.list`** in the data store (ADR-018 D2), with its acceptance feature
+and README. Then a command and a status-bar item; `DataStoreClient` reads `graph.list` and the Documentation graph's nodes and
 edges (paged if question 2 says so); the empty-store offer. No drawing yet: the e2e asserts what was read.
 
 **02 — The documentation graph.** The pure graph model; a webview script with Cytoscape; kinds coloured, edges labelled, the cap and
@@ -188,7 +191,8 @@ the undrawn count shown.
 
 Anything a phase defers is recorded here, not only in a commit message.
 
-- Nothing yet.
+- **The release** (open question 7): which minor release before 1.0.0 carries this, and its line in the release plan and
+  `docs/development/releasing.md`. Decided later by the founder (Phase 00, 2026-12-04).
 
 ## Key Documents
 

@@ -1,0 +1,70 @@
+---
+kind: adr
+status: accepted
+date: 2026-12-04
+decision-owners: [Founder, TypeDBLite maintainers]
+extends: [adr-015, adr-017]
+---
+
+# ADR-018: The doc-graph explorer is its own panel over the data store, and the graph operations are paged
+
+- **Status:** Accepted on 2026-12-04. D1 to D5 are the founder's answers to the feature's open questions 1 to 5, given the same day;
+  D6 follows from D2. The founder accepted the ADR as written.
+- **Date:** 2026-12-04
+- **Decision owners:** Founder; TypeDBLite maintainers
+- **Extends:** [ADR-015](adr-015-the-document-and-graph-stores-live-in-this-repository.md) (the stores and their operations; this
+  pages two of them) and [ADR-017](adr-017-the-graph-explorer-reads-through-the-engine-host-and-draws-with-cytoscape.md) (the webview
+  pattern and the graph library; this reuses both).
+- **Feature:** [doc-graph-explorer](../planning/doc-graph/doc-graph-explorer/doc-graph-explorer.feature.md), in the
+  [doc-graph initiative](../planning/doc-graph/doc-graph.initiative.md).
+
+---
+
+## Context
+
+The graph explorer (ADR-017) shows what a TypeDBLite database holds, through the engine host. The doc-graph explorer shows what a
+**data store** holds, through the data store's sidecar: documents as nodes, their links as edges. The two read different things from
+different processes. Phase 00 re-checked the data store on `main` and measured the cost of reading a graph
+([measurements](../planning/doc-graph/doc-graph-explorer/phases/00-scope-and-adr/measurements/list-cost.mjs), 2026-12-04, the bundled
+binary over one sidecar):
+
+| Graph | `graph.node.list` | `graph.edge.list` | Answer size |
+| ----- | ----------------- | ----------------- | ----------- |
+| 1,000 nodes, 1,329 edges | 59 ms | 183 ms | 313 KiB |
+| 5,000 nodes, 6,662 edges | 284 ms | 752 ms | 1.6 MiB |
+
+The cost is linear in the graph, so a 100,000-node graph is about 20 s and 32 MB (extrapolated, not measured). `graph.node.list` and
+`graph.edge.list` answer the **whole** array with no limit, while `document.list` and `graph.list` are already paged
+(`limit`, `offset`, `total`). A node does not carry its document's `path`.
+
+## Decisions
+
+**D1. A separate Doc-Graph panel.** It has its own webview script and reuses the graph explorer's patterns (panel HTML, the message
+protocol asserted by the e2e, `focus` computed in the extension, Cytoscape) and none of `ExplorerSession`, which is specific to the
+engine host. Cost: a third Cytoscape copy (about 455 KB) in the `.vsix`, which ADR-017's own two-script decision already accepted.
+
+**D2. `graph.node.list` and `graph.edge.list` are paged** in the data store, with `limit`, `offset` and `total`, as `document.list`
+does. The view's node cap then costs what it draws, and an agent over MCP gets the same bound. This changes the stores' public
+surface, so it ships with an acceptance feature in `libs/acceptance` and an entry in the data store's README (the feature's invariant
+8). The default page size and whether an unpaged call stays valid (it must, for existing callers) are settled in Phase 01.
+
+**D3. Filters run in the extension, over the facets each node carries.** The explorer defines no facet names: it offers the ones
+present. Content is searched by `document.search`, and both use the same facet vocabulary.
+
+**D4. A node's file path is fetched on click.** The graph holds nothing the document store does not: opening a node costs one
+`document.get`. No `path` facet is added to the node.
+
+**D5. The store is the first workspace folder with a project marker.** A status-bar item names it and a command chooses another
+directory. A directory with no marker says so and offers *Create project*, as the ingest does.
+
+**D6. Which nodes are drawn when the cap bites** is decided in Phase 04, when the 5,000-node case is built. D2 gives nodes in id
+order, so *the first N by id* is the baseline. Edges are paged by edge id, not by endpoint, so drawing only the edges between drawn
+nodes may need an input the edge list does not have yet (a node-id filter). Phase 01 records what it finds.
+
+## Consequences
+
+- A stores-surface change (D2) lands in a feature that is otherwise read-only. The explorer itself still calls queries only.
+- Three Cytoscape copies ship in the extension until the webviews share a bundle; that is a packaging follow-up, not a blocker.
+- Opening a file costs a round trip (D4), which is fine for a click and wrong for a bulk action. A bulk action would need a decision of
+  its own.
+- This ADR does not decide the release: question 7 is deferred, so the version this ships in is chosen when it is cut.
