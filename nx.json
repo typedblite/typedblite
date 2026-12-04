@@ -31,7 +31,10 @@
       "document-store-infrastructure",
       "graph-store-infrastructure",
       "doc-ingest-infrastructure",
-      "data-store"
+      "data-store",
+      "typedblite-explorer",
+      "typedblite-debugger",
+      "typedblite-notebook"
     ],
     "projectsRelationship": "fixed",
     "releaseTag": {

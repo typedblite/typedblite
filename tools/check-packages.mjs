@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PUBLISHABLE, REPOSITORY } from './publishable.mjs';
+import { LOCKSTEP_PRIVATE, PUBLISHABLE, REPOSITORY } from './publishable.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const readJson = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
@@ -72,10 +72,17 @@ for (const path of ['apps/vscode/package.json', 'apps/vscode/theme-bridge/packag
 }
 
 // The release configuration and this list name the same projects, so `nx release` versions what this checks.
+// The published packages, and the private libraries that take their version.
 const released = readJson('nx.json').release?.projects ?? [];
-const listed = PUBLISHABLE.map(({ project }) => project);
+const listed = [...PUBLISHABLE, ...LOCKSTEP_PRIVATE].map(({ project }) => project);
 if (JSON.stringify([...released].sort()) !== JSON.stringify([...listed].sort())) {
   fail('nx.json', `release.projects is [${released.join(', ')}], but tools/publishable.mjs lists [${listed.join(', ')}]`);
+}
+// A private library in the bundle is never published, so it cannot be one by mistake, and it is at the bundle's version.
+for (const { dir } of LOCKSTEP_PRIVATE) {
+  const manifest = readJson(`${dir}/package.json`);
+  if (manifest.private !== true) fail(manifest.name ?? dir, 'is in LOCKSTEP_PRIVATE and must be `private: true`');
+  if (manifest.version !== versions.values().next().value) fail(manifest.name ?? dir, `is at ${manifest.version}, and the packages at ${versions.values().next().value}: it takes the bundle's version`);
 }
 // A maintainer's .npmrc may point npm at a mirror or a local proxy (this one's did); a release goes to the public
 // registry, and Nx checks there whether the version is already published.

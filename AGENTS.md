@@ -118,7 +118,7 @@ Seventeen packages are published to npm, at one version, by Nx release: `@typedb
 `@typedblite/language`, `@typedblite/runtime`, `@typedblite/session`, `@typedblite/node-host` and the CLI, `typedblite`; the stores' seven
 libraries (`persistence-domain` and the document and graph stores' domain, application and infrastructure layers); the documentation ingest's three libraries (`@typedblite/doc-ingest-{domain,application,infrastructure}`);
 and `@typedblite/data-store`. They are listed in
-`tools/publishable.mjs`, which must agree with `release.projects` in `nx.json`.
+`tools/publishable.mjs`, which must agree with `release.projects` in `nx.json`; that file also lists `LOCKSTEP_PRIVATE`, the private libraries (`explorer`, `debugger`, `notebook`) that are never published and take the bundle's version, so `release.projects` is both lists.
 [Releasing](docs/development/releasing.md) is the process; [Versions and compatibility](docs/guides/compatibility.md)
 is what a version promises.
 
