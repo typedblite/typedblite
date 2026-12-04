@@ -12,3 +12,5 @@ export const FILTER_COMMAND = 'typedblite.docGraph.filter';
 export const SEARCH_COMMAND = 'typedblite.docGraph.search';
 export const SELECT_COMMAND = 'typedblite.docGraph.select';
 export const OPEN_FILE_COMMAND = 'typedblite.docGraph.openFile';
+/** Pick another graph of the open store. Hidden from the palette. */
+export const CHOOSE_GRAPH_COMMAND = 'typedblite.docGraph.chooseGraph';

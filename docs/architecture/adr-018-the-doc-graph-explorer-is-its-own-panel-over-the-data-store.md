@@ -81,3 +81,9 @@ query is a follow-up, not done. For D6, the extension reads the first N nodes by
 between the nodes it read: that is linear in the graph's edges whatever the cap, and a node-id filter on `graph.edge.list` would remove it.
 Phase 04 measures it at scale and decides.
 
+
+**2026-12-04, Phase 04 (D6).** Decided on [read-cost.mjs](../planning/doc-graph/doc-graph-explorer/phases/04-other-graphs-and-scale/measurements/read-cost.mjs):
+the first N nodes by id, then **every edge in one request** (pages of 10,000), keeping the edges between the nodes read. Pages of 500 cost
+11.5 s at 5,000 nodes because each request reads the whole graph; one page costs 0.8 s. No node-id filter on `graph.edge.list`. The
+panel lays out with `cose` to 500 nodes and `breadthfirst` above, because `cose` takes 5.8 s at 1,000 nodes (`layout-cost.mjs`). The
+node limit setting's maximum is 5,000.

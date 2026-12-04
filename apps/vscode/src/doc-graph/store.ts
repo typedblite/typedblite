@@ -72,11 +72,20 @@ export interface StoreRead {
 export interface ReadOptions {
   /** The most nodes to read. */
   readonly nodeLimit: number;
-  /** Items per request. Default {@link PAGE_SIZE}. */
+  /** The graph to read, by id; when absent or not in the store, the one named Documentation, else the first by id. */
+  readonly graphId?: string;
+  /** Items per request, for every listing. Default: {@link PAGE_SIZE} for graphs, {@link NODE_PAGE_SIZE} for nodes and {@link EDGE_PAGE_SIZE} for edges. */
   readonly pageSize?: number;
 }
 
 export const PAGE_SIZE = 500;
+/**
+ * The store reads a whole graph to answer any page of it, so each request costs the same however small the page is (measured in Phase 04
+ * at 5,000 nodes: about 0.85 s a request). The fewest requests wins: nodes in pages as big as the largest cap the setting allows
+ * reasonably (a 5,000-node page is 0.8 MB), edges in pages of 10,000, so a graph of up to that many edges is scanned in one request.
+ */
+export const NODE_PAGE_SIZE = 5000;
+export const EDGE_PAGE_SIZE = 10000;
 
 type Paged<K extends string, T> = { readonly total: number; readonly limit: number; readonly offset: number } & { readonly [P in K]: readonly T[] };
 
@@ -98,21 +107,21 @@ async function pages<K extends string, T>(read: (offset: number, limit: number) 
 /** Read a store: how many documents it holds, its graphs, and the Documentation graph's nodes and edges, bounded. */
 export async function readStore(read: StoreReader, options: ReadOptions): Promise<StoreRead> {
   if (!Number.isInteger(options.nodeLimit) || options.nodeLimit <= 0) throw new RangeError(`nodeLimit must be a positive whole number; received ${options.nodeLimit}`);
-  const pageSize = options.pageSize ?? PAGE_SIZE;
   const empty = { graphs: [], nodes: [], edges: [], totalNodes: 0, undrawnNodes: 0, totalEdges: 0, undrawnEdges: 0 };
 
   const { total: documents } = await read<{ total: number }>('document.list', { limit: 1 });
-  if (documents === 0) return { state: 'no-documents', documents, ...empty };
-
-  const listed = await pages((offset, limit) => read<Paged<'graphs', GraphSummary>>('graph.list', { limit, offset }), 'graphs', Number.MAX_SAFE_INTEGER, pageSize);
+  const listed = await pages((offset, limit) => read<Paged<'graphs', GraphSummary>>('graph.list', { limit, offset }), 'graphs', Number.MAX_SAFE_INTEGER, options.pageSize ?? PAGE_SIZE);
   const graphs = listed.items.map(({ graphId, graphName }) => ({ graphId, graphName }));
-  // The first by id, as `graph.list` orders them: with several namespaces the choice is stable.
-  const graph = graphs.find((candidate) => candidate.graphName === DOCUMENTATION_GRAPH_NAME);
+  if (documents === 0 && graphs.length === 0) return { state: 'no-documents', documents, ...empty };
+
+  // The one asked for; else the Documentation graph (the first by id, as `graph.list` orders them, so with several namespaces the choice
+  // is stable); else, a store that holds other graphs only (ADR-018: any graph in the store) shows the first of them.
+  const graph = graphs.find((candidate) => candidate.graphId === options.graphId) ?? graphs.find((candidate) => candidate.graphName === DOCUMENTATION_GRAPH_NAME) ?? graphs[0];
   if (graph === undefined) return { state: 'no-documentation-graph', documents, ...empty, graphs };
 
-  const nodePages = await pages((offset, limit) => read<Paged<'nodes', DocNode>>('graph.node.list', { 'graph-id': graph.graphId, limit, offset }), 'nodes', options.nodeLimit, pageSize);
+  const nodePages = await pages((offset, limit) => read<Paged<'nodes', DocNode>>('graph.node.list', { 'graph-id': graph.graphId, limit, offset }), 'nodes', options.nodeLimit, options.pageSize ?? NODE_PAGE_SIZE);
   const kept = new Set(nodePages.items.map((node) => node.nodeId));
-  const edgePages = await pages((offset, limit) => read<Paged<'edges', DocEdge>>('graph.edge.list', { 'graph-id': graph.graphId, limit, offset }), 'edges', Number.MAX_SAFE_INTEGER, pageSize);
+  const edgePages = await pages((offset, limit) => read<Paged<'edges', DocEdge>>('graph.edge.list', { 'graph-id': graph.graphId, limit, offset }), 'edges', Number.MAX_SAFE_INTEGER, options.pageSize ?? EDGE_PAGE_SIZE);
   const edges = edgePages.items.filter((edge) => kept.has(edge.sourceNodeId) && kept.has(edge.targetNodeId));
 
   return {

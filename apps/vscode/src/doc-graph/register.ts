@@ -6,7 +6,7 @@ import * as vscode from 'vscode';
 import { INGEST_COMMAND } from '../data-store/constants.js';
 import type { DataStoreTools } from '../data-store/register.js';
 import { HostRequestError, HostUnavailableError } from '../host/host-client.js';
-import { CHOOSE_COMMAND, DEFAULT_NODE_LIMIT, FILTER_COMMAND, NODE_LIMIT_SETTING, OPEN_COMMAND, OPEN_FILE_COMMAND, SEARCH_COMMAND, SELECT_COMMAND, STATE_COMMAND } from './constants.js';
+import { CHOOSE_COMMAND, CHOOSE_GRAPH_COMMAND, DEFAULT_NODE_LIMIT, FILTER_COMMAND, NODE_LIMIT_SETTING, OPEN_COMMAND, OPEN_FILE_COMMAND, SEARCH_COMMAND, SELECT_COMMAND, STATE_COMMAND } from './constants.js';
 import { detailOf, type Detail } from './detail.js';
 import { readSelection, type FilterSelection } from './facets.js';
 import { focusOf, type Focus } from './focus.js';
@@ -146,6 +146,7 @@ export function registerDocGraph(context: vscode.ExtensionContext, tools: DataSt
       else if (message.type === 'search') void onSearch(message.text);
       else if (message.type === 'select') onSelect(message.id);
       else if (message.type === 'open') void onOpenFile(message.id);
+      else if (message.type === 'choose') void readGraph(message.graphId);
       else post();
     });
     panel.onDidDispose(() => {
@@ -196,6 +197,22 @@ export function registerDocGraph(context: vscode.ExtensionContext, tools: DataSt
     const choice = await vscode.window.showInformationMessage('This store has no documents.', 'Ingest documentation');
     if (choice === 'Ingest documentation') await vscode.commands.executeCommand(INGEST_COMMAND);
   };
+
+  /** Read another graph of the store that is open, and draw it. A graph that is not in the store is read as the default is. */
+  async function readGraph(graphId: string): Promise<DocGraphSnapshot> {
+    if (current === undefined) return snapshot();
+    const { root, project } = current;
+    try {
+      const read = await readStore(readOnly((operation, input) => client.call(root, operation, input)), { nodeLimit: nodeLimit(), graphId });
+      current = { root, project, read };
+      paint();
+      showGraph(project, read);
+    } catch (error) {
+      if (!(error instanceof HostRequestError || error instanceof HostUnavailableError)) throw error;
+      void vscode.window.showErrorMessage(error.message);
+    }
+    return snapshot();
+  }
 
   async function open(request?: OpenRequest): Promise<DocGraphSnapshot> {
     const folders = (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.fsPath);
@@ -255,6 +272,7 @@ export function registerDocGraph(context: vscode.ExtensionContext, tools: DataSt
       return picked === undefined ? snapshot() : open({ root: picked.fsPath });
     }),
     vscode.commands.registerCommand(STATE_COMMAND, snapshot),
+    vscode.commands.registerCommand(CHOOSE_GRAPH_COMMAND, (graphId: unknown) => (typeof graphId === 'string' ? readGraph(graphId.slice(0, 200)) : snapshot())),
     // What the panel's messages do, as commands, so the e2e can drive them without a webview to click. Hidden from the palette.
     vscode.commands.registerCommand(FILTER_COMMAND, (value: unknown) => {
       onFilter(readSelection(value) ?? {});
