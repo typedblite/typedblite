@@ -44,4 +44,4 @@ and open the file behind a node, refusing a path that is absolute or climbs out 
 ## Outputs
 
 - [x] `summary.md`, the feature doc's Phase Plan
-- [ ] Merged into `feat/doc-graph-explorer`
+- [x] Merged into `feat/doc-graph-explorer` (#193)
