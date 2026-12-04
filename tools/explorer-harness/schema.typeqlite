@@ -1,0 +1,97 @@
+# The graph explorer's test harness: a small engineering organisation.
+#
+# It has every shape the explorer draws: entities with attributes, binary relations between different types
+# (membership, ownership), a relation between two things of one type (dependency, mentoring), a relation with
+# three roles (review), and attributes of several value types.
+define
+
+attribute person-id, value string;
+attribute full-name, value string;
+attribute title, value string;
+attribute team-id, value string;
+attribute team-name, value string;
+attribute project-id, value string;
+attribute project-name, value string;
+attribute ticket-id, value string;
+attribute ticket-title, value string;
+attribute priority, value integer;
+attribute status, value string;
+attribute estimate-hours, value double;
+attribute label-name, value string;
+attribute link-key, value string;
+
+entity person,
+    owns person-id @key,
+    owns full-name,
+    owns title,
+    plays membership:member,
+    plays mentoring:mentor,
+    plays mentoring:mentee,
+    plays assignment:assignee,
+    plays review:author,
+    plays review:reviewer;
+
+entity team,
+    owns team-id @key,
+    owns team-name,
+    plays membership:team,
+    plays ownership:owner;
+
+entity project,
+    owns project-id @key,
+    owns project-name,
+    plays ownership:owned;
+
+entity ticket,
+    owns ticket-id @key,
+    owns ticket-title,
+    owns priority,
+    owns status,
+    owns estimate-hours,
+    plays ownership:owned-ticket,
+    plays assignment:work,
+    plays dependency:blocked,
+    plays dependency:blocker,
+    plays review:subject,
+    plays tagging:tagged;
+
+entity tag,
+    owns label-name @key,
+    plays tagging:tagged-with;
+
+relation membership,
+    relates member,
+    relates team,
+    owns link-key @key;
+
+relation ownership,
+    relates owner,
+    relates owned,
+    relates owned-ticket,
+    owns link-key @key;
+
+relation assignment,
+    relates assignee,
+    relates work,
+    owns link-key @key;
+
+relation dependency,
+    relates blocked,
+    relates blocker,
+    owns link-key @key;
+
+relation mentoring,
+    relates mentor,
+    relates mentee,
+    owns link-key @key;
+
+relation tagging,
+    relates tagged,
+    relates tagged-with,
+    owns link-key @key;
+
+relation review,
+    relates author,
+    relates reviewer,
+    relates subject,
+    owns link-key @key;

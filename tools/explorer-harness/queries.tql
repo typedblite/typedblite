@@ -1,0 +1,53 @@
+# Statements for the graph explorer harness. Open the store first:
+#   Explorer: Open a Store…  >  A store file…  >  tools/explorer-harness/store/explorer.db
+# Put the cursor in a statement and press Ctrl+Enter. Then open the Graph tab of the results panel.
+
+# 1. A small answer: people and the teams they belong to (relation, roles, players).
+match
+  $p isa person, has full-name $n;
+  $t isa team, has team-name $tn;
+  $m isa membership, links (member: $p, team: $t);
+limit 25;
+select $p, $t, $m;
+
+# 2. Ticket dependencies: a relation between two things of one type.
+match
+  $a isa ticket, has ticket-title $at;
+  $b isa ticket, has ticket-title $bt;
+  $d isa dependency, links (blocked: $a, blocker: $b);
+limit 40;
+select $a, $b, $d;
+
+# 3. A three-role relation: who reviews whose work on which ticket.
+match
+  $r isa review, links (author: $a, reviewer: $b, subject: $k);
+limit 30;
+select $a, $b, $k, $r;
+
+# 4. One thing with its attributes (draws `has` edges).
+match
+  $p isa person, has person-id "person-1", has full-name $n, has title $t;
+select $p, $n, $t;
+
+# 5. Mentoring chains.
+match
+  $m isa mentoring, links (mentor: $a, mentee: $b);
+limit 30;
+select $a, $b, $m;
+
+# 6. Everything on the busiest-looking project: its tickets, their owners and assignees.
+match
+  $p isa project, has project-id "project-1";
+  $k isa ticket;
+  $o isa ownership, links (owned: $p, owned-ticket: $k, owner: $t);
+  $s isa assignment, links (work: $k, assignee: $x);
+limit 30;
+select $p, $k, $t, $x;
+
+# 7. Past the node cap (500 by default): all assignments. The Log says how many nodes were not drawn.
+match
+  $s isa assignment, links (work: $k, assignee: $x);
+select $k, $x, $s;
+
+# 8. A refusal, to see the Log: an unknown type.
+match $z isa nothing; select $z;
