@@ -13,6 +13,17 @@
       "preLaunchTask": "build: typeqlite-vscode"
     },
     {
+      // Opens the second window on tools/explorer-harness (see its README): seed the store first.
+      "name": "Explore a graph store (harness)",
+      "type": "extensionHost",
+      "request": "launch",
+      // The installed TypeQLite extension registers the same notebook type and settings, so the dev copy would fail
+      // to activate beside it: it is turned off in this window only.
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}/apps/vscode", "--disable-extension=typedblite.typeqlite", "${workspaceFolder}/tools/explorer-harness"],
+      "outFiles": ["${workspaceFolder}/apps/vscode/out/**/*.cjs"],
+      "preLaunchTask": "build: typeqlite-vscode"
+    },
+    {
       "name": "Attach to TypeQLite Language Server",
       "type": "node",
       "request": "attach",
