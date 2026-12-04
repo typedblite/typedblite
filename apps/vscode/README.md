@@ -7,7 +7,7 @@ the engine would say.
 Files: `.typeqlite` and `.tql`.
 
 **The full guide**, with where to find every feature, its settings, commands and troubleshooting, is
-[The TypeDBLite Workbench](../../docs/guides/workbench.md).
+[The TypeDBLite Workbench](https://typedblite.dev/guide/workbench/).
 
 ## What it does
 
