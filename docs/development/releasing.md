@@ -18,10 +18,12 @@ How the npm packages are versioned, checked and published. The promises a versio
 | `@typedblite/content-revision`, `@typedblite/language`, `@typedblite/runtime`, `@typedblite/session`, `@typedblite/node-host` | npm | One version for all six, released together |
 | `typedblite` (the CLI, `apps/cli`) | npm | The same version |
 | The TypeDBLite VS Code extension (`typedblite-workbench`), and the TypeQLite Theme Bridge (`typeqlite-theme`) | VS Code Marketplace and Open VSX | The same version: [below](#the-vs-code-extensions) |
-| `typedblite-conformance`, the playground, the sync demo | Not published | `private: true` |
+| `@typedblite/explorer`, `@typedblite/debugger`, `@typedblite/notebook` | Not published | `private: true`, at the same version, bumped with the rest |
+| `typedblite-conformance`, the playground, the sync demo | Not published | `private: true`, their own version |
 
-The list of published packages is [`tools/publishable.mjs`](../../tools/publishable.mjs). `release.projects`
-in `nx.json` must name the same projects, and `npm run check-packages` fails if it doesn't.
+The list of published packages is [`tools/publishable.mjs`](../../tools/publishable.mjs), with `LOCKSTEP_PRIVATE` beside it: the private
+libraries that take the bundle's version. `release.projects` in `nx.json` must name both lists, and `npm run check-packages` fails if it
+doesn't, or if a lockstep library is not `private: true` or not at the bundle's version. `nx release publish` skips them as private.
 
 **The tool is Nx release** (`nx release`), not Changesets. The workspace already runs on Nx, so it adds no
 dependency. It versions the six packages as one fixed group, rewrites their dependencies on each other,
