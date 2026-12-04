@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/document-store-domain",
   "description": "The document-store bounded context's domain model: the documents it stores, their rules and the repository port.",
-  "version": "0.3.4",
+  "version": "1.0.0",
   "license": "MPL-2.0",
   "keywords": [
     "typedblite",
@@ -34,8 +34,8 @@
     }
   },
   "dependencies": {
-    "@typedblite/content-revision": "0.3.4",
-    "@typedblite/persistence-domain": "0.3.4"
+    "@typedblite/content-revision": "1.0.0",
+    "@typedblite/persistence-domain": "1.0.0"
   },
   "publishConfig": {
     "access": "public"

@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/graph-store-domain",
   "description": "The graph-store bounded context's domain model: the graphs it stores, their rules and the repository port.",
-  "version": "0.3.4",
+  "version": "1.0.0",
   "license": "MPL-2.0",
   "keywords": [
     "typedblite",
@@ -34,7 +34,7 @@
     }
   },
   "dependencies": {
-    "@typedblite/persistence-domain": "0.3.4"
+    "@typedblite/persistence-domain": "1.0.0"
   },
   "publishConfig": {
     "access": "public"
