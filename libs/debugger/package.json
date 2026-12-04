@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/debugger",
   "description": "The TypeQLite debugger's adapter: a Debug Adapter Protocol session over the engine host's recordings (ADR-014)",
-  "version": "0.3.4",
+  "version": "1.0.0",
   "license": "MPL-2.0",
   "private": true,
   "type": "module",

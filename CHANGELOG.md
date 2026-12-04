@@ -2,12 +2,20 @@
 
 All notable changes to TypeDBLite are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
-[Semantic Versioning](https://semver.org). Before 1.0, a minor version may include breaking changes;
-they are listed here.
+[Semantic Versioning](https://semver.org). Before 1.0, a minor version could include breaking changes; from 1.0 a breaking
+change needs a major version. Every breaking change is listed here.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
+The first 1.0 release, and the feature-complete Workbench. The libraries, the CLI, the VS Code extension and the Theme Bridge are
+one bundle, at one version. **From this version a breaking change needs a new major version**
+([Versions and compatibility](docs/guides/compatibility.md)). The engine's behaviour is unchanged since `0.3.4`; what is new is listed below. The document and graph stores, the documentation ingest and the `data-store` binary are published for the first time.
+
 ### Added
+- **The VS Code extension** gains the graph explorer, the doc-graph explorer and *Ingest Documentation*, and a user guide, [The TypeDBLite
+  Workbench](docs/guides/workbench.md). See [the extension's changelog](apps/vscode/CHANGELOG.md).
 - **`Session.run(source, { structured: true })`** answers each cell with its structure (`cells`, beside `rows`): an entity or relation's own type and its `iid`, an attribute's type and value, a value's type, a type's label. Without the option the answer is unchanged. The engine host's `session.run` takes `structured`.
 - **The document and graph stores** ([ADR-015](docs/architecture/adr-015-the-document-and-graph-stores-live-in-this-repository.md)): `@typedblite/document-store-{domain,application,infrastructure}`, `@typedblite/graph-store-{domain,application,infrastructure}`, `@typedblite/persistence-domain` and the `@typedblite/data-store` binary, released with the rest of the bundle from this version. They were developed in a private repository and come here with their history.
 - **`data-store --mcp`**, an MCP server over stdio for the document and graph stores. It offers the five queries as tools, and all eleven operations with `--mcp --mcp-write`. Every document and graph operation now declares an `inputSchema`, which MCP needs and no other transport reads.

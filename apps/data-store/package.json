@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/data-store",
   "description": "One binary over the document-store and graph-store contexts, with CLI, REPL, JSON-NL sidecar and HTTP transports.",
-  "version": "0.3.4",
+  "version": "1.0.0",
   "license": "MPL-2.0",
   "keywords": [
     "typedblite",
@@ -50,12 +50,12 @@
     "@nestjs/core": "^11.0.0",
     "@nestjs/cqrs": "^11.0.3",
     "@nestjs/platform-express": "^11.0.0",
-    "@typedblite/doc-ingest-application": "0.3.4",
-    "@typedblite/doc-ingest-infrastructure": "0.3.4",
-    "@typedblite/document-store-application": "0.3.4",
-    "@typedblite/document-store-infrastructure": "0.3.4",
-    "@typedblite/graph-store-application": "0.3.4",
-    "@typedblite/graph-store-infrastructure": "0.3.4",
+    "@typedblite/doc-ingest-application": "1.0.0",
+    "@typedblite/doc-ingest-infrastructure": "1.0.0",
+    "@typedblite/document-store-application": "1.0.0",
+    "@typedblite/document-store-infrastructure": "1.0.0",
+    "@typedblite/graph-store-application": "1.0.0",
+    "@typedblite/graph-store-infrastructure": "1.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },

@@ -19,7 +19,7 @@ them at the same version. The VS Code extension and the Theme Bridge, on their m
 
 TypeDBLite follows [Semantic Versioning](https://semver.org).
 
-**Before 1.0** (`0.y.z`, where TypeDBLite is now):
+**Before 1.0** (`0.y.z`, up to `0.3.4`):
 
 - A **minor** version (`0.3.0` → `0.4.0`) **may break** things: the API, the language, or what a store
   accepts. Every breaking change is listed, under **Changed** and marked **Breaking**, in
@@ -28,7 +28,8 @@ TypeDBLite follows [Semantic Versioning](https://semver.org).
   changing what already works.
 - So `~0.3.3` is a safe range, and `^0.3.3` is too, because npm treats a `0.y` caret range as `~`.
 
-**From 1.0:** a breaking change needs a new major version.
+**From 1.0** (TypeDBLite is at `1.0.0`): a breaking change needs a new major version. A minor version adds without breaking, and a patch
+version fixes.
 
 A **prerelease** (`0.4.0-rc.1`) is published under npm's `next` tag. Until there is a stable release, it also takes
 the `latest` tag, so `npm install @typedblite/runtime` gets the newest release candidate. Once there is one, a plain
@@ -79,7 +80,7 @@ rules for changing them are in [AGENTS.md](../../AGENTS.md#schema-and-data):
 ## Replication between versions
 
 A hub and its spokes exchange change records over HTTP ([Replication and
-search](replication-and-search.md)). Before 1.0, that exchange has no version negotiation. **Run the same
+search](replication-and-search.md)). That exchange has no version negotiation, at 1.0 as before. **Run the same
 minor version on a hub and every spoke.** A patch release does not change the exchange. A minor release that
 changes it says so in the changelog.
 
@@ -96,4 +97,4 @@ changes it says so in the changelog.
 ## Deprecation
 
 Before something public is removed, a release marks it deprecated, in its documentation and in the
-changelog, and names what replaces it. Before 1.0, the removal can come in the next minor version.
+changelog, and names what replaces it. Before 1.0, the removal could come in the next minor version; from 1.0 it comes in the next major version.

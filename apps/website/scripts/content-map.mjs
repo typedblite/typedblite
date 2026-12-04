@@ -24,6 +24,7 @@ export const PAGES = [
   ['docs/guides/five-minute-tour.tql.md', 'guide/five-minute-tour', 'Five-minute tour'],
   ['docs/guides/embedding-the-runtime.md', 'guide/embedding-the-runtime', 'Embedding the runtime'],
   ['docs/guides/replication-and-search.md', 'guide/replication-and-search', 'Replication and search'],
+  ['docs/guides/workbench.md', 'guide/workbench', 'The Workbench'],
   ['docs/guides/typeqlite-language.md', 'guide/typeqlite-language', 'The TypeQLite language'],
   ['docs/guides/known-limitations.md', 'guide/known-limitations', 'Known limitations'],
   ['docs/guides/compatibility.md', 'guide/compatibility', 'Versions and compatibility'],

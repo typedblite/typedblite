@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/doc-ingest-infrastructure",
   "description": "The documentation ingest's file-system corpus reader and the runtime module a composition root imports.",
-  "version": "0.3.4",
+  "version": "1.0.0",
   "license": "MPL-2.0",
   "keywords": [
     "typedblite",
@@ -34,7 +34,7 @@
     }
   },
   "dependencies": {
-    "@typedblite/doc-ingest-application": "0.3.4"
+    "@typedblite/doc-ingest-application": "1.0.0"
   },
   "peerDependencies": {
     "@nestjs/common": "^11.0.0",

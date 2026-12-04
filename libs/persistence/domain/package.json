@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/persistence-domain",
   "description": "Persistence vocabulary shared by the store contexts: the execution-diagnostic shape a TypeDBLite-backed repository reports. Depends on nothing.",
-  "version": "0.3.4",
+  "version": "1.0.0",
   "license": "MPL-2.0",
   "keywords": [
     "typedblite",

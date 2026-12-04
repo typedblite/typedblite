@@ -6,6 +6,9 @@ the engine would say.
 
 Files: `.typeqlite` and `.tql`.
 
+**The full guide**, with where to find every feature, its settings, commands and troubleshooting, is
+[The TypeDBLite Workbench](https://typedblite.dev/guide/workbench/).
+
 ## What it does
 
 - **Diagnostics as you type.** Parse errors, and every rule the engine enforces at parse time:
@@ -50,8 +53,6 @@ The engine never sees this warning. It is produced by the editor alone.
 - **One workspace is one schema.** If two independent schemas in one workspace define the same label,
   a reference resolves to the definition in its own file first, and otherwise to whichever is found
   first.
-- **Running statements has no UI here yet.** The extension carries the engine host and starts it for features built
-  on it (see [The engine host](#the-engine-host)); the graph explorer, debugger and notebook are those features.
 - **The Markdown preview reads your theme's files**, because VS Code offers no other way to get a
   theme's token colors. In a remote window (WSL, SSH, a container) the themes stay in your local
   VS Code, out of this extension's reach. Install the **TypeQLite Theme Bridge** there too (below),
@@ -180,7 +181,7 @@ The operations are the host's: see [its README](https://github.com/typedblite/ty
 Open a store, put the cursor in a statement in a `.tql` file and press **Ctrl+Enter** (Cmd+Enter on a Mac), or click the **Run** lens
 above it. The answer opens in a panel beside the editor as **Log** (the statement, then the engine's own account of the run, and
 a refusal's reason), **Table** (a row for each answer, a thing as its type and iid, an attribute as its value) and **Raw** (the
-host's answer as JSON). The Graph view comes later.
+host's answer as JSON) and **Graph** (see below).
 
 - **Explorer: Open a Store…** offers a store in memory with the workspace's schema (every `.typeqlite` file in the workspace,
   applied in an order that works), one in memory and empty (define the schema from a `.tql` file), or a SQLite file.
@@ -272,10 +273,10 @@ To build and package it instead, from the repository root:
 ```bash
 npm install
 npm exec nx -- run typeqlite-vscode:package
-code --install-extension apps/vscode/dist/typedblite-workbench-0.3.2.vsix
+code --install-extension apps/vscode/dist/typedblite-workbench-*.vsix
 ```
 
-`package` also builds `apps/vscode/dist/typeqlite-theme-0.3.2.vsix`, the **TypeQLite Theme Bridge**.
+`package` also builds `apps/vscode/dist/typeqlite-theme-*.vsix`, the **TypeQLite Theme Bridge**.
 You need it only in remote windows, and it belongs in the **local** VS Code: run the `code` command
 of your local VS Code, not the one in the remote terminal. See
 [its README](https://github.com/typedblite/typedblite/blob/main/apps/vscode/theme-bridge/README.md).

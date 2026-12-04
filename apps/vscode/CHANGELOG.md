@@ -5,7 +5,17 @@ packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
+The first 1.0 release, and the feature-complete Workbench: the editor, notebooks, the debugger, the graph explorer, the doc-graph
+explorer and documentation ingest. It has the version of the TypeDBLite npm packages, which are 1.0.0 too. The full guide, with
+where to find every feature, is [The TypeDBLite Workbench](https://typedblite.dev/guide/workbench/).
+
 ### Added
+- **The doc-graph explorer: TypeDBLite: Doc-Graph: Open a Store.** Draws a data store's documentation graph (a node per document coloured by
+  its `kind`, an edge per link with its label), with a filter over every facet, a search over the store's content, a detail panel with
+  each document's neighbours and an *Open file* button, and a picker when the store holds more than one graph. It only reads, and
+  reads at most `typedblite.docGraph.nodeLimit` nodes (500). The status bar says what it read.
 - **The explorer: history, saved queries and export.** Run again from this session's history; save statements by name for the
   workspace, run and delete them; export the Table as CSV or JSON, and the Graph as JSON or a PNG, to a file you choose. The
   panel has an **Export…** button.

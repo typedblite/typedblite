@@ -5,6 +5,10 @@ of the TypeDBLite npm packages. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
+No change to the Theme Bridge: its version follows the TypeDBLite bundle's.
+
 ## [0.3.4] - 2026-11-29
 
 No change to the Theme Bridge: its version follows the TypeDBLite bundle's.
