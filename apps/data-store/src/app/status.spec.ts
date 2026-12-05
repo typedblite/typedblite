@@ -127,4 +127,12 @@ describe('runStatus', () => {
     expect(out).toEqual([]);
     expect(err.join('')).toMatch(/^data-store status: Unknown option/);
   });
+
+  it('exits 2 and names the directory on stderr when it does not exist', async () => {
+    const { stdout, stderr, out, err } = streams();
+
+    expect(await runStatus([join(root, 'missing')], stdout, stderr)).toBe(2);
+    expect(out).toEqual([]);
+    expect(err.join('')).toMatch(/^data-store status: '.*missing' is not an existing directory/);
+  });
 });
