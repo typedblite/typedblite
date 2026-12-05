@@ -25,6 +25,7 @@ const WASM_LIMITS = [
   // A legacy store forged on a real file through `DatabaseSync`, then reopened by the engine.
   'test/attribute-storage-migration.test.ts',
   'test/legacy-relation-schema.test.ts',
+  'test/legacy-scope-upgrade.test.ts',
   // Child processes sharing one file, or killed mid-transaction: a browser has no second process on a file.
   'test/durability.test.ts',
   'test/hub-and-spoke.test.ts',
