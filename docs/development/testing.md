@@ -43,6 +43,10 @@ entry says where that code IS run (the e2e suite, `sync-demo:test-browser`, `pla
 Code that can be unit-tested is tested, not excluded. vscode's modules that import `vscode` are tested
 against `test/fakes/vscode.ts`.
 
+**The coverage badge.** The README and the website show the line coverage of every project's unit run, read from
+`docs/badges/coverage.json` on `main` (shields.io's endpoint format). After `CI=true npm test`, run `npm run coverage-badge`
+and commit the file when the number has moved: nothing updates it by itself.
+
 ## The suites
 
 | Project | Files | What it proves |
