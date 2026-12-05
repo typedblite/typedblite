@@ -6,6 +6,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/typedblite/typedblite/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/typedblite/typedblite/ci.yml?branch=main&amp;label=CI"></a>
   <a href="https://www.npmjs.com/package/@typedblite/runtime"><img alt="npm version" src="https://img.shields.io/npm/v/@typedblite/runtime?label=npm&color=e8590c"></a>
   <a href="https://github.com/typedblite/typedblite/blob/main/LICENSE"><img alt="License: MPL-2.0" src="https://img.shields.io/badge/license-MPL--2.0-blue"></a>
   <a href="https://github.com/typedblite/typedblite/blob/main/docs/guides/compatibility.md"><img alt="Node.js 22.16 or later" src="https://img.shields.io/badge/node-%E2%89%A522.16-339933"></a>
