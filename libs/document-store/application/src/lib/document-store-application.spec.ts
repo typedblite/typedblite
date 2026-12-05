@@ -20,7 +20,12 @@ import { DocumentStoreApplicationModule } from './document-store-application.mod
 import { DOCUMENT_REPOSITORY } from './document-repository.token.js';
 import {
   AddDocumentCommand,
+  CompactDocumentsCommand,
   GetDocumentQuery,
+  ListDocumentsQuery,
+  RemoveDocumentCommand,
+  SearchDocumentsQuery,
+  UpdateDocumentCommand,
 } from './document-store-messages.js';
 
 const document: StoredDocument = {
@@ -102,6 +107,45 @@ describe('DocumentStoreApplicationModule', () => {
         .get(QueryBus)
         .execute(new GetDocumentQuery(document.documentId));
       expect(found).toEqual(document);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('routes UpdateDocumentCommand and answers the repository\'s outcome', async () => {
+    const app = await context();
+    try {
+      await app.get(CommandBus).execute(new AddDocumentCommand(document));
+      const outcome = await app.get(CommandBus).execute(new UpdateDocumentCommand({ ...document, title: 'Changed' }));
+      expect(outcome).toEqual({ changed: true, revision: '2-fake' });
+      expect(stored.get(document.documentId)?.title).toBe('Changed');
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('refuses an UpdateDocumentCommand for a document that is not stored', async () => {
+    const app = await context();
+    try {
+      await expect(app.get(CommandBus).execute(new UpdateDocumentCommand(document))).rejects.toBeInstanceOf(DocumentNotFoundError);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('routes ListDocumentsQuery, SearchDocumentsQuery and the removal and compaction commands', async () => {
+    const app = await context();
+    try {
+      await app.get(CommandBus).execute(new AddDocumentCommand(document));
+      const listed = await app.get(QueryBus).execute(new ListDocumentsQuery());
+      expect(listed).toMatchObject({ total: 1, limit: DEFAULT_LIST_LIMIT, offset: 0 });
+      expect(listed.documents.map((d: { documentId: string }) => d.documentId)).toEqual([document.documentId]);
+      const found = await app.get(QueryBus).execute(new SearchDocumentsQuery({ text: 'summary' }));
+      expect(found).toEqual({ hits: [], total: 0, limit: DEFAULT_SEARCH_LIMIT });
+      const compacted = await app.get(CommandBus).execute(new CompactDocumentsCommand());
+      expect(compacted).toMatchObject({ documents: 1, reclaimed: false });
+      await app.get(CommandBus).execute(new RemoveDocumentCommand(document.documentId));
+      expect(stored.has(document.documentId)).toBe(false);
     } finally {
       await app.close();
     }
