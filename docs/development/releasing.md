@@ -109,6 +109,33 @@ Only the maintainer can do these, once:
 
 ## Making a release
 
+**The version comes from the commits, and the release is prepared for you.** This section is what the automation does, and
+what a maintainer does by hand if it is not running.
+
+- **The rule** is in `nx.json` (`release.conventionalCommits`) and the table in [CONTRIBUTING.md](../../CONTRIBUTING.md#releases):
+  `feat` is a minor, `fix`, `perf` and `revert` a patch, a `!` or a `BREAKING CHANGE:` footer a major, and `docs`, `test`,
+  `chore`, `ci`, `build`, `refactor` and `style` release nothing. The last release is the latest `v*` tag; Nx reads the commits since it
+  that changed a released package, and the biggest change decides. Pull requests are merged with a merge commit, so each of a
+  pull request's commits is read as it was written: `pr-title.yml` fails a pull request with a commit that is not a Conventional Commit.
+- **[`release-prepare.yml`](../../.github/workflows/release-prepare.yml)** runs on every push to `main`. If the commits release
+  anything, it force-pushes `release/next` and opens or updates one pull request, `chore(release): v<version>`, and dispatches CI and
+  the PR title check on it. The branch holds what step 1 below describes: `nx release version`, then
+  [`tools/release-prepare.mjs`](../../tools/release-prepare.mjs), which sets the extensions' manifests, promotes `## [Unreleased]`
+  in the three changelogs, and updates the lockfile. An `[Unreleased]` with entries is kept as written; an empty one is drafted from
+  the commit subjects (`npm run release:prepare -- --draft` shows the draft). **Read it, and edit the changelog in the pull
+  request**: the draft is a list of subjects, not release notes. A branch with a commit that is not the bot's is left alone, so
+  that an edit is never overwritten. If the commits stop releasing anything, the pull request is closed.
+- **Merge it** (a merge commit). **[`release-tag.yml`](../../.github/workflows/release-tag.yml)** then tags the merge commit
+  `v<version>` and `typedblite-v<version>`, and starts `release.yml` and `release-extension.yml` on them.
+- **Approve the two runs** in the `npm` and `marketplaces` environments. That is still the last decision (step 4 below).
+
+Nothing in the automation merges, publishes or approves. It needs the setting *Allow GitHub Actions to create and approve pull
+requests* (Settings → Actions → General). The two workflows install nothing in a job that can write: the commits are prepared in a
+read-only job and handed over as a git bundle. `npm exec nx -- release version --dry-run` prints the version and the files it would
+change, and changes nothing.
+
+**By hand**, when you need a version the commits do not give (a release candidate, say) or the automation is off, the steps are these:
+
 **One bundle, one version.** A release is one pull request that sets the version of the packages and of both
 extensions, and two tags on its merge commit: `v<version>` for npm (below) and `typedblite-v<version>` for the
 [extensions](#the-vs-code-extensions). Run `nx release version` first, then set the two extension manifests and the

@@ -27,6 +27,8 @@
     "check-packages": "node tools/check-packages.mjs",
     "check-acceptance": "node tools/check-acceptance.mjs",
     "coverage-badge": "node tools/coverage-badge.mjs",
+    "release:prepare": "node tools/release-prepare.mjs",
+    "test-tools": "node --test tools/*.test.mjs",
     "clean-room": "node tools/clean-room.mjs",
     "tour": "node tools/tour.mjs",
     "check-api": "node tools/check-api.mjs",

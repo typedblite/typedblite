@@ -41,7 +41,9 @@
       "pattern": "v{version}"
     },
     "version": {
-      "currentVersionResolver": "disk",
+      "currentVersionResolver": "git-tag",
+      "fallbackCurrentVersionResolver": "disk",
+      "specifierSource": "conventional-commits",
       "versionPrefix": "",
       "preVersionCommand": "npm run build && npm run check-packages",
       "git": {
@@ -49,6 +51,22 @@
         "commitMessage": "chore(release): v{version}",
         "commitArgs": "--signoff",
         "tag": false
+      }
+    },
+    "conventionalCommits": {
+      "useCommitScope": false,
+      "types": {
+        "feat": { "semverBump": "minor", "changelog": { "title": "Added" } },
+        "fix": { "semverBump": "patch", "changelog": { "title": "Fixed" } },
+        "perf": { "semverBump": "patch", "changelog": { "title": "Changed" } },
+        "refactor": { "semverBump": "none", "changelog": false },
+        "docs": { "semverBump": "none", "changelog": false },
+        "test": { "semverBump": "none", "changelog": false },
+        "build": { "semverBump": "none", "changelog": false },
+        "ci": { "semverBump": "none", "changelog": false },
+        "chore": { "semverBump": "none", "changelog": false },
+        "style": { "semverBump": "none", "changelog": false },
+        "revert": { "semverBump": "patch", "changelog": false }
       }
     },
     "changelog": {
