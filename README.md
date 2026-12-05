@@ -10,6 +10,7 @@
   <a href="https://github.com/typedblite/typedblite/blob/main/LICENSE"><img alt="License: MPL-2.0" src="https://img.shields.io/badge/license-MPL--2.0-blue"></a>
   <a href="https://github.com/typedblite/typedblite/blob/main/docs/guides/compatibility.md"><img alt="Node.js 22.16 or later" src="https://img.shields.io/badge/node-%E2%89%A522.16-339933"></a>
   <a href="https://github.com/typedblite/typedblite/blob/main/CONFORMANCE.md"><img alt="TypeDB conformance: 1,742 of 1,756 scenarios" src="https://img.shields.io/badge/TypeDB%20conformance-1742%2F1756-brightgreen"></a>
+  <a href="https://github.com/typedblite/typedblite/blob/main/docs/development/testing.md"><img alt="Unit test line coverage" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ftypedblite%2Ftypedblite%2Fmain%2Fdocs%2Fbadges%2Fcoverage.json"></a>
 </p>
 
 # TypeDBLite
