@@ -36,7 +36,7 @@
     "check-test-typechecks": "node tools/check-test-typechecks.mjs"
   },
   "devDependencies": {
-    "@cucumber/cucumber": "^10.9.0",
+    "@cucumber/cucumber": "^13.3.0",
     "@cucumber/screenplay": "^10.0.0",
     "@nx/js": "24.0.6",
     "@nx/workspace": "24.0.6",
