@@ -11,10 +11,10 @@ depends-on: []
 # TypeDB Server Adapter — Feature Doc
 
 > **Status:** 🚧 Phase 00 in progress (2026-12-12): [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)
-> is proposed and waits on the founder; the live-server measurements are not yet run. Nothing is built.
+> is accepted; the live-server measurements are not yet run. Nothing is built.
 > **Written:** 2026-12-12 against `main` at `e2d5c34` · **Branch (when started):** `feat/typedb-server-adapter`,
 > from `main` · **Governed by:** [ADR-002](../../architecture/adr-002-typeql-engine-as-a-port.md) (the port) and
-> [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md) (proposed).
+> [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md).
 >
 > Request, 2026-12-12: *Can we connect to a TypeDB server with TypeDBLite? … Plan the adapter.*
 >
@@ -277,11 +277,11 @@ Written into the ADR and the guide, because a caller moving a store to a server 
 
 ## Open questions for Phase 00
 
-**Each is answered, as a recommendation, by the decision of the same number in
+**All nine were answered on 2026-12-12 by the decision of the same number in
 [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)** (D1 to D9), which
 also adds D10 (lift TypeDB's 10,000-answer default) and D11 (errors raised at commit). **D8 was answered by the
 founder on 2026-12-12: the CLI and the Workbench stay local**, so Phase 05 left this plan for the Deferred section.
-The others wait on the founder. The text below is kept as asked.
+The founder accepted the others as written the same day. The text below is kept as asked.
 
 1. **Name.** `@typedblite/typedb-server`, `@typedblite/engine-typedb`, or `@typedblite/remote`?
 2. **Driver.** Official `@typedb/driver-http` pinned (recommended), or our own client from the oracle?

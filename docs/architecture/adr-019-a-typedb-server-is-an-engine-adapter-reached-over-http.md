@@ -1,6 +1,6 @@
 ---
 kind: adr
-status: proposed
+status: accepted
 date: 2026-12-12
 decision-owners: [Founder, TypeDBLite maintainers]
 extends: [adr-002]
@@ -8,10 +8,11 @@ extends: [adr-002]
 
 # ADR-019: A TypeDB server is an engine adapter, reached over HTTP through TypeDB's own driver
 
-- **Status:** Proposed on 2026-12-12, in Phase 00 of the
+- **Status:** Accepted on 2026-12-12, in Phase 00 of the
   [TypeDB server adapter](../planning/typedb-server-adapter/typedb-server-adapter.feature.md) feature. D1 to D9 answer
-  the feature's open questions 1 to 9 in order. D8 is the founder's answer, given on 2026-12-12. The others are
-  recommendations until the founder accepts them.
+  the feature's open questions 1 to 9 in order; D10 and D11 follow from Phase 00's findings. D8 is the founder's
+  answer, and the founder accepted the others as written, both on 2026-12-12. The live-server checks below are
+  still to run; none of them changes a decision.
 - **Date:** 2026-12-12
 - **Decision owners:** Founder; TypeDBLite maintainers
 - **Extends:** [ADR-002](adr-002-typeql-engine-as-a-port.md): its port gains its first network adapter, and its

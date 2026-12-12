@@ -49,14 +49,14 @@ No TypeDB server was reachable where this phase ran (no Docker daemon). Each row
 ## Decisions
 
 - [x] D8 the CLI and the Workbench stay local (founder, 2026-12-12); Phase 05 moved to Deferred
-- [ ] D1 name, D2 driver, D3 cells, D4 database creation, D5 diagnostics, D6 CI, D7 document store, D9 version,
-      D10 answer limit, D11 commit-time errors: proposed in ADR-019, waiting on the founder
+- [x] D1 name, D2 driver, D3 cells, D4 database creation, D5 diagnostics, D6 CI, D7 document store, D9 version,
+      D10 answer limit, D11 commit-time errors: accepted as written (founder, 2026-12-12)
 
 ## Outputs
 
 - [x] [ADR-019](../../../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md) written,
-      status proposed
+      and accepted (2026-12-12)
 - [x] The feature document updated: status, Phase Plan, open questions point at ADR-019
-- [ ] ADR-019 accepted, and the feature document's open questions marked answered
+- [x] ADR-019 accepted, and the feature document's open questions marked answered
 - [ ] `summary.md`
 - [ ] The Phase Plan row reads `Complete` with a link to the summary
