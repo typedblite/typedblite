@@ -1,7 +1,7 @@
 ---
 kind: feature
-status: proposed
-decided-by: []
+status: in-progress
+decided-by: [adr-019]
 title: TypeDB Server Adapter (a TypeDB 3.x server behind the engine port)
 feature: typedb-server-adapter
 branch: feat/typedb-server-adapter
@@ -10,14 +10,14 @@ depends-on: []
 
 # TypeDB Server Adapter — Feature Doc
 
-> **Status:** 📝 Proposed (2026-12-12), for the founder's review. Nothing is built and no branch is cut.
+> **Status:** 🚧 Phase 00 in progress (2026-12-12): [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)
+> is proposed and waits on the founder; the live-server measurements are not yet run. Nothing is built.
 > **Written:** 2026-12-12 against `main` at `e2d5c34` · **Branch (when started):** `feat/typedb-server-adapter`,
-> from `main` · **Governed by:** [ADR-002](../../architecture/adr-002-typeql-engine-as-a-port.md) (the port),
-> and a new ADR written in Phase 00.
+> from `main` · **Governed by:** [ADR-002](../../architecture/adr-002-typeql-engine-as-a-port.md) (the port) and
+> [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md) (proposed).
 >
 > Request, 2026-12-12: *Can we connect to a TypeDB server with TypeDBLite? … Plan the adapter.*
 >
-> Intended location in the repository: `docs/planning/typedb-server-adapter/typedb-server-adapter.feature.md`.
 
 ## Process
 
@@ -220,12 +220,16 @@ Written into the ADR and the guide, because a caller moving a store to a server 
   type and **mandatory**. Schemas written for TypeDBLite (the graph store's `owning-graph-id` workaround)
   still work; a write that omits a key attribute is refused on TypeDB and not on TypeDBLite.
 - **Deleting a role player.** TypeDBLite refuses deleting a thing that still plays a role; TypeDB removes it
-  from the relation. Phase 01 records the exact TypeDB 3.x behavior.
+  from the relation, and cleans up a relation left with no players (TypeDB's spec, `delete.feature`).
 - **`plays`/`relates` and `@card`, `@range`, `@values`.** TypeDB enforces them; TypeDBLite does not yet. A
   write accepted locally can be refused on the server. That is the stricter engine being right.
-- **`define` on every open.** `openSchemaDatabase` applies the schema each time a store opens. Phase 01 checks
-  that re-defining an unchanged schema is accepted by TypeDB 3.x; if not, the adapter compares against the
-  server's schema first (an adapter capability, not a port change).
+- **`define` on every open.** `openSchemaDatabase` applies the schema each time a store opens. TypeDB's `define`
+  is idempotent, so an unchanged schema is accepted; a live run confirms it for the stores' schemas.
+- 🔴 **10,000 answers by default.** TypeDB's `answerCountLimit` cuts a read at 10,000 rows unless lifted, and the
+  graph store reads whole graphs in one query. The adapter lifts it on every read and throws on a truncated answer
+  (ADR-019 D10).
+- 🔴 **Errors at commit.** A missing key, or two keys on one instance, fail when the transaction commits, not at the
+  query. Inside `transaction(work)` the error comes from `transaction` itself (ADR-019 D11).
 - **TypeQLite-only syntax.** Anything TypeDBLite accepts that TypeQL does not is refused by the server. The
   dialect is documented as a subset of TypeQL 3.x, so this should be empty; the contract suite and the
   store schemas are the check.
@@ -273,6 +277,11 @@ Written into the ADR and the guide, because a caller moving a store to a server 
 
 ## Open questions for Phase 00
 
+**Each is answered, as a recommendation, by the decision of the same number in
+[ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)** (D1 to D9), which
+also adds D10 (lift TypeDB's 10,000-answer default) and D11 (errors raised at commit). None is accepted yet; D8 is
+the founder's call. The text below is kept as asked.
+
 1. **Name.** `@typedblite/typedb-server`, `@typedblite/engine-typedb`, or `@typedblite/remote`?
 2. **Driver.** Official `@typedb/driver-http` pinned (recommended), or our own client from the oracle?
 3. **Cells.** The adapter's own cell class with TypeDB's real hex iid (recommended), or the runtime's
@@ -304,7 +313,7 @@ SQLite for a fixed fixture.
 
 | # | Phase | Status | Summary |
 | - | ----- | ------ | ------- |
-| 00 | Scope and the ADR: answer the open questions, record TypeDB 3.x's real behavior for the differences above | Not started | — |
+| 00 | Scope and the ADR: answer the open questions, record TypeDB 3.x's real behavior for the differences above | In progress | [checklist](phases/00-scope-and-adr/checklist.md) |
 | 01 | The adapter: package, connect, the five methods, answer and error mapping, unit specs | Not started | — |
 | 02 | Transactions and the engine contract suite on both engines; `test-server` target and the manual CI job | Not started | — |
 | 03 | Consumers: graph and document store options, data store `--engine typedb`, acceptance against a server | Not started | — |
