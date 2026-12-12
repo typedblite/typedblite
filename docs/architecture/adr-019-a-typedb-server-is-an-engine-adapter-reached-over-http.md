@@ -10,8 +10,8 @@ extends: [adr-002]
 
 - **Status:** Proposed on 2026-12-12, in Phase 00 of the
   [TypeDB server adapter](../planning/typedb-server-adapter/typedb-server-adapter.feature.md) feature. D1 to D9 answer
-  the feature's open questions 1 to 9 in order. Each is a recommendation until the founder accepts it; D8 is the
-  founder's call and is written as the recommendation, not as decided.
+  the feature's open questions 1 to 9 in order. D8 is the founder's answer, given on 2026-12-12. The others are
+  recommendations until the founder accepts them.
 - **Date:** 2026-12-12
 - **Decision owners:** Founder; TypeDBLite maintainers
 - **Extends:** [ADR-002](adr-002-typeql-engine-as-a-port.md): its port gains its first network adapter, and its
@@ -115,11 +115,11 @@ a named error ("full-text search needs a TypeDBLite store") instead of answering
 store SQLite-only would leave the data store half on a server for no gain; indexing on the side is a feature of its
 own.
 
-### D8. (Founder's call) The CLI and the Workbench stay local in this feature
+### D8. The CLI and the Workbench stay local in this feature
 
-**Recommendation:** this feature does not connect the session layer to a server, and the engine host keeps
+**Decided by the founder, 2026-12-12** ("Keep them local"): this feature does not connect the session layer to a server, and the engine host keeps
 "Connecting to a TypeDB server" out of scope. Phase 05 is removed from this feature's plan and becomes a feature of
-its own if it is wanted. Reasons: `Session` runs the interpreter synchronously, so a server needs a new async engine
+its own if it is wanted later. Reasons: `Session` runs the interpreter synchronously, so a server needs a new async engine
 seam under every Workbench feature; the debugger replays a step recording the runtime makes, which a server cannot
 make; `schema.get` reads the interpreter's schema snapshot. Each needs its own answer, and none blocks an
 application or a store from using a server now.

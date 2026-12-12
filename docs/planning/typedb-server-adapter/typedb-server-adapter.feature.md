@@ -52,7 +52,7 @@ the same callback transactions.
 | A server to test against | `libs/conformance/README.md` | `docker run … --restart always -p 8000:8000 typedb/typedb:3.10.4`, `TYPEDB_URL`, default `http://localhost:8000` |
 | The official driver | npm `@typedb/driver-http` | TypeDB's TypeScript HTTP driver (Apache-2.0, no dependencies, ~85 kB). Stable `3.15.0`; `latest` is tagged `3.16.0-rc0` today, so pin a version, never `latest`. Transactions by id, one-shot queries, `TransactionOptions` (`transactionTimeoutMillis`, `schemaLockAcquireTimeoutMillis`), TLS root CA, bigint-safe JSON |
 | A Node gRPC driver for 3.x | — | **None.** TypeDB's 3.x gRPC drivers are Python, Java, Rust, C and C#. TypeScript is HTTP only |
-| Out of scope today | `docs/planning/workbench/engine-host/engine-host.feature.md` | "Connecting to a TypeDB server." This feature does not change that until Phase 05, and then only by amending ADR-011 |
+| Out of scope today | `docs/planning/workbench/engine-host/engine-host.feature.md` | "Connecting to a TypeDB server." This feature does not change that (ADR-019 D8) |
 
 ### 🔴 Who is actually behind the port
 
@@ -64,7 +64,7 @@ This is the finding the plan turns on. **Only `@typedblite/node-host` consumers 
 | Graph store (`graph-store-infrastructure`) | The port; its runtime module already takes `engine` | ✅ with a config option |
 | Document store (`document-store-infrastructure`) | Constructs `SqliteEngine` itself, because `search`, `compact` and `vacuum` read `engine.changeLog` | ⚠️ writes and reads yes; search and compaction no |
 | Data store app (`apps/data-store`) | Composes the two stores | ⚠️ through the stores' options |
-| `@typedblite/session` → CLI, engine host, notebook, debugger, graph explorer, playground | `TypeDBLiteInterpreter` **directly and synchronously**, not the port | ❌ not without a new seam (Phase 05, optional) |
+| `@typedblite/session` → CLI, engine host, notebook, debugger, graph explorer, playground | `TypeDBLiteInterpreter` **directly and synchronously**, not the port | ❌ not in this feature (ADR-019 D8) |
 | Replication, change stream, full-text search | `SqliteEngine.changeLog` | ❌ a server has no change log (`sqlite-engine.ts`) |
 
 ## 🔴 The invariants every phase is bound by
@@ -245,7 +245,7 @@ Written into the ADR and the guide, because a caller moving a store to a server 
 | Document store | Writes and reads work. **`search`, `compact` and `vacuum` need the change log.** Recommendation: the runtime module accepts an engine and the repository refuses those three by name ("full-text search needs a TypeDBLite store") rather than returning no hits. Alternatives in open question 7 |
 | Data store app | A `--engine typedb` option (and the env vars above) for the graph store, and for the document store once question 7 is settled |
 | Replication, change stream, sync demo | Not available. A server *is* the shared store, so a spoke syncs to it by talking to it, not by replicating a log |
-| CLI, engine host, notebook, debugger, explorer | Out of scope until Phase 05 (below) |
+| CLI, engine host, notebook, debugger, explorer | Stay local (ADR-019 D8, see Deferred) |
 
 ## Goals
 
@@ -268,8 +268,8 @@ Written into the ADR and the guide, because a caller moving a store to a server 
 
 ## Out of scope
 
-- A server adapter for the session layer, the CLI, the engine host and the editor (Phase 05 is optional and
-  needs its own decision).
+- A server adapter for the session layer, the CLI, the engine host and the editor (founder, 2026-12-12,
+  ADR-019 D8; a feature of its own if wanted later).
 - Replication, change log, full-text search or compaction on a server.
 - TypeDB 2.x, and TypeDB Cloud features beyond address, TLS and credentials.
 - A browser build of the adapter.
@@ -279,8 +279,9 @@ Written into the ADR and the guide, because a caller moving a store to a server 
 
 **Each is answered, as a recommendation, by the decision of the same number in
 [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)** (D1 to D9), which
-also adds D10 (lift TypeDB's 10,000-answer default) and D11 (errors raised at commit). None is accepted yet; D8 is
-the founder's call. The text below is kept as asked.
+also adds D10 (lift TypeDB's 10,000-answer default) and D11 (errors raised at commit). **D8 was answered by the
+founder on 2026-12-12: the CLI and the Workbench stay local**, so Phase 05 left this plan for the Deferred section.
+The others wait on the founder. The text below is kept as asked.
 
 1. **Name.** `@typedblite/typedb-server`, `@typedblite/engine-typedb`, or `@typedblite/remote`?
 2. **Driver.** Official `@typedb/driver-http` pinned (recommended), or our own client from the oracle?
@@ -318,7 +319,6 @@ SQLite for a fixed fixture.
 | 02 | Transactions and the engine contract suite on both engines; `test-server` target and the manual CI job | Not started | — |
 | 03 | Consumers: graph and document store options, data store `--engine typedb`, acceptance against a server | Not started | — |
 | 04 | Release and docs: publishable list, README, guide sections, known limitations, ADR-002 amendment | Not started | — |
-| 05 | *(Optional, only on a yes to question 8)* An async engine seam in `@typedblite/session`, then the CLI and engine host on a server | Not started | — |
 
 ## Phase Intent
 
@@ -345,7 +345,7 @@ features against a server.
 the README and guide sections, list the differences in Known limitations, amend ADR-002, update `AGENTS.md`'s
 layout and dependency graph.
 
-**05 — (Optional) The session layer.** Only if question 8 is yes. Today `Session` holds a
+~~**05 — (Optional) The session layer.**~~ Removed 2026-12-12 (ADR-019 D8); kept for the record. Only if question 8 is yes. Today `Session` holds a
 `TypeDBLiteInterpreter` and calls it synchronously; a server needs `Session` over an async engine
 interface. The debugger, `session.restart` on a file, and `schema.get` (which reads the interpreter's schema
 snapshot) each need their own answer. This phase amends ADR-011 and would likely become its own feature.
@@ -354,7 +354,9 @@ snapshot) each need their own answer. This phase amends ADR-011 and would likely
 
 Anything a phase defers is recorded here, not only in a commit message.
 
-- (none yet)
+- **The CLI, the engine host and the Workbench on a server** (founder, 2026-12-12, ADR-019 D8). A feature of its own if
+  wanted: an async engine seam in `@typedblite/session`, and answers for the debugger's recordings and `schema.get`.
+  The engine host's out-of-scope line stays as it is.
 
 ## Key Documents
 
@@ -363,6 +365,6 @@ Anything a phase defers is recorded here, not only in a commit message.
 - [ADR-003](../../architecture/adr-003-typedblite-change-log-and-sync-as-a-port.md): why replication stays local
 - [ADR-004](../../architecture/adr-004-typedblite-execution-diagnostics-as-a-returned-report.md): the report the adapter imitates
 - [ADR-005](../../architecture/adr-005-typedb-s-behaviour-specification-is-typedblite-s-conformance-oracle.md) and the oracle in `libs/conformance`
-- [ADR-011](../../architecture/adr-011-the-workbench-runs-typeqlite-in-a-separate-engine-host-process.md): the engine host, amended only by Phase 05
+- [ADR-011](../../architecture/adr-011-the-workbench-runs-typeqlite-in-a-separate-engine-host-process.md): the engine host, untouched (ADR-019 D8)
 - [TypeDB TypeScript HTTP driver reference](https://typedb.com/docs/reference/typedb-http-drivers/typescript/)
 - [TypeDB drivers](https://typedb.com/docs/home/install/drivers)

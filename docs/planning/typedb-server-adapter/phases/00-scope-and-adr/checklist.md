@@ -48,9 +48,9 @@ No TypeDB server was reachable where this phase ran (no Docker daemon). Each row
 
 ## Decisions
 
+- [x] D8 the CLI and the Workbench stay local (founder, 2026-12-12); Phase 05 moved to Deferred
 - [ ] D1 name, D2 driver, D3 cells, D4 database creation, D5 diagnostics, D6 CI, D7 document store, D9 version,
       D10 answer limit, D11 commit-time errors: proposed in ADR-019, waiting on the founder
-- [ ] D8 the CLI and the Workbench on a server: the founder's call
 
 ## Outputs
 
