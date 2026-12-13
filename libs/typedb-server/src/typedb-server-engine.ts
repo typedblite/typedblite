@@ -110,6 +110,17 @@ export interface TypeDBServerAnswer extends ExecutionReport {
  * Outside a transaction each call is one query in a transaction of its own, committed in the same call, so a
  * constraint TypeDB checks at commit is that call's error. Inside `transaction(work)`, every `execute` and `query`
  * the work makes runs in one TypeDB write transaction, committed when the work resolves.
+ *
+ * One engine runs one write at a time: a `define`, an `execute` outside a transaction, and a `transaction` each wait
+ * for the write before them to end. Reads do not wait.
+ *
+ * @privateRemarks
+ * 🔴 **Writes are serialized within the engine because TypeDB's snapshot isolation does not stop two writers
+ * inserting the same `@key`** (measured on 3.10.4 in Phase 01: both commit). TypeDBLite never meets the race, since its
+ * writes run one at a time, so the engine does the same, and the second writer now sees the first's key and is
+ * refused at commit. That holds within one process; two processes on one database can still race, which is why the
+ * guide says one writer per database (ADR-019, Amendment: Phase 03). A call the work itself makes runs in its
+ * transaction and never waits, or the work would wait on itself.
  */
 export class TypeDBServerEngine implements EmbeddedDatabase {
   private closed = false;
@@ -127,6 +138,9 @@ export class TypeDBServerEngine implements EmbeddedDatabase {
 
   /** Every transaction not yet ended, so `close` can close them. */
   private readonly unfinished = new Set<OpenTransaction>();
+
+  /** The write that runs last, settled or not: the next write waits for it. Never rejects. */
+  private lastWrite: Promise<void> = Promise.resolve();
 
   private constructor(
     private readonly client: TypeDbClient,
@@ -175,13 +189,14 @@ export class TypeDBServerEngine implements EmbeddedDatabase {
         TypeDBServerDiagnosticCode.defineInTransaction,
       );
     }
-    const answer = await this.run('schema', schema);
+    const answer = await this.inTurn(() => this.run('schema', schema));
     return { diagnostics: warnings(answer) };
   }
 
-  /** Run a write, committed in the same call. */
+  /** Run a write, committed in the same call; outside a transaction, after the write before it ends. */
   async execute(query: string): Promise<TypeDBServerAnswer> {
-    return this.answer(await this.run('write', query), DiagnosticCode.wrote);
+    const answer = this.inside() ? await this.run('write', query) : await this.inTurn(() => this.run('write', query));
+    return this.answer(answer, DiagnosticCode.wrote);
   }
 
   /** Run a read. */
@@ -218,6 +233,12 @@ export class TypeDBServerEngine implements EmbeddedDatabase {
         TypeDBServerDiagnosticCode.nestedTransaction,
       );
     }
+    return this.inTurn(() => this.transactionNow(work));
+  }
+
+  /** The transaction itself, once it is this engine's turn to write. */
+  private async transactionNow<T>(work: () => Promise<T>): Promise<T> {
+    this.assertOpen();
     const id = unwrap(
       await this.client.openTransaction(this.database, 'write', { transactionTimeoutMillis: this.transactionTimeoutMs }),
     );
@@ -258,6 +279,19 @@ export class TypeDBServerEngine implements EmbeddedDatabase {
   async close(): Promise<void> {
     this.closed = true;
     await Promise.all([...this.unfinished].map((transaction) => this.discard(transaction)));
+  }
+
+  /**
+   * Run `write` once every write asked for before it has ended, whether that one succeeded or not, and answer what
+   * it answers.
+   */
+  private inTurn<T>(write: () => Promise<T>): Promise<T> {
+    const turn = this.lastWrite.then(write);
+    this.lastWrite = turn.then(
+      () => undefined,
+      () => undefined,
+    );
+    return turn;
   }
 
   /** The open transaction this call is part of, if any. One that has ended is no longer anything's. */
