@@ -62,7 +62,8 @@ async function signIn() {
 function summary(result) {
   const { status, body } = result;
   if (!body || typeof body !== 'object' || !('answers' in body)) return { status, body };
-  const { answers, ...rest } = body;
+  // `query` is the server's structure of the query it ran: long, and not what is being checked.
+  const { answers, query: _structure, ...rest } = body;
   return { status, ...rest, answerCount: Array.isArray(answers) ? answers.length : answers };
 }
 
@@ -259,6 +260,28 @@ async function commitConflict() {
   );
   await race('bothDeleteSameEntity', 'match $p isa person, has id "p2"; delete $p;', 'match $p isa person, has id "p2"; delete $p;');
   out.peopleKept = await count(db, 'match $p isa person;');
+  out.peopleWithIdSame = await count(db, 'match $p isa person, has id "same";');
+  // The same key from two concurrent transactions, again in a fresh database, and once with the second query sent
+  // after the first transaction committed.
+  const fresh = await scratch('conflict_fresh', PEOPLE);
+  {
+    const t1 = await open(fresh, 'write');
+    const t2 = await open(fresh, 'write');
+    const q1 = summary(await inTransaction(t1.id, 'insert $p isa person, has id "k";'));
+    const q2 = summary(await inTransaction(t2.id, 'insert $p isa person, has id "k";'));
+    out.sameKeyFreshDatabase = { q1, q2, c1: summary(await commit(t1.id)), c2: summary(await commit(t2.id)) };
+    const t3 = await open(fresh, 'write');
+    const t4 = await open(fresh, 'write');
+    const q3 = summary(await inTransaction(t3.id, 'insert $p isa person, has id "m";'));
+    const c3 = summary(await commit(t3.id));
+    const q4 = summary(await inTransaction(t4.id, 'insert $p isa person, has id "m";'));
+    out.sameKeySecondQueryAfterFirstCommit = { q3, c3, q4, c4: summary(await commit(t4.id)) };
+    out.freshOwnersOfK = await count(fresh, 'match $p isa person, has id "k";');
+    out.freshOwnersOfM = await count(fresh, 'match $p isa person, has id "m";');
+    const later = await oneShot(fresh, 'write', 'insert $p isa person, has id "k";');
+    out.sameKeyAfterBothCommitted = summary(later);
+  }
+  await deleteDatabase(fresh);
   await deleteDatabase(db);
   return out;
 }
@@ -392,9 +415,18 @@ async function step(steps, log, label, call, inspect = (value) => value) {
   }
 }
 
-async function graphStore() {
+/** The store's schema with `@card(0..)` on each repeated attribute: TypeDB's `owns` is `@card(0..1)` unless told. */
+function repeatedAttributesCarded(schema, attributes) {
+  let carded = schema;
+  for (const attribute of attributes) carded = carded.replace(new RegExp(`owns ${attribute}(?=[,;])`), `owns ${attribute} @card(0..)`);
+  return carded;
+}
+
+async function graphStore(nodeHost, variant) {
   const graph = await import('@typedblite/graph-store-infrastructure');
-  const name = `${PREFIX}_graph`;
+  const name = `${PREFIX}_graph_${variant.name}`;
+  const schema = variant.schema(graph.readGraphStoreSchema());
+  const openStore = () => nodeHost.openSchemaDatabase({ name, engine }, schema);
   await deleteDatabase(name);
   await createDatabase(name);
   const log = [];
@@ -402,7 +434,7 @@ async function graphStore() {
   const engine = new ProbeEngine(name, log);
   let database;
   await step(steps, log, 'open (define the schema)', async () => {
-    ({ database } = await graph.openGraphStore({ name, engine }));
+    ({ database } = await openStore());
   });
   if (!database) return { steps };
   const repository = new graph.TypeDBLiteGraphRepository(database);
@@ -413,6 +445,9 @@ async function graphStore() {
     repository.addNode({ nodeId: 'n1', graphId: 'g1', label: 'One', facets: [{ name: 'status', value: 'accepted' }], revision: '1-abc' }),
   );
   await step(steps, log, 'addNode n2', () => repository.addNode({ nodeId: 'n2', graphId: 'g1', label: 'Two' }));
+  await step(steps, log, 'addNode n3 (two facets)', () =>
+    repository.addNode({ nodeId: 'n3', graphId: 'g1', label: 'Three', facets: [{ name: 'status', value: 'draft' }, { name: 'owner', value: 'dave' }] }),
+  );
   await step(steps, log, 'addNode n1 again (a duplicate)', () => repository.addNode({ nodeId: 'n1', graphId: 'g1', label: 'Dup' }));
   await step(steps, log, 'connect e1 n1→n2 (labelled)', () => repository.connect({ edgeId: 'e1', sourceNodeId: 'n1', targetNodeId: 'n2', label: 'links' }));
   await step(steps, log, 'connect e2 n2→n1', () => repository.connect({ edgeId: 'e2', sourceNodeId: 'n2', targetNodeId: 'n1' }));
@@ -427,15 +462,17 @@ async function graphStore() {
   await step(steps, log, 'nodesOf g1 after deletes', () => repository.nodesOf('g1'));
   await step(steps, log, 'edgesOf g1 after deletes', () => repository.edgesOf('g1'));
   // Check 7: open again over the same database, as a restarted store does.
-  await step(steps, log, 'reopen (define the schema again, with data stored)', () => graph.openGraphStore({ name, engine }), () => 'opened');
+  await step(steps, log, 'reopen (define the schema again, with data stored)', () => openStore(), () => 'opened');
   await step(steps, log, 'findGraph g1 after reopen', () => repository.findGraph('g1'));
   await deleteDatabase(name);
   return { steps };
 }
 
-async function documentStore() {
+async function documentStore(nodeHost, variant) {
   const documents = await import('@typedblite/document-store-infrastructure');
-  const name = `${PREFIX}_document`;
+  const name = `${PREFIX}_document_${variant.name}`;
+  const schema = variant.schema(documents.readDocumentStoreSchema());
+  const openStore = () => nodeHost.openSchemaDatabase({ name, engine }, schema);
   await deleteDatabase(name);
   await createDatabase(name);
   const log = [];
@@ -443,7 +480,7 @@ async function documentStore() {
   const engine = new ProbeEngine(name, log);
   let database;
   await step(steps, log, 'open (define the schema)', async () => {
-    ({ database } = await documents.openDocumentStore({ name, engine }));
+    ({ database } = await openStore());
   });
   if (!database) return { steps };
   // No change log on a server: full-text search, compaction and vacuum are not run here (ADR-019 D7).
@@ -460,10 +497,12 @@ async function documentStore() {
     path: 'docs/adr-1.md',
     body: '# Heading\n\nA body with "quotes", a backslash \\, $dollars and {braces}.\n',
     facets: [{ name: 'status', value: 'accepted' }],
-    tags: ['typedb', 'server-adapter'],
+    tags: ['typedb'],
   };
+  const d3 = { ...d1, documentId: 'p:adr-3', path: 'docs/adr-3.md', tags: ['typedb', 'server-adapter'] };
   const d2 = { documentId: 'p:feature-1', title: 'Two', kind: 'feature', path: 'docs/f.md', body: 'plain', facets: [], tags: [] };
-  await step(steps, log, 'add d1 (facets, tags, awkward text)', () => repository.add(d1));
+  await step(steps, log, 'add d1 (a facet, a tag, awkward text)', () => repository.add(d1));
+  await step(steps, log, 'add d3 (two tags)', () => repository.add(d3));
   await step(steps, log, 'add d1 again (a duplicate)', () => repository.add(d1));
   steps.at(-1).detector = { errorName: steps.at(-1).error?.name, isDuplicateDocumentError: steps.at(-1).error?.name === 'DuplicateDocumentError' };
   await step(steps, log, 'add d2 (no facets or tags)', () => repository.add(d2));
@@ -476,7 +515,7 @@ async function documentStore() {
   await step(steps, log, 'search by kind (structural only)', () => repository.search({ kind: 'feature' }));
   await step(steps, log, 'remove d2', () => repository.remove(d2.documentId));
   await step(steps, log, 'get d2 after remove', () => repository.get(d2.documentId), (value) => value ?? 'undefined');
-  await step(steps, log, 'reopen (define the schema again, with data stored)', () => documents.openDocumentStore({ name, engine }), () => 'opened');
+  await step(steps, log, 'reopen (define the schema again, with data stored)', () => openStore(), () => 'opened');
   await step(steps, log, 'get d1 after reopen', () => repository.get(d1.documentId), (value) => ({ documentId: value?.documentId, title: value?.title, revision: value?.revision }));
   await deleteDatabase(name);
   return { steps };
@@ -489,7 +528,17 @@ async function stores() {
   } catch (error) {
     return { skipped: `the store libraries are not built: ${error.message}` };
   }
-  const out = { graphStore: await graphStore(), documentStore: await documentStore() };
+  const asShipped = { name: 'as_shipped', schema: (schema) => schema };
+  const out = {
+    graphStore: await graphStore(nodeHost, asShipped),
+    documentStore: await documentStore(nodeHost, asShipped),
+    // The same, with the one change the first run showed the schemas need (`@card(0..)` on repeated attributes).
+    graphStoreCarded: await graphStore(nodeHost, { name: 'carded', schema: (schema) => repeatedAttributesCarded(schema, ['node-facet']) }),
+    documentStoreCarded: await documentStore(nodeHost, {
+      name: 'carded',
+      schema: (schema) => repeatedAttributesCarded(schema, ['doc-facet', 'doc-tag']),
+    }),
+  };
   // The detector as it stands today, against the message the server gave for a duplicate key (check 1 has the rest).
   const duplicate = out.graphStore.steps?.find((s) => s.step.startsWith('createGraph g1 again'));
   const message = duplicate?.statements?.at(-1)?.body?.message;
@@ -536,6 +585,15 @@ async function valueShapes() {
   out.writeAnswerBody = (await oneShot(db, 'write', 'insert $h isa holder, has s "written again";')).body;
   out.deleteAnswerBody = (await oneShot(db, 'write', 'match $h isa holder, has s "written"; delete $h;')).body;
   out.defineAnswerBody = (await oneShot(db, 'schema', 'define attribute later, value string;')).body;
+  {
+    const response = await fetch(`${URL_BASE}/v1/query`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ databaseName: db, transactionType: 'read', query: 'match $h isa holder, has i $i; select $i;', commit: false }),
+    });
+    const text = await response.text();
+    out.bigIntegerRawText = text.match(/"value":\s*([0-9.e+-]+)/)?.[0] ?? text.slice(0, 300);
+  }
   out.serverVersion = (await http('GET', '/v1/version')).body;
   out.health = summary(await http('GET', '/health'));
   out.databaseInfo = (await http('GET', `/v1/databases/${db}`)).body;
