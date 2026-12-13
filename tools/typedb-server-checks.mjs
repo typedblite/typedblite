@@ -558,7 +558,8 @@ async function valueShapes() {
       attribute s, value string; attribute i, value integer; attribute d, value double; attribute dec, value decimal;
       attribute b, value boolean; attribute dt, value date; attribute dtm, value datetime; attribute dtz, value datetime-tz;
       attribute dur, value duration;
-      entity holder, owns s, owns i, owns d, owns dec, owns b, owns dt, owns dtm, owns dtz, owns dur;
+      entity holder, owns s, owns i, owns d @card(0..), owns dec @card(0..), owns b, owns dt, owns dtm @card(0..),
+        owns dtz @card(0..), owns dur @card(0..);
       relation pairing, relates left, relates right; holder plays pairing:left, plays pairing:right;`,
   );
   await oneShot(
@@ -569,8 +570,21 @@ async function valueShapes() {
      $k isa holder, has s "other";
      $r isa pairing, links (left: $h, right: $k);`,
   );
+  // The forms whose text could differ between the engines: whole doubles, zero fractions, offsets and UTC.
+  await oneShot(
+    db,
+    'write',
+    `insert $e isa holder, has s "edges", has d 2.0, has d 1e3, has d -0.25, has dec 0.000dec, has dec -7dec,
+      has dtm 2026-12-13T10:11:12, has dtm 2026-12-13T10:11:12.100, has dtz 2026-12-13T10:11:12.5+01:00,
+      has dtz 2026-12-13T10:11:12Z, has dur PT0S, has dur P2W;`,
+  );
   const out = {};
   const raw = async (query, extra) => (await oneShot(db, 'read', query, extra)).body;
+  out.edgeValues = {};
+  for (const attribute of ['d', 'dec', 'dtm', 'dtz', 'dur']) {
+    const body = await raw(`match $e isa holder, has s "edges", has ${attribute} $v; select $v;`);
+    out.edgeValues[attribute] = body?.answers?.map((answer) => answer.data.v.value) ?? body;
+  }
   out.attributes = await raw('match $h isa holder, has $a; select $a;');
   out.entityAndRelation = await raw('match $r isa pairing, links (left: $h); select $r, $h;');
   out.withInstanceTypes = await raw('match $h isa holder, has s "text"; select $h;', { queryOptions: { includeInstanceTypes: true } });
