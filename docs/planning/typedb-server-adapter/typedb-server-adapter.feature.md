@@ -10,8 +10,8 @@ depends-on: []
 
 # TypeDB Server Adapter — Feature Doc
 
-> **Status:** 🚧 Phase 00 in progress (2026-12-12): [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)
-> is accepted; the live-server measurements are not yet run. Nothing is built.
+> **Status:** ✅ Phase 00 complete (2026-12-12): [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)
+> is accepted; the live-server checks moved to Phase 01. Phase 01 is next. Nothing is built.
 > **Written:** 2026-12-12 against `main` at `e2d5c34` · **Branch (when started):** `feat/typedb-server-adapter`,
 > from `main` · **Governed by:** [ADR-002](../../architecture/adr-002-typeql-engine-as-a-port.md) (the port) and
 > [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md).
@@ -314,9 +314,9 @@ SQLite for a fixed fixture.
 
 | # | Phase | Status | Summary |
 | - | ----- | ------ | ------- |
-| 00 | Scope and the ADR: answer the open questions, record TypeDB 3.x's real behavior for the differences above | In progress | [checklist](phases/00-scope-and-adr/checklist.md) |
-| 01 | The adapter: package, connect, the five methods, answer and error mapping, unit specs | Not started | — |
-| 02 | Transactions and the engine contract suite on both engines; `test-server` target and the manual CI job | Not started | — |
+| 00 | [Scope and the ADR: answer the open questions, record TypeDB 3.x's real behavior for the differences above](phases/00-scope-and-adr/summary.md) | Complete | [summary](phases/00-scope-and-adr/summary.md) |
+| 01 | The adapter: the manual CI job and the live-server checks first, then package, connect, the five methods, answer and error mapping, unit specs | Not started | [checklist](phases/01-the-adapter/checklist.md) |
+| 02 | Transactions and the engine contract suite on both engines; the `test-server` target, run by Phase 01's manual CI job | Not started | — |
 | 03 | Consumers: graph and document store options, data store `--engine typedb`, acceptance against a server | Not started | — |
 | 04 | Release and docs: publishable list, README, guide sections, known limitations, ADR-002 amendment | Not started | — |
 
@@ -328,14 +328,16 @@ This is a forward plan. Each phase's checklist is written when that phase starts
 them, TypeDB's messages and behavior for: a duplicate `@key`, a missing mandatory key, deleting a role player,
 re-defining an unchanged schema, a commit conflict, a transaction timeout. Check that the graph and document
 store schemas and every query their repositories send are accepted by TypeDB unchanged. Write the ADR.
+*Closed 2026-12-12 without the live runs: no server could be reached there, and the founder moved them to 01.*
 
-**01 — The adapter.** Scaffold the library with the Nx generator. `TypeDBServerEngine.connect`, the five
+**01 — The adapter.** First, the manual CI workflow with a TypeDB `3.10.4` service container, and the seven
+live-server checks run in it (moved from 00). Then scaffold the library with the Nx generator. `TypeDBServerEngine.connect`, the five
 methods outside a transaction, the cell class, value rendering, error mapping, `close` that never deletes.
 Unit specs on a stubbed driver. No live server needed to pass `test`.
 
 **02 — Transactions and the contract suite.** `transaction(work)` on one write transaction. Lift the node-host
 guarantee specs into `describeEnginePort`; run them on `SqliteEngine` always and on the adapter under
-`TYPEDB_URL`. Add `test-server` and the manual CI workflow with a TypeDB service container.
+`TYPEDB_URL`. Add `test-server`, run by Phase 01's manual CI workflow.
 
 **03 — Consumers.** Graph store runtime module and data store take the server engine; document store takes it
 with search, compaction and vacuum refused by name (or as question 7 decides). Run the graph store's acceptance
@@ -353,6 +355,9 @@ snapshot) each need their own answer. This phase amends ADR-011 and would likely
 ## Deferred
 
 Anything a phase defers is recorded here, not only in a commit message.
+
+- **Phase 00's seven live-server checks** (founder, 2026-12-12). No TypeDB server could be reached where Phase 00 ran;
+  they are the first items of [Phase 01's checklist](phases/01-the-adapter/checklist.md).
 
 - **The CLI, the engine host and the Workbench on a server** (founder, 2026-12-12, ADR-019 D8). A feature of its own if
   wanted: an async engine seam in `@typedblite/session`, and answers for the debugger's recordings and `schema.get`.

@@ -1,6 +1,6 @@
 ---
 kind: checklist
-status: in-progress
+status: complete
 feature: typedb-server-adapter
 phase: 00-scope-and-adr
 ---
@@ -17,6 +17,8 @@ the behavior the adapter depends on, and leave Phase 01 nothing to decide. This 
 
 - [~] ~~Cut `feat/typedb-server-adapter` from `main`, and `phase/typedb-server-adapter/00-scope-and-adr` from it~~:
       the work is on `claude/project-thread-4og4py` until the founder says to push the feature and phase branches.
+- [~] ~~Build, typecheck and test green; conformance not regressed~~: this phase changed documents only.
+- [~] ~~Merge the phase branch into the feature branch~~: no phase branch was cut (see above).
 
 ## Findings (read, not run)
 
@@ -35,16 +37,18 @@ the behavior the adapter depends on, and leave Phase 01 nothing to decide. This 
 
 ## Measurements (need a live TypeDB 3.10.4)
 
-No TypeDB server was reachable where this phase ran (no Docker daemon). Each row is in ADR-019,
+No TypeDB server was reachable where this phase ran: no Docker daemon, and TypeDB's download host is not allowed
+there. The founder moved all seven to Phase 01 on 2026-12-12; they open
+[Phase 01's checklist](../01-the-adapter/checklist.md). Each row is in ADR-019,
 [Checks left for a live server](../../../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md#checks-left-for-a-live-server).
 
-- [ ] Error code and message: duplicate `@key`, missing key, two keys on one instance
-- [ ] Lifting `answerCountLimit`, and what a truncated answer carries
-- [ ] `commit: true` on `/v1/query`, for a read and for a write that fails at commit
-- [ ] Commit conflict between two write transactions
-- [ ] A transaction past its timeout
-- [ ] The graph and document store schemas and repository queries, unchanged
-- [ ] Re-defining the store schemas on reopen
+- [~] ~~Error code and message: duplicate `@key`, missing key, two keys on one instance~~: moved to Phase 01
+- [~] ~~Lifting `answerCountLimit`, and what a truncated answer carries~~: moved to Phase 01
+- [~] ~~`commit: true` on `/v1/query`, for a read and for a write that fails at commit~~: moved to Phase 01
+- [~] ~~Commit conflict between two write transactions~~: moved to Phase 01
+- [~] ~~A transaction past its timeout~~: moved to Phase 01
+- [~] ~~The graph and document store schemas and repository queries, unchanged~~: moved to Phase 01
+- [~] ~~Re-defining the store schemas on reopen~~: moved to Phase 01
 
 ## Decisions
 
@@ -58,5 +62,5 @@ No TypeDB server was reachable where this phase ran (no Docker daemon). Each row
       and accepted (2026-12-12)
 - [x] The feature document updated: status, Phase Plan, open questions point at ADR-019
 - [x] ADR-019 accepted, and the feature document's open questions marked answered
-- [ ] `summary.md`
-- [ ] The Phase Plan row reads `Complete` with a link to the summary
+- [x] [`summary.md`](summary.md)
+- [x] The Phase Plan row reads `Complete` with a link to the summary
