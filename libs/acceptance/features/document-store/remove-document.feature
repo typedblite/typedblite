@@ -1,9 +1,16 @@
 Feature: Remove a document
+  @change-log
   Scenario: A removed document can no longer be read or found
     Given Martha has added the document "adr-001" titled "Storage engine" with the body "SQLite keeps every revision."
     When Martha removes the document "adr-001"
     Then there is no document "adr-001"
     And a search for the text "revision" finds no documents
+
+  @typedb-server
+  Scenario: On a TypeDB server, a removed document can no longer be read
+    Given Martha has added the document "adr-001" titled "Storage engine" with the body "SQLite keeps every revision."
+    When Martha removes the document "adr-001"
+    Then there is no document "adr-001"
 
   Scenario: Other documents are left alone
     Given Martha has added the document "adr-001"
