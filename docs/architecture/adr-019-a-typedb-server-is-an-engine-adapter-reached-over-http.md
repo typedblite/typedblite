@@ -12,7 +12,9 @@ extends: [adr-002]
   [TypeDB server adapter](../planning/typedb-server-adapter/typedb-server-adapter.feature.md) feature. D1 to D9 answer
   the feature's open questions 1 to 9 in order; D10 and D11 follow from Phase 00's findings. D8 is the founder's
   answer, and the founder accepted the others as written, both on 2026-12-12. The live-server checks below moved
-  to Phase 01 (founder, 2026-12-12); none of them changes a decision.
+  to Phase 01 (founder, 2026-12-12) and ran there on 2026-12-13 against TypeDB 3.10.4. None changes a decision;
+  three correct a detail (D2's `bigint`, D10's `null`, the document store schema), and one adds a consequence
+  (concurrent duplicate keys).
 - **Date:** 2026-12-12
 - **Decision owners:** Founder; TypeDBLite maintainers
 - **Extends:** [ADR-002](adr-002-typeql-engine-as-a-port.md): its port gains its first network adapter, and its
@@ -158,6 +160,11 @@ The adapter never rewrites TypeDB's message to look like TypeDBLite's.
 
 - 🔴 **A store on a server can refuse what a local store accepts**: a missing key, `@card`, `@range`, `@values`,
   wrong-typed role players. That is the stricter engine being right, and the guide says so.
+- 🔴 **A `@key` is not unique across concurrent writes on a server.** Measured in Phase 01: two write
+  transactions that insert the same key value both commit, and the database then holds two owners of it. Locally,
+  TypeDBLite serializes transactions, so the second is refused. A store that relies on `@key` for uniqueness (both
+  stores do, for their ids) can be given a duplicate by two writers racing on one server. Phase 02's contract suite
+  records it; how the stores answer it is Phase 03's.
 - 🔴 **Deleting a role player behaves differently** (finding 5). A store that relies on the local refusal loses it
   on a server.
 - **No replication, change stream or full-text search on a server.** A server is itself the shared store.
@@ -170,15 +177,25 @@ No TypeDB server could be reached where Phase 00 ran, so the founder moved these
 brings forward D6's manual CI job (TypeDB `3.10.4` as a service container) and runs them there before the adapter is
 written; each result goes into Phase 01's checklist.
 
-| Check | Changes |
-| ----- | ------- |
-| TypeDB's exact error code and message for a duplicate `@key`, a missing key, two keys on one instance | D11's detector |
-| How to lift `answerCountLimit` (a large number, or `null`) and what a truncated answer carries | D10 |
-| What `commit: true` on `/v1/query` does for a read and for a write that fails at commit | The one-shot path |
-| A commit conflict between two write transactions: its status and code | The error mapping |
-| A transaction past `transactionTimeoutMillis`: its status and code | The error mapping |
-| The graph and document store schemas, and every query their repositories send, accepted unchanged | Phase 03 scope |
-| Re-defining the store schemas on reopen is accepted (expected from finding 6) | `openSchemaDatabase` on a server |
+| Check | Changes | Result (TypeDB 3.10.4, Phase 01, 2026-12-13) |
+| ----- | ------- | ------------------------------------------- |
+| TypeDB's exact error code and message for a duplicate `@key`, a missing key, two keys on one instance | D11's detector | Duplicate: 400 `CNT9` at the query, "[CNT9] Constraint '@unique' has been violated: there is a conflict for value …"; `isUniqueConstraintViolation` already matches it. Missing or two keys: 400 `CNT5` `@card(1..1)` at commit. A failed query closes its transaction. |
+| How to lift `answerCountLimit` (a large number, or `null`) and what a truncated answer carries | D10 | A number lifts it (`Number.MAX_SAFE_INTEGER` works); `null` does **not**. A cut answer is HTTP 206 with a `warning` "… results limit (10000) exceeded …"; writes are cut at 50 rows. |
+| What `commit: true` on `/v1/query` does for a read and for a write that fails at commit | The one-shot path | A read answers normally. A write failing at commit answers 400 `CNT5` and keeps nothing. |
+| A commit conflict between two write transactions: its status and code | The error mapping | 400 `STC2` "isolation conflict". 🔴 Two transactions inserting the same `@key` value both commit. |
+| A transaction past `transactionTimeoutMillis`: its status and code | The error mapping | 404 `TSV12` "no open transaction", the same as an unknown transaction id; nothing kept. |
+| The graph and document store schemas, and every query their repositories send, accepted unchanged | Phase 03 scope | The graph store, yes. The document store needs `@card(0..)` on `doc-tag`, `doc-facet` and `node-facet`: TypeDB's `owns` defaults to `@card(0..1)`. |
+| Re-defining the store schemas on reopen is accepted (expected from finding 6) | `openSchemaDatabase` on a server | Accepted, with data stored. |
+
+The full results, and the value text the cells render, are in
+[Phase 01's checklist](../planning/typedb-server-adapter/phases/01-the-adapter/checklist.md). Two corrections from
+the same runs:
+
+- **D2.** `@typedb/driver-http` 3.10.0 parses answers with `Response.json()`, so an integer past 2^53 arrives as a
+  different number; it does not answer `bigint`. The adapter refuses an integer it cannot hold exactly. Whether to
+  replace the driver with our own client (D2's one file) is left to Phase 02.
+- **D10.** The adapter passes `Number.MAX_SAFE_INTEGER`, not `null`, and also treats HTTP 206 or a `warning` that
+  says answers were cut as the truncation.
 
 ## References
 
