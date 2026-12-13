@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/language",
   "description": "TypeQLite grammar, AST, language services and SQLite generator",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "MPL-2.0",
   "keywords": [
     "typedblite",
