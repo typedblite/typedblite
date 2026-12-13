@@ -570,16 +570,23 @@ async function valueShapes() {
      $k isa holder, has s "other";
      $r isa pairing, links (left: $h, right: $k);`,
   );
-  // The forms whose text could differ between the engines: whole doubles, zero fractions, offsets and UTC.
-  await oneShot(
-    db,
-    'write',
-    `insert $e isa holder, has s "edges", has d 2.0, has d 1e3, has d -0.25, has dec 0.000dec, has dec -7dec,
-      has dtm 2026-12-13T10:11:12, has dtm 2026-12-13T10:11:12.100, has dtz 2026-12-13T10:11:12.5+01:00,
-      has dtz 2026-12-13T10:11:12Z, has dur PT0S, has dur P2W;`,
-  );
+  // The forms whose text could differ between the engines: whole doubles, zero fractions, offsets and UTC. One insert per
+  // value, so a literal the server refuses shows up on its own instead of losing the rest.
+  const edgeInserts = {};
+  await oneShot(db, 'write', 'insert $e isa holder, has s "edges";');
+  for (const [attribute, literal] of [
+    ['d', '2.0'], ['d', '1000.0'], ['d', '-0.25'], ['d', '1e3'],
+    ['dec', '0.000dec'], ['dec', '-7.0dec'], ['dec', '-7dec'], ['dec', '100dec'],
+    ['dtm', '2026-12-13T10:11:12'], ['dtm', '2026-12-13T10:11:12.100'], ['dtm', '2026-12-13T10:11'],
+    ['dtz', '2026-12-13T10:11:12.5+01:00'], ['dtz', '2026-12-13T10:11:12Z'], ['dtz', '2026-12-13T10:11:12-05:30'],
+    ['dur', 'PT0S'], ['dur', 'P2W'], ['dur', 'PT1.5S'],
+  ]) {
+    const result = await oneShot(db, 'write', `match $e isa holder, has s "edges"; insert $e has ${attribute} ${literal};`);
+    edgeInserts[`${attribute} ${literal}`] = result.status === 200 ? 'ok' : (result.body?.code ?? result.status);
+  }
   const out = {};
   const raw = async (query, extra) => (await oneShot(db, 'read', query, extra)).body;
+  out.edgeInserts = edgeInserts;
   out.edgeValues = {};
   for (const attribute of ['d', 'dec', 'dtm', 'dtz', 'dur']) {
     const body = await raw(`match $e isa holder, has s "edges", has ${attribute} $v; select $v;`);
@@ -592,7 +599,7 @@ async function valueShapes() {
   out.types = await raw('match $t sub holder; select $t;');
   out.reduce = await raw('match $h isa holder; reduce $c = count;');
   out.valueVariables = await raw('match $h isa holder, has i $i; let $j = $i + 1; select $j;');
-  out.fetch = await raw('match $h isa holder, has s "text"; fetch { "s": $h.s, "i": $h.i, "dtz": $h.dtz };');
+  out.fetch = await raw('match $h isa holder, has s "text"; fetch { "s": $h.s, "i": $h.i, "dtz": [$h.dtz], "dec": [$h.dec] };');
   const iid = out.entityAndRelation?.answers?.[0]?.data?.h?.iid;
   out.iidRoundTrip = iid ? await raw(`match $x iid ${iid}; select $x;`) : 'no iid answered';
   out.writeAnswer = summary(await oneShot(db, 'write', 'insert $h isa holder, has s "written";'));
