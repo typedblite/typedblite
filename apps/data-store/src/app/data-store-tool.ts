@@ -11,6 +11,7 @@ import { NestFactory } from '@nestjs/core';
 import {
   DataStoreRuntimeModule,
   type DataStoreRuntimeOptions,
+  type DataStoreServerOptions,
 } from './data-store-runtime.module.js';
 import type { ProjectMarker } from '@devx-micro/project-marker';
 
@@ -125,14 +126,59 @@ export async function resolveProject(
 export const runtimeOptionsFor = (
   project: DataStoreProject | undefined,
   marker: ProjectMarker = markerFor(),
-): DataStoreRuntimeOptions =>
-  project
-    ? {
-        documents: { storagePath: marker.appStatePathOf(project.root, 'document-store') },
-        graphs: { storagePath: marker.appStatePathOf(project.root, 'graph-store') },
-        docIngest: { root: project.root, namespace: project.namespace },
-      }
-    : {};
+  environment: NodeJS.ProcessEnv = process.env,
+): DataStoreRuntimeOptions => {
+  if (!project) return {};
+  const server = serverFromEnvironment(environment);
+  return {
+    documents: { storagePath: marker.appStatePathOf(project.root, 'document-store') },
+    graphs: { storagePath: marker.appStatePathOf(project.root, 'graph-store') },
+    docIngest: { root: project.root, namespace: project.namespace },
+    ...(server ? { server } : {}),
+  };
+};
+
+/** The engine asked for is unknown, or the server it needs is not named: a mistake in the configuration, reported plainly. */
+export class EngineChoiceError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = 'EngineChoiceError';
+  }
+}
+
+/** The variables `DATA_STORE_ENGINE=typedb` needs, in the order a message names them. */
+const SERVER_VARIABLES = ['TYPEDB_URL', 'TYPEDB_DATABASE', 'TYPEDB_USERNAME', 'TYPEDB_PASSWORD'] as const;
+
+/**
+ * The TypeDB server to keep the stores on, from `DATA_STORE_ENGINE` (or `--engine`): `typedblite`, the default, keeps
+ * them in files beneath the project; `typedb` keeps both on the server that `TYPEDB_URL`, `TYPEDB_DATABASE`,
+ * `TYPEDB_USERNAME` and `TYPEDB_PASSWORD` name (ADR-019, Phase 03).
+ *
+ * @throws for any other engine, and for `typedb` with a variable missing, naming each one. The password's value never
+ * appears in a message.
+ */
+export function serverFromEnvironment(
+  environment: NodeJS.ProcessEnv = process.env,
+): DataStoreServerOptions | undefined {
+  const engine = environment['DATA_STORE_ENGINE'] || 'typedblite';
+  if (engine === 'typedblite') return undefined;
+  if (engine !== 'typedb') {
+    throw new EngineChoiceError(`DATA_STORE_ENGINE is '${engine}': it takes 'typedblite' (the default) or 'typedb'.`);
+  }
+  const missing = SERVER_VARIABLES.filter((name) => !environment[name]);
+  if (missing.length > 0) {
+    throw new EngineChoiceError(
+      `DATA_STORE_ENGINE is 'typedb', which keeps the stores on a TypeDB server, but ${missing.join(', ')} ` +
+        `${missing.length === 1 ? 'is' : 'are'} not set. It needs ${SERVER_VARIABLES.join(', ')}.`,
+    );
+  }
+  return {
+    address: environment['TYPEDB_URL'] as string,
+    database: environment['TYPEDB_DATABASE'] as string,
+    username: environment['TYPEDB_USERNAME'] as string,
+    password: environment['TYPEDB_PASSWORD'] as string,
+  };
+}
 
 /**
  * The operation list a transport should expose.

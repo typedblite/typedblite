@@ -26,6 +26,7 @@ function run(args: string[], cwd: string, stdin = ''): Promise<{ code: number | 
   return new Promise((resolve) => {
     const env = { ...process.env };
     delete env['DATA_STORE_ROOT'];
+    for (const name of ['DATA_STORE_ENGINE', 'TYPEDB_URL', 'TYPEDB_DATABASE', 'TYPEDB_USERNAME', 'TYPEDB_PASSWORD']) delete env[name];
     const child = spawn(process.execPath, [BIN, ...args], { cwd, env });
     let stdout = '';
     let stderr = '';
@@ -69,5 +70,29 @@ describe('--root', () => {
     expect(missing.stderr).toContain('--root needs a directory');
     const operation = await run(['graph.get', '--graph-id', 'g', '--root', elsewhere], elsewhere);
     expect(operation.stderr + operation.stdout).not.toContain('--root needs');
+  }, 60_000);
+});
+
+/** `--engine <name>` after a long-lived mode is `DATA_STORE_ENGINE`, for the same reason as `--root` (ADR-019, Phase 03). */
+describe('--engine', () => {
+  it('chooses the engine, and an engine it does not know is refused by name', async () => {
+    const project = await marked('engine');
+    const { code, stderr } = await run(['--sidecar', '--root', project, '--engine', 'postgres'], project);
+    expect(code).not.toBe(0);
+    expect(stderr).toContain("DATA_STORE_ENGINE is 'postgres'");
+  }, 60_000);
+
+  it('names each server variable typedb needs when they are missing', async () => {
+    const project = await marked('engine');
+    const { code, stderr } = await run(['--sidecar', '--root', project, '--engine', 'typedb'], project);
+    expect(code).not.toBe(0);
+    expect(stderr).toContain('TYPEDB_URL, TYPEDB_DATABASE, TYPEDB_USERNAME, TYPEDB_PASSWORD are not set');
+  }, 60_000);
+
+  it('is refused without a name', async () => {
+    const project = await marked('engine');
+    const { code, stderr } = await run(['--sidecar', '--engine'], project);
+    expect(code).toBe(2);
+    expect(stderr).toContain('--engine needs a name');
   }, 60_000);
 });
