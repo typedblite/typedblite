@@ -3,9 +3,13 @@
 TypeDBLite's **engine adapter for a TypeDB 3.x server**: the engine port `@typedblite/node-host`'s database handle
 takes, reached over TypeDB's HTTP API with its own small client over `fetch` (ADR-019).
 
-> **Not published yet.** This package is being built in the
-> [TypeDB server adapter](../../docs/planning/typedb-server-adapter/typedb-server-adapter.feature.md) feature. It is
-> `private` until that feature's Phase 04 adds it to the release, with its guide section and known limitations.
+```bash
+npm install @typedblite/node-host @typedblite/typedb-server
+```
+
+Node 22.16 or later, tested against TypeDB 3.10.4. The guide is
+[On a TypeDB server](../../docs/guides/embedding-the-runtime.md#on-a-typedb-server); what differs from a local store is
+also in [Known limitations](../../docs/guides/known-limitations.md#on-a-typedb-server).
 
 ```ts
 import { TypeDBLiteDatabase, requiredRowString } from '@typedblite/node-host';
@@ -65,11 +69,14 @@ await database.close(); // the database stays on the server
 
 ## Differences from a local store
 
-Measured against TypeDB 3.10.4 (Phase 01; the full list goes into the guide in Phase 04):
+Measured against TypeDB 3.10.4; the full list is in the
+[guide](../../docs/guides/embedding-the-runtime.md#what-differs-from-a-local-store):
 
+- 🔴 **One writer per database.** One engine runs its writes one at a time, so a duplicate `@key` is refused within a
+  process; two processes writing to one database can both commit the same key.
 - An `owns` without a cardinality is `@card(0..1)` on TypeDB: a second value fails at commit.
-- Two writers that insert the same `@key` value at the same time can both commit.
 - A `fetch`'s documents come back as TypeDB gives them (`"12.3dec"`, nanoseconds, UTC as `+00:00`).
+- No change log, so no replication, change stream or full-text search.
 
 ## Testing
 

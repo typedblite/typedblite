@@ -12,7 +12,8 @@ to read about them before you upgrade.
 ## The packages are versioned together
 
 `@typedblite/runtime`, `@typedblite/language`, `@typedblite/content-revision`, `@typedblite/session`,
-`@typedblite/node-host` and the `typedblite` CLI are released together, at one version number, and each depends on the others at exactly that version. Install
+`@typedblite/node-host`, `@typedblite/typedb-server`, the document and graph stores, the documentation ingest,
+`@typedblite/data-store` and the `typedblite` CLI are released together, at one version number, and each depends on the others at exactly that version. Install
 them at the same version. The VS Code extension and the Theme Bridge, on their marketplaces, are released with them at the same version: they are one bundle.
 
 ## Semantic Versioning, before and after 1.0
@@ -88,6 +89,9 @@ changes it says so in the changelog.
 
 - **Node.js 22.16 or later**, the `engines` range of every package. See [Known
   limitations](known-limitations.md#platforms-and-requirements) for why. Raising it is breaking.
+- **TypeDB 3.10.4**, for `@typedblite/typedb-server`: the server version it is tested against, the same one the
+  conformance survey uses. Raising it moves the conformance oracle and the live-server tests together
+  ([ADR-019](../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md) D9).
 - **SQLite WASM**, for the browser build, is an optional peer dependency: `@sqlite.org/sqlite-wasm`. Its
   range names only the SQLite versions TypeDBLite has been tested with. Today that is any build of 3.54.1:
   `>=3.54.1-build1 <3.54.2`. Every version of that package has a `-buildN` suffix, which semver treats as a

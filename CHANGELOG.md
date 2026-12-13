@@ -7,6 +7,14 @@ change needs a major version. Every breaking change is listed here.
 
 ## [Unreleased]
 
+### Added
+- **`@typedblite/typedb-server`, an engine for a TypeDB 3.x server** ([ADR-019](docs/architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)), published for the first time. `TypeDBServerEngine.connect` gives `@typedblite/node-host`'s `TypeDBLiteDatabase` an engine that keeps the data on a server, over TypeDB's HTTP API: the same TypeQLite, row readers and callback transactions, with exact integers, every request bounded by a timeout, one write at a time per engine, and every read whole (TypeDB's 10,000-answer default is lifted, and a cut answer throws). Tested against TypeDB 3.10.4. See [On a TypeDB server](docs/guides/embedding-the-runtime.md#on-a-typedb-server).
+- **The data store on a TypeDB server**: `DATA_STORE_ENGINE=typedb`, or `--engine typedb` after `--sidecar`, `--mcp` or `--repl`, keeps both stores in one database on a server named by `TYPEDB_URL`, `TYPEDB_DATABASE`, `TYPEDB_USERNAME` and `TYPEDB_PASSWORD`. Run one writer per database.
+- **The document store runs on an engine without a change log.** Its runtime module takes an `engine`; with a TypeDB server, `search` and `compact` are refused by name (`operation-unavailable`), and everything else works as usual.
+
+### Fixed
+- **The stores own repeated attributes with `@card(0..)`** (`node-facet`, `doc-facet`, `doc-tag`), which TypeDB needs to hold more than one value. Stores written before reopen unchanged.
+
 ## [1.0.0] - 2026-12-04
 
 The first 1.0 release, and the feature-complete Workbench. The libraries, the CLI, the VS Code extension and the Theme Bridge are
