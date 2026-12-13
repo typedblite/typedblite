@@ -106,21 +106,39 @@ with the decision it changes. Record the result here and in the ADR.
 
 From the feature document's Phase Intent for 01. Transactions and the contract suite are Phase 02.
 
-- [ ] Scaffold `libs/typedb-server` (`@typedblite/typedb-server`, Nx project `typedblite-typedb-server`) by hand,
+- [x] Scaffold `libs/typedb-server` (`@typedblite/typedb-server`, Nx project `typedblite-typedb-server`) by hand,
       mirroring `libs/node-host`. `nx g @nx/js:library` failed here (it installs `@nx/vitest` into a temporary
       directory that has no `vite`) and would also have added the package to the release group, which is Phase 04's.
-      Not in `tools/publishable.mjs` or the release group until Phase 04.
-- [ ] `@typedb/driver-http` pinned to exactly `3.10.0`, reached only through an internal `TypeDbClient` (D2)
-- [ ] `TypeDBServerEngine.connect({ address, database, username, password, createDatabase })`: checks the server
-      and the database; creates it only on `'if-missing'`; `'never'` is the default and refuses a missing one (D4)
-- [ ] `define`, `execute` and `query` outside a transaction, one-shot, with `answerCountLimit` lifted on every call;
-      a `warning` that says the answer was cut throws (D10); other warnings become Warning-severity diagnostics (D5)
-- [ ] `persist` does nothing; `close` signs out and never deletes the database
-- [ ] The adapter's cell: `asString`, `asInteger`, `asDouble`, the `is*` tests, `type`, `label`, `iidHex`, `iid`
-      (throws), `toString`, with values rendered to TypeDBLite's text per the table above (D3)
-- [ ] Errors thrown with a diagnostic attached: `TQL…` as `parseFailed`, anything else `typedb.<code>`, source
-      `typedb`, no credentials in any message (D5)
-- [ ] Facts `wrote` and `projected` with `source: 'typedb'` (D5)
-- [ ] Unit specs on a stubbed client, a golden spec of the value table above, and a public-api spec; `test` needs no
-      server
-- [ ] `isUniqueConstraintViolation` gets a spec with TypeDB's own message (D11)
+      🔴 The package is `private: true`, depends on the workspace packages by `"*"` (what `check-packages` asks of
+      an unpublished one), and is not in `tools/publishable.mjs` or the release group: Phase 04 changes all three.
+- [x] `@typedb/driver-http` pinned to exactly `3.10.0`, reached only through an internal `TypeDbClient`
+      (`src/typedb-client.ts`, D2). The client never throws: a refusal, a server it cannot reach, and an answer that
+      is not TypeDB's JSON (the driver throws a `SyntaxError` or the raw `Response` for those) are all failures.
+- [x] `TypeDBServerEngine.connect({ address, database, username, password, createDatabase })`: signs in by asking
+      the version, checks the database, creates it only on `'if-missing'`; `'never'` is the default and refuses a
+      missing one with `typedb.database-missing` (D4)
+- [x] `define`, `execute` and `query` outside a transaction, one-shot, with `answerCountLimit` set to
+      `Number.MAX_SAFE_INTEGER` on every call; a `warning` that says the answer was cut throws
+      `typedb.answer-truncated` (D10); any other warning becomes a Warning-severity diagnostic (D5)
+- [x] `persist` does nothing; `close` refuses later calls and never deletes the database (the driver has no sign-out
+      to call)
+- [x] The adapter's cell, `TypeDBServerCell`: `asString`, `asInteger`, `asDouble`, the `is*` tests, `type`, `label`,
+      `iidHex`, `iid` (throws), `toString` (`entity:<type>:<iid>` for a thing), with values rendered to TypeDBLite's
+      text per the table above (D3). An attribute's `iidHex` throws: TypeDB's answers do not carry it.
+- [x] Errors thrown with a diagnostic attached: `TQL…` as `parseFailed`, anything else `typedb.<code>`
+      (`typedb.unreachable`, `typedb.unreadable`, or the HTTP status when TypeDB gave no code), source `typedb`, no
+      credentials in any message (D5)
+- [x] Facts `wrote` and `projected` with `source: 'typedb'` (D5); a `fetch`'s documents passed through
+- [x] Unit specs on a stubbed client and a stubbed `fetch`, a golden spec of the value table above, and a
+      public-api spec; `test` needs no server. 70 specs, 98.7% of statements.
+- [x] `isUniqueConstraintViolation` gets a spec with TypeDB's own message (D11), in `node-host`
+- [x] A README for the package, saying it is not published yet
+
+### Left for later phases
+
+- Transactions (`transaction(work)` over `/v1/transactions`), the engine contract suite on both engines, and the
+  `test-server` target: Phase 02. A failed query closes TypeDB's transaction, and a timed-out one answers like an
+  unknown id (`TSV12`), so Phase 02 maps both.
+- Whether to keep the driver (integers past 2^53, no timeout): Phase 02, recorded in the feature's Deferred.
+- The temporary `push` trigger used to run the workflow from this branch was dropped before review: a
+  `workflow_dispatch` workflow can be dispatched only once it is on the default branch.
