@@ -19,6 +19,14 @@ interface Call {
   readonly answerCountLimit: number;
 }
 
+/** What a stub transaction was asked, in order: `open:write`, `query:<text>`, `commit`, `close`. */
+interface StubTransaction {
+  readonly id: string;
+  readonly database: string;
+  readonly timeout: number | undefined;
+  readonly steps: string[];
+}
+
 /** A client that answers from a script, and records what it was asked. Never a network. */
 class StubClient implements TypeDbClient {
   readonly calls: Call[] = [];
@@ -28,6 +36,11 @@ class StubClient implements TypeDbClient {
     ok: { distribution: 'TypeDB CE', version: '3.10.4' },
   };
   answers: Array<TypeDbResult<TypeDbAnswer>> = [];
+  readonly transactions: StubTransaction[] = [];
+  /** Scripted answers to queries in a transaction, in order; an empty answer when none is left. */
+  transactionAnswers: Array<TypeDbResult<TypeDbAnswer>> = [];
+  commitAnswer: TypeDbResult<null> = { ok: null };
+  openAnswer: TypeDbResult<string> | undefined;
 
   async version() {
     return this.versionAnswer;
@@ -47,7 +60,40 @@ class StubClient implements TypeDbClient {
     this.calls.push({ database, kind, query, answerCountLimit: options.answerCountLimit });
     return this.answers.shift() ?? { ok: { answerType: 'ok' as const, answers: null, warning: null } };
   }
+
+  async openTransaction(database: string, kind: TypeDbTransactionKind, options: { transactionTimeoutMillis?: number }) {
+    if (this.openAnswer) return this.openAnswer;
+    const id = `tx-${this.transactions.length + 1}`;
+    this.transactions.push({ id, database, timeout: options.transactionTimeoutMillis, steps: [`open:${kind}`] });
+    return { ok: id };
+  }
+
+  async query(transactionId: string, query: string, options: { answerCountLimit: number }) {
+    this.transaction(transactionId).steps.push(`query:${query}`);
+    expect(options.answerCountLimit).toBe(ANSWER_COUNT_LIMIT);
+    return this.transactionAnswers.shift() ?? { ok: { answerType: 'ok' as const, answers: null, warning: null } };
+  }
+
+  async commit(transactionId: string) {
+    this.transaction(transactionId).steps.push('commit');
+    return this.commitAnswer;
+  }
+
+  async close(transactionId: string): Promise<TypeDbResult<null>> {
+    this.transaction(transactionId).steps.push('close');
+    return { failure: { status: 404, code: 'TSV12', message: '[TSV12] Operation failed: no open transaction.' } };
+  }
+
+  private transaction(id: string): StubTransaction {
+    const found = this.transactions.find((transaction) => transaction.id === id);
+    if (!found) throw new Error(`no stub transaction ${id}`);
+    return found;
+  }
 }
+
+const TSV12: TypeDbResult<never> = {
+  failure: { status: 404, code: 'TSV12', message: '[TSV12] Operation failed: no open transaction.' },
+};
 
 const OPTIONS = { address: 'http://typedb:8000', database: 'app', username: 'admin', password: 'secret-password' };
 
@@ -251,16 +297,218 @@ describe('behind TypeDBLiteDatabase', () => {
     await db.close();
   });
 
-  it('is refused a transaction until Phase 02 gives it one, and runs none of the work', async () => {
+  it('runs the handle’s transaction on one TypeDB write transaction', async () => {
     const client = new StubClient();
     const db = await TypeDBLiteDatabase.open({ name: 'app', engine: await connectWith(client, OPTIONS) });
-    let ran = false;
+    const result = await db.transaction(async (tx) => {
+      await tx.execute('insert $p isa person;');
+      await tx.query('match $p isa person; select $p;');
+      return 'done';
+    });
+    expect(result).toBe('done');
+    expect(client.transactions.map((t) => t.steps)).toEqual([
+      ['open:write', 'query:insert $p isa person;', 'query:match $p isa person; select $p;', 'commit'],
+    ]);
+    expect(client.calls).toEqual([]);
+    expect(new TransactionsNotSupportedError('x')).toBeInstanceOf(Error);
+    await db.close();
+  });
+});
+
+describe('transactions', () => {
+  it('commits when the work resolves, passing the timeout it was given', async () => {
+    const client = new StubClient();
+    const engine = await connectWith(client, { ...OPTIONS, transactionTimeoutMs: 1500 });
+    const answer = await engine.transaction(async () => {
+      await engine.execute('insert $p isa person;');
+      return 7;
+    });
+    expect(answer).toBe(7);
+    expect(client.transactions).toEqual([
+      { id: 'tx-1', database: 'app', timeout: 1500, steps: ['open:write', 'query:insert $p isa person;', 'commit'] },
+    ]);
+  });
+
+  it('answers a read in the transaction with rows, and a write with the wrote fact', async () => {
+    const client = new StubClient();
+    client.transactionAnswers.push(
+      { ok: { answerType: 'conceptRows', queryType: 'write', answers: [{ data: {} }], warning: null } },
+      rows({ n: { kind: 'value', value: 'Ada', valueType: 'string' } }),
+    );
+    const engine = await connectWith(client, OPTIONS);
+    await engine.transaction(async () => {
+      expect((await engine.execute('insert $p isa person;')).diagnostics[0]).toMatchObject({ code: DiagnosticCode.wrote });
+      const read = await engine.query('match let $n = "Ada"; select $n;');
+      expect(read.rows[0]?.['n']?.asString()).toBe('Ada');
+      expect(read.diagnostics[0]).toMatchObject({ code: DiagnosticCode.projected });
+    });
+  });
+
+  it('🔴 closes the transaction unsaved when the work throws, and rethrows the same error', async () => {
+    const client = new StubClient();
+    const engine = await connectWith(client, OPTIONS);
+    const boom = new Error('boom');
     await expect(
-      db.transaction(async () => {
+      engine.transaction(async () => {
+        await engine.execute('insert $p isa person;');
+        throw boom;
+      }),
+    ).rejects.toBe(boom);
+    expect(client.transactions[0]?.steps).toEqual(['open:write', 'query:insert $p isa person;', 'close']);
+  });
+
+  it('🔴 throws TypeDB’s refusal at commit, and keeps nothing (D11)', async () => {
+    const client = new StubClient();
+    client.commitAnswer = {
+      failure: { status: 400, code: 'CNT5', message: "[CNT5] Constraint '@card(1..1)' has been violated: found 0 instances." },
+    };
+    const engine = await connectWith(client, OPTIONS);
+    const error = await caught(() => engine.transaction(async () => engine.execute('insert $p isa person;')));
+    expect(error.message).toContain('@card(1..1)');
+    expect(diagnosticOf(error)?.code).toBe('typedb.CNT5');
+    expect(client.transactions[0]?.steps).toEqual(['open:write', 'query:insert $p isa person;', 'commit', 'close']);
+  });
+
+  it('🔴 refuses every later statement once one was refused, since TypeDB closed the transaction', async () => {
+    const client = new StubClient();
+    client.transactionAnswers.push({
+      failure: { status: 400, code: 'CNT9', message: "[CNT9] Constraint '@unique' has been violated." },
+    });
+    const engine = await connectWith(client, OPTIONS);
+    const error = await caught(() =>
+      engine.transaction(async () => {
+        await engine.execute('insert $p isa person, has id "a";').catch(() => undefined);
+        await engine.execute('insert $p isa person, has id "b";');
+      }),
+    );
+    expect(diagnosticOf(error)?.code).toBe(TypeDBServerDiagnosticCode.transactionFailed);
+    expect(error.message).toContain("Constraint '@unique' has been violated");
+    expect(diagnosticOf((error as Error & { cause?: unknown }).cause)?.code).toBe('typedb.CNT9');
+    // The second statement never reached the server, and nothing was committed.
+    expect(client.transactions[0]?.steps).toEqual(['open:write', 'query:insert $p isa person, has id "a";', 'close']);
+  });
+
+  it('🔴 never reports committed a work that caught a refusal and resolved', async () => {
+    const client = new StubClient();
+    client.transactionAnswers.push({ failure: { status: 400, code: 'CNT9', message: '[CNT9] duplicate' } });
+    const engine = await connectWith(client, OPTIONS);
+    const error = await caught(() =>
+      engine.transaction(async () => {
+        await engine.execute('insert $p isa person;').catch(() => undefined);
+        return 'resolved anyway';
+      }),
+    );
+    expect(diagnosticOf(error)?.code).toBe(TypeDBServerDiagnosticCode.transactionFailed);
+    expect(client.transactions[0]?.steps).not.toContain('commit');
+  });
+
+  it('reports a transaction past its timeout as expired, not as a refusal', async () => {
+    const client = new StubClient();
+    client.transactionAnswers.push(TSV12);
+    const engine = await connectWith(client, { ...OPTIONS, transactionTimeoutMs: 1500 });
+    const error = await caught(() => engine.transaction(async () => engine.execute('insert $p isa person;')));
+    expect(diagnosticOf(error)?.code).toBe(TypeDBServerDiagnosticCode.transactionExpired);
+    expect(error.message).toContain('1500 ms');
+  });
+
+  it('reports an expiry found at commit, naming TypeDB’s default timeout when none was given', async () => {
+    const client = new StubClient();
+    client.commitAnswer = TSV12;
+    const engine = await connectWith(client, OPTIONS);
+    const error = await caught(() => engine.transaction(async () => undefined));
+    expect(diagnosticOf(error)?.code).toBe(TypeDBServerDiagnosticCode.transactionExpired);
+    expect(error.message).toContain("TypeDB's default timeout");
+  });
+
+  it('throws when the transaction cannot be opened, and runs none of the work', async () => {
+    const client = new StubClient();
+    client.openAnswer = { failure: { status: 0, code: 'unreachable', message: 'Could not reach the TypeDB server' } };
+    const engine = await connectWith(client, OPTIONS);
+    let ran = false;
+    const error = await caught(() =>
+      engine.transaction(async () => {
         ran = true;
       }),
-    ).rejects.toBeInstanceOf(TransactionsNotSupportedError);
+    );
+    expect(diagnosticOf(error)?.code).toBe('typedb.unreachable');
     expect(ran).toBe(false);
-    await db.close();
+  });
+
+  it('refuses a cut answer inside a transaction too (D10)', async () => {
+    const client = new StubClient();
+    client.transactionAnswers.push({
+      ok: { answerType: 'conceptRows', answers: [], warning: 'Read query results limit (10000) exceeded.' },
+    });
+    const engine = await connectWith(client, OPTIONS);
+    const error = await caught(() => engine.transaction(async () => engine.query('match $p isa person; select $p;')));
+    expect(diagnosticOf(error)?.code).toBe(TypeDBServerDiagnosticCode.answerTruncated);
+  });
+
+  it('refuses a transaction or a define from inside a transaction, instead of waiting on itself', async () => {
+    const client = new StubClient();
+    const engine = await connectWith(client, OPTIONS);
+    await engine.transaction(async () => {
+      expect(diagnosticOf(await caught(() => engine.transaction(async () => undefined)))?.code).toBe(
+        TypeDBServerDiagnosticCode.nestedTransaction,
+      );
+      expect(diagnosticOf(await caught(() => engine.define('define entity a;')))?.code).toBe(
+        TypeDBServerDiagnosticCode.defineInTransaction,
+      );
+    });
+    expect(client.transactions).toHaveLength(1);
+  });
+
+  it('🔴 runs a call from outside the work as a one-shot query, never inside the open transaction', async () => {
+    const client = new StubClient();
+    const engine = await connectWith(client, OPTIONS);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const transaction = engine.transaction(async () => {
+      await engine.execute('insert $p isa person, has id "inside";');
+      await held;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await engine.execute('insert $p isa person, has id "outside";');
+    release();
+    await transaction;
+    expect(client.calls.map((call) => call.query)).toEqual(['insert $p isa person, has id "outside";']);
+    expect(client.transactions[0]?.steps).toEqual(['open:write', 'query:insert $p isa person, has id "inside";', 'commit']);
+  });
+
+  it('runs a call made after the transaction ended as a one-shot, even from the work’s own context', async () => {
+    const client = new StubClient();
+    const engine = await connectWith(client, OPTIONS);
+    let later!: () => Promise<unknown>;
+    await engine.transaction(async () => {
+      later = () => engine.execute('insert $p isa person;');
+    });
+    await later();
+    expect(client.calls).toHaveLength(1);
+    expect(client.transactions[0]?.steps).toEqual(['open:write', 'commit']);
+  });
+
+  it('closes an open transaction unsaved when the engine closes, and commits nothing after', async () => {
+    const client = new StubClient();
+    const engine = await connectWith(client, OPTIONS);
+    const error = await caught(() =>
+      engine.transaction(async () => {
+        await engine.execute('insert $p isa person;');
+        await engine.close();
+      }),
+    );
+    expect(diagnosticOf(error)?.code).toBe(TypeDBServerDiagnosticCode.closed);
+    expect(client.transactions[0]?.steps).toEqual(['open:write', 'query:insert $p isa person;', 'close']);
+  });
+
+  it('refuses a transaction on a closed engine', async () => {
+    const client = new StubClient();
+    const engine = await connectWith(client, OPTIONS);
+    await engine.close();
+    expect(diagnosticOf(await caught(() => engine.transaction(async () => undefined)))?.code).toBe(
+      TypeDBServerDiagnosticCode.closed,
+    );
+    expect(client.transactions).toEqual([]);
   });
 });

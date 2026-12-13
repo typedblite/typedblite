@@ -103,6 +103,56 @@ describe('driverClient', () => {
     expect(message).not.toMatch(/hunter2|secret-password/);
   });
 
+  it('opens a write transaction with the timeout it was given, and answers its id', async () => {
+    const sent = server(json(200, { transactionId: 'tx-1' }), json(200, { transactionId: 'tx-2' }));
+    const client = driverClient(PARAMS);
+    expect(await client.openTransaction('app', 'write', { transactionTimeoutMillis: 1500 })).toEqual({ ok: 'tx-1' });
+    expect(sent[1]).toMatchObject({
+      url: 'http://typedb:8000/v1/transactions/open',
+      method: 'POST',
+      body: { databaseName: 'app', transactionType: 'write', transactionOptions: { transactionTimeoutMillis: 1500 } },
+    });
+    expect(await client.openTransaction('app', 'write', {})).toEqual({ ok: 'tx-2' });
+    expect(sent[2]?.body).not.toHaveProperty('transactionOptions');
+  });
+
+  it('refuses an opened transaction that came back with no id, and passes a refusal to open through', async () => {
+    server(json(200, {}), json(404, { code: 'TSV1', message: 'no database' }));
+    const client = driverClient(PARAMS);
+    const missing = await client.openTransaction('app', 'write', {});
+    expect('failure' in missing && missing.failure.code).toBe('unreadable');
+    expect(await client.openTransaction('gone', 'write', {})).toEqual({
+      failure: { status: 404, code: 'TSV1', message: 'no database' },
+    });
+  });
+
+  it('queries, commits and closes a transaction by its id', async () => {
+    const answer = { answerType: 'ok', queryType: 'write', answers: null, warning: null };
+    const sent = server(json(200, answer), json(200, undefined), json(200, undefined));
+    const client = driverClient(PARAMS);
+    expect(await client.query('tx/1', 'insert $p isa person;', { answerCountLimit: 9 })).toEqual({ ok: answer });
+    expect(await client.commit('tx/1')).toEqual({ ok: null });
+    expect(await client.close('tx/1')).toEqual({ ok: null });
+    expect(sent.slice(1).map((s) => s.url)).toEqual([
+      'http://typedb:8000/v1/transactions/tx%2F1/query',
+      'http://typedb:8000/v1/transactions/tx%2F1/commit',
+      'http://typedb:8000/v1/transactions/tx%2F1/close',
+    ]);
+    expect(sent[1]?.body).toMatchObject({
+      query: 'insert $p isa person;',
+      queryOptions: { answerCountLimit: 9, includeInstanceTypes: true },
+    });
+  });
+
+  it('passes a refused commit or close through as a failure', async () => {
+    const refused = { code: 'CNT5', message: '[CNT5] card' };
+    const gone = { code: 'TSV12', message: '[TSV12] no open transaction' };
+    server(json(400, refused), json(404, gone));
+    const client = driverClient(PARAMS);
+    expect(await client.commit('tx-1')).toEqual({ failure: { status: 400, ...refused } });
+    expect(await client.close('tx-1')).toEqual({ failure: { status: 404, ...gone } });
+  });
+
   it('reports a refused sign-in as a failure', async () => {
     vi.stubGlobal('fetch', async () => json(401, { code: 'AUT1', message: 'Invalid credential supplied.' }));
     expect(await driverClient(PARAMS).version()).toEqual({ failure: { status: 401, code: 'AUT1', message: 'Invalid credential supplied.' } });

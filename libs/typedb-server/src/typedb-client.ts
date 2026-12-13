@@ -57,6 +57,22 @@ export interface TypeDbClient {
     query: string,
     options: { readonly answerCountLimit: number },
   ): Promise<TypeDbResult<TypeDbAnswer>>;
+  /** Open a transaction and answer its id. `transactionTimeoutMillis` is TypeDB's own, passed through when given. */
+  openTransaction(
+    database: string,
+    kind: TypeDbTransactionKind,
+    options: { readonly transactionTimeoutMillis?: number },
+  ): Promise<TypeDbResult<string>>;
+  /** One query in an open transaction. */
+  query(
+    transactionId: string,
+    query: string,
+    options: { readonly answerCountLimit: number },
+  ): Promise<TypeDbResult<TypeDbAnswer>>;
+  /** Commit an open transaction. TypeDB closes it either way. */
+  commit(transactionId: string): Promise<TypeDbResult<null>>;
+  /** Close an open transaction without committing: everything written in it is discarded. */
+  close(transactionId: string): Promise<TypeDbResult<null>>;
 }
 
 /** Where to reach a server, and as whom. */
@@ -140,5 +156,39 @@ export function driverClient(params: TypeDbClientParams): TypeDbClient {
             includeInstanceTypes: true,
           }) as Promise<ApiResponse<TypeDbAnswer>>,
       ),
+    async openTransaction(database, kind, options) {
+      const transactionOptions =
+        options.transactionTimeoutMillis === undefined
+          ? undefined
+          : { transactionTimeoutMillis: options.transactionTimeoutMillis };
+      const result = await call(() => driver.openTransaction(database, kind, transactionOptions));
+      if (!('ok' in result)) return result;
+      const id = (result.ok as { transactionId?: unknown } | null)?.transactionId;
+      return typeof id === 'string'
+        ? { ok: id }
+        : {
+            failure: {
+              status: 0,
+              code: 'unreadable',
+              message: `The TypeDB server at ${where} opened a transaction but answered no transaction id.`,
+            },
+          };
+    },
+    query: (transactionId, query, options) =>
+      call(
+        () =>
+          driver.query(transactionId, query, {
+            answerCountLimit: options.answerCountLimit,
+            includeInstanceTypes: true,
+          }) as Promise<ApiResponse<TypeDbAnswer>>,
+      ),
+    async commit(transactionId) {
+      const result = await call(() => driver.commitTransaction(transactionId));
+      return 'ok' in result ? { ok: null } : result;
+    },
+    async close(transactionId) {
+      const result = await call(() => driver.closeTransaction(transactionId));
+      return 'ok' in result ? { ok: null } : result;
+    },
   };
 }
