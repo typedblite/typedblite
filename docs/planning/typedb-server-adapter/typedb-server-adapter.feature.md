@@ -11,8 +11,8 @@ depends-on: []
 # TypeDB Server Adapter — Feature Doc
 
 > **Status:** ✅ Phase 00 complete (2026-12-12): [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)
-> is accepted. 🟡 Phase 01 in progress (2026-12-13): the seven live-server checks ran against TypeDB 3.10.4 and are
-> recorded; the adapter library is being built.
+> is accepted. ✅ Phase 01 complete (2026-12-13): the seven live-server checks ran against TypeDB 3.10.4, and
+> `@typedblite/typedb-server` works outside transactions ([summary](phases/01-the-adapter/summary.md)).
 > **Written:** 2026-12-12 against `main` at `e2d5c34` · **Branch (when started):** `feat/typedb-server-adapter`,
 > from `main` · **Governed by:** [ADR-002](../../architecture/adr-002-typeql-engine-as-a-port.md) (the port) and
 > [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md).
@@ -316,7 +316,7 @@ SQLite for a fixed fixture.
 | # | Phase | Status | Summary |
 | - | ----- | ------ | ------- |
 | 00 | [Scope and the ADR: answer the open questions, record TypeDB 3.x's real behavior for the differences above](phases/00-scope-and-adr/summary.md) | Complete | [summary](phases/00-scope-and-adr/summary.md) |
-| 01 | The adapter: the manual CI job and the live-server checks first, then package, connect, the five methods, answer and error mapping, unit specs | In progress | [checklist](phases/01-the-adapter/checklist.md) |
+| 01 | [The adapter: the manual CI job and the live-server checks first, then package, connect, the five methods, answer and error mapping, unit specs](phases/01-the-adapter/summary.md) | Complete | [summary](phases/01-the-adapter/summary.md) |
 | 02 | Transactions and the engine contract suite on both engines; the `test-server` target, run by Phase 01's manual CI job | Not started | — |
 | 03 | Consumers: graph and document store options, data store `--engine typedb`, acceptance against a server | Not started | — |
 | 04 | Release and docs: publishable list, README, guide sections, known limitations, ADR-002 amendment | Not started | — |
