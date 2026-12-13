@@ -595,7 +595,8 @@ What changes on a server:
   commit. Run one `data-store` that writes to a database at a time.
 - **TypeDB is the stricter engine**: a write TypeDBLite accepts can be refused at commit, and every call is a
   network round trip.
-- Until `@typedblite/typedb-server` is published, the server engine runs from this repository only.
+- The rest of what differs on a server, and how to use the adapter from an application, is in
+  [On a TypeDB server](../../docs/guides/embedding-the-runtime.md#on-a-typedb-server).
 
 ## Architecture
 

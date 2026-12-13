@@ -2,7 +2,6 @@
   "name": "@typedblite/typedb-server",
   "description": "TypeDBLite's engine adapter for a TypeDB 3.x server: the engine port node-host's database handle takes, reached over TypeDB's HTTP API",
   "version": "1.0.0",
-  "private": true,
   "license": "MPL-2.0",
   "keywords": [
     "typedblite",
@@ -36,8 +35,8 @@
     }
   },
   "dependencies": {
-    "@typedblite/node-host": "*",
-    "@typedblite/runtime": "*"
+    "@typedblite/node-host": "1.0.0",
+    "@typedblite/runtime": "1.0.0"
   },
   "publishConfig": {
     "access": "public"

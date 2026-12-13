@@ -13,6 +13,9 @@ amends: [adr-001]
 - **Decision owners:** TypeDBLite maintainers
 - **Amends:** [ADR-001](adr-001-typedb-for-graph-persistence.md) — what it depends on is TypeQL, not the TypeDB product
 - **Feature:** TypeQL Language and SQLite Runtime
+- **Amended by:** [Amendment — 2026-12-13: the first network adapter](#amendment--2026-12-13-the-first-network-adapter),
+  from [ADR-019](adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md): a TypeDB server is now an adapter
+  behind the port, and Decision 3's guarantees are proven against it.
 
 ## Context
 
@@ -159,6 +162,26 @@ refuses. From ADR-005's acceptance, any statement that TypeDBLite is a drop-in T
 cites a conformance run and its number. Nothing above is rewritten: it was right about the port and
 right about the repositories, and it never claimed the language.
 
+## Amendment — 2026-12-13: the first network adapter
+
+The port's promise that "a TypeDB server reached over the network remains injectable" is now working code.
+[ADR-019](adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md) adds `@typedblite/typedb-server`, a second
+adapter behind `EmbeddedDatabase` that speaks TypeDB 3.x's HTTP API, published with the rest of the bundle. Nothing in
+the port changed: it implements the same five methods and the optional `transaction`, and what only it can do
+(connect, create a database) is reached by whoever composes it, as `SqliteEngine.changeLog` is.
+
+- **Decision 3 is proven against TypeDB itself.** `node-host`'s guarantee and transaction specs became an engine
+  contract suite (`describeEnginePort`), run on `SqliteEngine` every time and on the adapter against TypeDB 3.10.4 in
+  the TypeDB server workflow: a duplicate `@key` and a relation naming a role player that does not exist are refused by
+  TypeDB, with no check added on our side. The document and graph stores' acceptance features pass there too.
+- **Decision 7 holds over the network.** Every TypeDB refusal is thrown with a diagnostic; a timed-out request, an
+  expired transaction or an answer TypeDB cut short is an error, never an empty or partial answer.
+- **The port's consumers are only `node-host`'s.** `@typedblite/session`, and the CLI, the engine host and the Workbench
+  through it, call the interpreter directly and stay local (ADR-019 D8).
+- 🔴 **Two writers on one server can both commit a duplicate `@key`** under TypeDB's snapshot isolation. The adapter
+  runs one write at a time per engine, so the guarantee holds within a process; across processes it needs one writer
+  per database.
+
 ## What Phase 00's verification changed
 
 The scope survey this ADR rests on was **wrong the first time**, and the verification step was what
@@ -172,5 +195,6 @@ and it survived one round of scrutiny only after failing it.
 ## References
 
 - [ADR-001](adr-001-typedb-for-graph-persistence.md) — amended by Decision 2
+- [ADR-019](adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md) — the first network adapter
 - [ADR-005](adr-005-typedb-s-behaviour-specification-is-typedblite-s-conformance-oracle.md) — the
   conformance oracle this amendment defers to

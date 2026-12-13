@@ -39,6 +39,7 @@ export const PAGES = [
   ['libs/language/README.md', 'packages/language', '@typedblite/language'],
   ['libs/content-revision/README.md', 'packages/content-revision', '@typedblite/content-revision'],
   ['libs/node-host/README.md', 'packages/node-host', '@typedblite/node-host'],
+  ['libs/typedb-server/README.md', 'packages/typedb-server', '@typedblite/typedb-server'],
   ['libs/conformance/README.md', 'packages/conformance', 'typedblite-conformance'],
 
   ['CONTRIBUTING.md', 'project/contributing', 'Contributing'],

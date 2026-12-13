@@ -98,6 +98,7 @@ export type TypeDBServerRow = Readonly<Record<string, TypeDBServerCell>>;
 
 /** What `execute` and `query` answer: rows, or a `fetch`'s documents, and the facts of the run. */
 export interface TypeDBServerAnswer extends ExecutionReport {
+  /** The answer's rows, in the order the server gave them; none for a `fetch`. */
   readonly rows: readonly TypeDBServerRow[];
   /** A `fetch`'s documents, as TypeDB gave them. */
   readonly documents?: readonly unknown[];
@@ -159,7 +160,11 @@ export class TypeDBServerEngine implements EmbeddedDatabase {
     return connectWith(httpClient(options), options);
   }
 
-  /** Shared by `connect` and the specs, which give a stub client; keyed by a symbol so it is not public. */
+  /**
+   * Shared by `connect` and the specs, which give a stub client; keyed by a symbol so it is not public.
+   *
+   * @internal
+   */
   static async [OVER](client: TypeDbClient, options: TypeDBServerConnectOptions): Promise<TypeDBServerEngine> {
     unwrap(await client.version());
     const exists = unwrap(await client.databaseExists(options.database));

@@ -19,6 +19,7 @@ SQLite database, and speaks TypeQLite. This guide covers its whole public API.
 - [Inspecting the schema](#inspecting-the-schema)
 - [Tracing and performance](#tracing-and-performance)
 - [Using a different SQLite binding](#using-a-different-sqlite-binding)
+- [On a TypeDB server](#on-a-typedb-server)
 
 ## Two entry points
 
@@ -383,3 +384,97 @@ A binding must meet these requirements:
 See the runtime README's [In the browser](../../libs/runtime/README.md#in-the-browser) section, and
 [ADR-009](../architecture/adr-009-typedblite-runs-in-the-browser-on-wasm-sqlite.md). Outside Node,
 `new TypeDBLiteInterpreter()` with no `openDatabase` refuses, and names the opener to pass.
+
+## On a TypeDB server
+
+Code written against `@typedblite/node-host`'s `TypeDBLiteDatabase`, including the document and graph stores, can
+keep its data on a TypeDB 3.x server instead of in a local file. `@typedblite/typedb-server` is an engine for that
+handle, reached over TypeDB's HTTP API
+([ADR-019](../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)). The repositories do not
+change: the same TypeQLite, the same row readers, the same callback transactions.
+
+```bash
+npm install @typedblite/node-host @typedblite/typedb-server
+```
+
+```ts
+import { TypeDBLiteDatabase, requiredRowString } from '@typedblite/node-host';
+import { TypeDBServerEngine } from '@typedblite/typedb-server';
+
+const engine = await TypeDBServerEngine.connect({
+  address: 'http://localhost:8000',
+  database: 'people',
+  username: process.env.TYPEDB_USERNAME ?? 'admin',
+  password: process.env.TYPEDB_PASSWORD ?? '',
+  createDatabase: 'if-missing',
+});
+const db = await TypeDBLiteDatabase.open({ name: 'people', engine });
+
+await db.define('define attribute name, value string; entity person, owns name @key;');
+await db.transaction(async (tx) => {
+  await tx.execute('insert $p isa person, has name "Ada";');
+  await tx.execute('insert $p isa person, has name "Bea";');
+});
+const { rows } = await db.query('match $p isa person, has name $n; select $n;');
+rows.map((row) => requiredRowString(row, 'n')); // ['Ada', 'Bea'], in the server's order
+
+await db.close(); // the database stays on the server
+```
+
+`connect` signs in and checks the database before it returns, so a wrong address, password or name fails there.
+
+| Option | Default | Meaning |
+| ------ | ------- | ------- |
+| `address` | — | The server's HTTP address, as `http://host:8000`. For a server behind a private certificate authority, give Node the root with `NODE_EXTRA_CA_CERTS` |
+| `database`, `username`, `password` | — | The database to use and who to sign in as. The password never appears in a message |
+| `createDatabase` | `'never'` | `'never'` refuses a database that is not there (`typedb.database-missing`); `'if-missing'` creates it. A server is shared, so a mistyped name should fail, not make an empty database |
+| `transactionTimeoutMs` | TypeDB's, five minutes | How long a transaction may stay open. Work that outlives it fails with `typedb.transaction-expired`, and nothing it wrote is kept |
+| `requestTimeoutMs` | five minutes | How long one request may take before the call fails with `typedb.timeout` |
+
+How the handle's calls run on the server:
+
+- **`define`, `execute` and `query` outside a transaction** each run in a transaction of their own, committed in the
+  same call. A rule TypeDB checks at commit, such as a missing `@key`, is that call's error.
+- **`transaction(work)`** runs every call the work makes in one TypeDB write transaction, committed when the work
+  resolves and closed unsaved when it throws. A refusal at commit is `transaction`'s error. 🔴 A refused statement
+  closes TypeDB's transaction, so nothing in it commits even if the work caught the refusal
+  (`typedb.transaction-failed`).
+- **One write at a time per engine.** Defines, one-shot writes and transactions queue behind each other; reads do
+  not wait.
+- **Every read is whole.** The adapter lifts TypeDB's 10,000-answer default on every query, and throws
+  `typedb.answer-truncated` rather than return part of an answer. Ask for fewer rows with `limit`.
+- **`persist` does nothing**, because the server committed each write already, and **`close` never deletes the
+  database**.
+
+Cells offer what TypeDBLite's do (`asString`, `asInteger`, `asDouble`, the `is*` tests, `type`, `label`, `iidHex`), and a
+value's text is the text TypeDBLite holds for the same value, so `rowString` and `rowNumber` read the same answer on
+both engines. Integers past ±2^53 come back exact. `iid` throws: a server has no numeric iid, so use `iidHex`, which is
+TypeDB's own and can be sent back as `$x iid 0x…`. A refusal is thrown with TypeDB's own message and a diagnostic: a
+parse error as `typedblite.parse-failed`, anything else as `typedb.<code>` (`typedb.CNT9` for a duplicate key, which
+`isUniqueConstraintViolation` recognises). The adapter's own codes are `TypeDBServerDiagnosticCode`.
+
+### What differs from a local store
+
+TypeDB is the stricter engine, so moving a store to a server can refuse writes that a local store accepts. Measured
+on TypeDB 3.10.4, or read from its behavior specification:
+
+- 🔴 **One writer per database.** One engine runs its writes one at a time, so a duplicate `@key` is refused within a
+  process. Two processes writing to one database each have their own engine, and TypeDB lets both commit the same key
+  value. Run one writer per database.
+- **An `owns` with no `@card` holds one value** on TypeDB (`@card(0..1)`), and a second fails at commit. Declare
+  `@card(0..)` on an attribute a thing may own several of. TypeDBLite accepts the annotation, so the schema works on
+  both.
+- **Deleting a role player removes it from its relations**, and a relation left with no players is removed too.
+  TypeDBLite refuses that delete instead.
+- **TypeDB enforces `@card`, `@range`, `@values`, `plays` and `relates`**, where TypeDBLite does not yet, and refuses
+  anything TypeQL does not accept.
+- **A `fetch`'s documents come back as TypeDB gives them** (`"12.3dec"`, nanoseconds, UTC as `+00:00`), not as
+  TypeDBLite renders them.
+- **No change log**, so no replication, change stream or full-text search. The document store refuses `search` and
+  `compact` by name (`operation-unavailable`) on a server and does everything else.
+- **Every call is a network round trip.**
+
+The data store runs both stores on a server with `DATA_STORE_ENGINE=typedb`
+([its README](../../apps/data-store/README.md#on-a-typedb-server)). The CLI, the engine host and the Workbench stay
+local (ADR-019 D8). A change log kept by a proxy in front of TypeDB, which would bring sync to a server, is a separate
+idea, tracked in [issue 213](https://github.com/typedblite/typedblite/issues/213).

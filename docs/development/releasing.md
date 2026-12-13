@@ -107,6 +107,10 @@ Only the maintainer can do these, once:
    of the six packages requires two-factor authentication and disallows tokens. A new package would need step 4's
    token again, for its first publish only.
 
+   🔴 **`@typedblite/typedb-server` is the next new package** (added after `1.0.0`). The first release that includes it
+   needs step 4 for that package's first publish, and step 5 for it afterwards. Plan both before merging that release's
+   pull request: with no token, the workflow's publish stops at it.
+
 ## Making a release
 
 **The version comes from the commits, and the release is prepared for you.** This section is what the automation does, and

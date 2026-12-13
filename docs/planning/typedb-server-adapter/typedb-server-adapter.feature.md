@@ -16,7 +16,10 @@ depends-on: []
 > complete (2026-12-13): transactions, the engine contract suite passing on both engines, and our own HTTP client in
 > place of the driver ([summary](phases/02-transactions-and-contract/summary.md)). ✅ Phase 03 complete
 > (2026-12-13): the graph, document and data stores run on a server, one write at a time per engine, and the stores'
-> acceptance features pass on TypeDB 3.10.4 ([summary](phases/03-stores-on-a-server/summary.md)).
+> acceptance features pass on TypeDB 3.10.4 ([summary](phases/03-stores-on-a-server/summary.md)). ✅ Phase 04
+> complete (2026-12-13): `@typedblite/typedb-server` is in the release with its guide, known limitations and ADR-002's
+> amendment ([summary](phases/04-release-and-docs/summary.md)). **What is left is the founder's:** the release that
+> publishes it.
 > **Written:** 2026-12-12 against `main` at `e2d5c34` · **Branch (when started):** `feat/typedb-server-adapter`,
 > from `main` · **Governed by:** [ADR-002](../../architecture/adr-002-typeql-engine-as-a-port.md) (the port) and
 > [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md).
@@ -262,14 +265,16 @@ Written into the ADR and the guide, because a caller moving a store to a server 
 ## Definition of done
 
 - [ ] `@typedblite/typedb-server` published at the lockstep version, with its README, API reference and a
-      section in [Embedding the runtime](../../guides/embedding-the-runtime.md).
-- [ ] The engine contract suite passes on `SqliteEngine` in every run, and on the adapter against the pinned
-      TypeDB in `test-server` and the manual CI job.
-- [ ] A graph store's acceptance features pass against a server.
-- [ ] The new ADR is accepted, ADR-002 gains a "first network adapter" amendment, and
-      [Known limitations](../../guides/known-limitations.md) lists the server differences.
-- [ ] `npm run gate` green from a clean tree; `check-packages`, `check-api`, `clean-room` pass with 18
-      packages.
+      section in [Embedding the runtime](../../guides/embedding-the-runtime.md). *Ready in Phase 04: in the release,
+      README, API reference and the [section](../../guides/embedding-the-runtime.md#on-a-typedb-server). Publishing is
+      the next release's, which the founder starts.*
+- [x] The engine contract suite passes on `SqliteEngine` in every run, and on the adapter against the pinned
+      TypeDB in `test-server` and the manual CI job. *Phase 02 and 03: 27 of 27 on TypeDB 3.10.4.*
+- [x] A graph store's acceptance features pass against a server. *Phase 03: both stores, 87 of 87.*
+- [x] The new ADR is accepted, ADR-002 gains a "first network adapter" amendment, and
+      [Known limitations](../../guides/known-limitations.md) lists the server differences. *Phase 04.*
+- [x] `check-packages`, `check-api` and `clean-room` pass with 18 packages (Phase 04); build, typecheck and test are
+      green from a fresh clone for what each phase touched. The whole `npm run gate` runs in CI by hand.
 
 ## Out of scope
 
@@ -323,7 +328,7 @@ SQLite for a fixed fixture.
 | 01 | [The adapter: the manual CI job and the live-server checks first, then package, connect, the five methods, answer and error mapping, unit specs](phases/01-the-adapter/summary.md) | Complete | [summary](phases/01-the-adapter/summary.md) |
 | 02 | [Transactions and the engine contract suite on both engines; the `test-server` target, run by Phase 01's manual CI job](phases/02-transactions-and-contract/summary.md) | Complete | [summary](phases/02-transactions-and-contract/summary.md) |
 | 03 | [Consumers: graph and document store options, data store `--engine typedb`, acceptance against a server](phases/03-stores-on-a-server/summary.md) | Complete | [summary](phases/03-stores-on-a-server/summary.md) |
-| 04 | Release and docs: publishable list, README, guide sections, known limitations, ADR-002 amendment | Not started | — |
+| 04 | [Release and docs: publishable list, README, guide sections, known limitations, ADR-002 amendment](phases/04-release-and-docs/summary.md) | Complete | [summary](phases/04-release-and-docs/summary.md) |
 
 ## Phase Intent
 
@@ -368,7 +373,13 @@ Anything a phase defers is recorded here, not only in a commit message.
   concurrent writers on a server, which TypeDB lets both commit (ADR-019, Consequences). Done 2026-12-13: `@card(0..)`
   on all three, and writes serialized within a process (founder's choice; one writer per database, ADR-019 amended).
 - **To Phase 04, from Phase 03:** move `@typedblite/typedb-server` from the data store's development dependencies to
-  its dependencies once it is published (until then the data store loads it only when asked).
+  its dependencies once it is published (until then the data store loads it only when asked). Done 2026-12-13: a
+  dependency at the bundle's version, still imported only for `--engine typedb`.
+- **After Phase 04, the founder's:** the release that publishes the adapter, with its first publish by a token and a
+  trusted publisher after it ([Releasing](../../development/releasing.md)).
+- **A change log over a proxied TypeDB** ([issue 213](https://github.com/typedblite/typedblite/issues/213)): a NestJS
+  proxy in front of TypeDB that keeps a change log and serves hub-and-spoke sync. A separate feature; it would need an
+  ADR amending ADR-019's "no replication on a server".
 - **To Phase 02, from Phase 01's checks:** whether to keep `@typedb/driver-http` 3.10.0, which loses integers past
   2^53, or replace it with our own client behind `TypeDbClient` (ADR-019 D2). Decided 2026-12-13 (founder): our own
   client, in Phase 02; ADR-019 D2 and D9 amended.

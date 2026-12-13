@@ -11,6 +11,7 @@ for a release.
 - [What it is, and is not](#what-it-is-and-is-not)
 - [The language](#the-language)
 - [Compatibility with TypeDB](#compatibility-with-typedb)
+- [On a TypeDB server](#on-a-typedb-server)
 - [Performance and scale](#performance-and-scale)
 - [Replication and the hub](#replication-and-the-hub)
 - [Platforms and requirements](#platforms-and-requirements)
@@ -73,11 +74,22 @@ The full list, with the reason for each non-passing scenario, is in [CONFORMANCE
 
 ## On a TypeDB server
 
-The stores can be kept on a TypeDB 3.x server through `@typedblite/typedb-server`
-([ADR-019](../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)), which is not
-published yet. 🔴 **One writer per database**: one engine runs its writes one at a time, so a duplicate `@key` is
-refused within a process, but two processes writing to one database can both commit the same key. Full-text search
-and compaction need TypeDBLite's change log and are refused by name on a server.
+An application on `@typedblite/node-host`, and the document and graph stores, can be kept on a TypeDB 3.x server
+through `@typedblite/typedb-server`
+([ADR-019](../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md);
+[how to use it](embedding-the-runtime.md#on-a-typedb-server)). Tested against TypeDB 3.10.4. What it does not do, or
+does differently:
+
+- 🔴 **One writer per database.** One engine runs its writes one at a time, so a duplicate `@key` is refused within a
+  process, but two processes writing to one database can both commit the same key.
+- **No change log on a server**, so no replication, change stream, full-text search or compaction. The document store
+  refuses search and compaction by name there.
+- **TypeDB is the stricter engine.** An `owns` with no `@card` holds one value; `@card`, `@range`, `@values`, `plays`
+  and `relates` are enforced; a write a local store accepts can be refused at commit.
+- **Deleting a role player removes it from its relations** on TypeDB, where TypeDBLite refuses the delete.
+- **The CLI, the engine host and the Workbench stay local** (ADR-019 D8): only code on `@typedblite/node-host` can use
+  a server.
+- **Node only**, like `@typedblite/node-host`: there is no browser build of the adapter.
 
 ## Performance and scale
 

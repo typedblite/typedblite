@@ -7,6 +7,7 @@ export const PUBLISHABLE = [
   { project: 'typedblite-runtime', dir: 'libs/runtime' },
   { project: 'typedblite-session', dir: 'libs/session' },
   { project: 'typedblite-node-host', dir: 'libs/node-host' },
+  { project: 'typedblite-typedb-server', dir: 'libs/typedb-server' },
   { project: 'typedblite', dir: 'apps/cli' },
   { project: 'persistence-domain', dir: 'libs/persistence/domain' },
   { project: 'document-store-domain', dir: 'libs/document-store/domain' },

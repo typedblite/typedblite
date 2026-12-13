@@ -20,6 +20,7 @@
       "typedblite-runtime",
       "typedblite-session",
       "typedblite-node-host",
+      "typedblite-typedb-server",
       "typedblite",
       "persistence-domain",
       "document-store-domain",
