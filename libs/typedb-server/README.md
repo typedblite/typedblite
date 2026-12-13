@@ -1,7 +1,7 @@
 # @typedblite/typedb-server
 
 TypeDBLite's **engine adapter for a TypeDB 3.x server**: the engine port `@typedblite/node-host`'s database handle
-takes, reached over TypeDB's HTTP API through TypeDB's own driver, `@typedb/driver-http` (ADR-019).
+takes, reached over TypeDB's HTTP API with its own small client over `fetch` (ADR-019).
 
 > **Not published yet.** This package is being built in the
 > [TypeDB server adapter](../../docs/planning/typedb-server-adapter/typedb-server-adapter.feature.md) feature. It is
@@ -45,6 +45,10 @@ await database.close(); // the database stays on the server
   later statement in it is refused and nothing commits, even if the work caught the refusal
   (`typedb.transaction-failed`). A transaction past `transactionTimeoutMs` (TypeDB's default is five minutes) fails
   with `typedb.transaction-expired`. A call from outside the work, while it runs, is a one-shot query of its own.
+- **Every request is bounded** by `requestTimeoutMs` (default five minutes): a server that stops answering fails
+  the call with `typedb.timeout` instead of hanging it.
+- **Integers are exact** past ±2^53: the client reads each one from its digits, so `9007199254740993` comes back as
+  `9007199254740993`.
 - **Every query lifts TypeDB's answer limit** (10,000 rows by default) by passing `ANSWER_COUNT_LIMIT`. If TypeDB
   still cuts an answer short, the call throws rather than returning part of it (ADR-019 D10).
 - **Cells** offer what TypeDBLite's do: `asString`, `asInteger`, `asDouble`, the `is*` tests, `type`, `label`,
@@ -65,11 +69,13 @@ Measured against TypeDB 3.10.4 (Phase 01; the full list goes into the guide in P
 
 - An `owns` without a cardinality is `@card(0..1)` on TypeDB: a second value fails at commit.
 - Two writers that insert the same `@key` value at the same time can both commit.
-- An integer past ±2^53 is refused: the driver has already rounded it.
 - A `fetch`'s documents come back as TypeDB gives them (`"12.3dec"`, nanoseconds, UTC as `+00:00`).
 
 ## Testing
 
 `nx test typedblite-typedb-server` needs no server: every spec runs on a stubbed client or a stubbed `fetch`. The
 manual **TypeDB server** workflow (`.github/workflows/typedb-server.yml`) runs TypeDB 3.10.4 as a service container
-and records what the server does where the adapter depends on it (`tools/typedb-server-checks.mjs`).
+and records what the server does where the adapter depends on it (`tools/typedb-server-checks.mjs`). Its
+`engine-contract` job runs `nx run typedblite-typedb-server:test-server`, which needs `TYPEDB_URL`: the engine
+contract suite `node-host` runs on TypeDBLite's own engine, run here on the server, and the checks only this client
+makes (exact integers).

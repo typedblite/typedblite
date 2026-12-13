@@ -43,10 +43,14 @@ describe('valueText', () => {
     expect(valueText(valueType, answered)).toBe(text);
   });
 
-  it('refuses an integer past the safe range, which the driver has already rounded', () => {
-    // 9007199254740993 on the server arrives from driver 3.10.0 as 9007199254740992.
+  it('refuses an integer past the safe range that arrives as a number, which may have been rounded', () => {
+    // 9007199254740993 read without its source text arrives as 9007199254740992.
     expect(() => valueText('integer', 9007199254740992)).toThrow(IntegerOutOfRangeError);
     expect(() => valueText('integer', 1.5)).toThrow(IntegerOutOfRangeError);
+  });
+
+  it('writes a whole double that the client read as a bigint as a double', () => {
+    expect(valueText('double', 1152921504606846976n)).toBe(String(1152921504606846976) + '.0');
   });
 
   it('keeps an exact integer that arrives as a bigint or as digits', () => {

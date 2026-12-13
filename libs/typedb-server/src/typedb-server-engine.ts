@@ -5,7 +5,7 @@ import { DiagnosticCode, WHOLE_DOCUMENT, attachDiagnostic, type ExecutionReport 
 
 import {
   addressForMessages,
-  driverClient,
+  httpClient,
   type TypeDbAnswer,
   type TypeDbClient,
   type TypeDbConcept,
@@ -86,6 +86,11 @@ export interface TypeDBServerConnectOptions {
    * nothing it wrote is kept.
    */
   readonly transactionTimeoutMs?: number;
+  /**
+   * How long one request to the server may take, in milliseconds, before the call fails with `typedb.timeout`.
+   * Default five minutes. A request that times out inside a transaction ends it, as any refusal does.
+   */
+  readonly requestTimeoutMs?: number;
 }
 
 /** A row of a TypeDB server's answer: one cell per variable that was bound. */
@@ -137,7 +142,7 @@ export class TypeDBServerEngine implements EmbeddedDatabase {
    * `createDatabase` is not `'if-missing'`.
    */
   static async connect(options: TypeDBServerConnectOptions): Promise<TypeDBServerEngine> {
-    return connectWith(driverClient(options), options);
+    return connectWith(httpClient(options), options);
   }
 
   /** Shared by `connect` and the specs, which give a stub client; keyed by a symbol so it is not public. */

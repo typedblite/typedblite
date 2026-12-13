@@ -14,7 +14,8 @@ extends: [adr-002]
   answer, and the founder accepted the others as written, both on 2026-12-12. The live-server checks below moved
   to Phase 01 (founder, 2026-12-12) and ran there on 2026-12-13 against TypeDB 3.10.4. None changes a decision;
   three correct a detail (D2's `bigint`, D10's `null`, the document store schema), and one adds a consequence
-  (concurrent duplicate keys).
+  (concurrent duplicate keys). **Amended 2026-12-13 in Phase 02:** the founder chose our own HTTP client over the
+  driver, which changes D2 and D9 (see [Amendment, Phase 02](#amendment-phase-02-our-own-client)).
 - **Date:** 2026-12-12
 - **Decision owners:** Founder; TypeDBLite maintainers
 - **Extends:** [ADR-002](adr-002-typeql-engine-as-a-port.md): its port gains its first network adapter, and its
@@ -74,6 +75,9 @@ NestJS. Node only, like `node-host`.
 
 ### D2. HTTP, through `@typedb/driver-http`, pinned to an exact version
 
+> **Amended 2026-12-13 (Phase 02): replaced by our own client.** See
+> [Amendment, Phase 02](#amendment-phase-02-our-own-client). The text below is the decision as first accepted.
+
 The official driver, pinned exactly (never a range, never `latest`), wrapped by a small internal `TypeDbClient`
 interface so replacing it with our own client is one file. Reasons: TypeDB maintains it with the server; it
 already handles TLS roots, translated addresses for a cluster, and integers past 2^53 as `bigint`. gRPC is ruled
@@ -128,6 +132,9 @@ make; `schema.get` reads the interpreter's schema snapshot. Each needs its own a
 application or a store from using a server now.
 
 ### D9. Support follows the oracle: TypeDB 3.10.4 with driver 3.10.0, raised together
+
+> **Amended 2026-12-13 (Phase 02):** there is no driver pin any more. Raising the server version moves the oracle and
+> the CI service container together and re-runs the contract suite.
 
 The adapter is tested against the TypeDB version the conformance survey and the oracle use, 3.10.4, with the
 matching driver, 3.10.0. Raising the server version is one change that moves the oracle, the CI service container
@@ -193,9 +200,34 @@ the same runs:
 
 - **D2.** `@typedb/driver-http` 3.10.0 parses answers with `Response.json()`, so an integer past 2^53 arrives as a
   different number; it does not answer `bigint`. The adapter refuses an integer it cannot hold exactly. Whether to
-  replace the driver with our own client (D2's one file) is left to Phase 02.
+  replace the driver with our own client (D2's one file) is left to Phase 02, which did (below).
 - **D10.** The adapter passes `Number.MAX_SAFE_INTEGER`, not `null`, and also treats HTTP 206 or a `warning` that
   says answers were cut as the truncation.
+
+## Amendment, Phase 02: our own client
+
+**Decided 2026-12-13 by the founder**, on three options: keep driver 3.10.0, raise it to 3.15.0, or write our own
+client behind `TypeDbClient`. The adapter now speaks TypeDB's HTTP API with its own client, `httpClient` in
+`libs/typedb-server/src/typedb-client.ts`, over the global `fetch`, and `@typedb/driver-http` is no longer a
+dependency.
+
+Why, from what Phase 01 and Phase 02 measured:
+
+- **Exact integers.** Driver 3.10.0 reads an integer past 2^53 as a different number. Our client parses with
+  `JSON.parse` and the number's source text (Node 22), so such an integer arrives as a `bigint` from its digits; the
+  live `test-server` checks one stored and one computed. Drivers 3.14.0 and later are exact too.
+- **A request timeout.** No driver version up to 3.15.0 takes a timeout or an `AbortSignal`, so a server that stops
+  answering hangs the call. Every request of ours is bounded by `requestTimeoutMs` (default five minutes) and fails
+  as `typedb.timeout`.
+- **Errors we control.** The driver throws the raw `Response` for an error body that is not TypeDB's JSON, and 3.15.0
+  changed its error answers again (an unreachable server became a 503 `HDR1`). Ours answers every case as a
+  `TypeDbFailure` and never throws.
+- **No version to keep in step.** D9 no longer pins a driver beside the server.
+
+What it costs: about 200 lines we keep up with TypeDB's HTTP API (sign-in with a bearer token and one retry on 401,
+databases, one-shot queries, transactions), and no help with TLS roots or translated cluster addresses, which the
+driver had and the adapter never used. A server behind a private certificate authority is reached with Node's own
+`NODE_EXTRA_CA_CERTS`.
 
 ## References
 
@@ -206,6 +238,7 @@ the same runs:
 - [ADR-011](adr-011-the-workbench-runs-typeqlite-in-a-separate-engine-host-process.md): the engine host, untouched
   unless D8 is answered otherwise
 - [TypeDB HTTP API reference](https://typedb.com/docs/reference/typedb-http-api/)
-- [TypeDB TypeScript HTTP driver](https://typedb.com/docs/reference/typedb-http-drivers/typescript/)
+- [TypeDB TypeScript HTTP driver](https://typedb.com/docs/reference/typedb-http-drivers/typescript/) (used until
+  the Phase 02 amendment)
 - [TypeDB drivers](https://typedb.com/docs/home/install/drivers)
 - [TypeDB `define` reference](https://typedb.com/docs/typeql-reference/schema/define/)

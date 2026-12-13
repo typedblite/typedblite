@@ -36,7 +36,6 @@
     }
   },
   "dependencies": {
-    "@typedb/driver-http": "3.10.0",
     "@typedblite/node-host": "*",
     "@typedblite/runtime": "*"
   },

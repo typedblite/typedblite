@@ -26,7 +26,7 @@ export class IntegerOutOfRangeError extends Error {
   public constructor(value: unknown) {
     super(
       `TypeDB answered an integer the adapter cannot hold exactly (it read ${String(value)}). ` +
-        'Integers beyond ±9007199254740991 lose precision in @typedb/driver-http 3.10.0.',
+        'An integer beyond ±9007199254740991 read as a JavaScript number may have lost precision.',
     );
     this.name = 'IntegerOutOfRangeError';
   }
@@ -34,9 +34,9 @@ export class IntegerOutOfRangeError extends Error {
 
 /**
  * @privateRemarks
- * 🔴 The raw JSON is exact, but the driver has already parsed it into a `number`, so 9007199254740993 arrives as
- * 9007199254740992. A number past the safe range may be wrong, so it is refused (ADR-002 Decision 7). A `bigint`,
- * which a later driver may answer, is exact.
+ * 🔴 The client reads an integer past the safe range as a `bigint`, from its digits (`parseExactJson`), so it is exact.
+ * A `number` past the safe range can only come from somewhere that read the JSON without its source text, where
+ * 9007199254740993 becomes 9007199254740992; it may be wrong, so it is refused (ADR-002 Decision 7).
  */
 function integerText(value: unknown): string {
   if (typeof value === 'bigint') return value.toString();
@@ -46,7 +46,9 @@ function integerText(value: unknown): string {
 }
 
 /** TypeDBLite writes a whole double with `.0` (`2.0`), as TypeQL does; JSON drops it. */
-function doubleText(value: unknown): string {
+function doubleText(raw: unknown): string {
+  // A whole double too large for a safe integer (`1152921504606846976`) reaches here as a `bigint`.
+  const value = typeof raw === 'bigint' ? Number(raw) : raw;
   const text = String(value);
   return typeof value === 'number' && Number.isInteger(value) && !/e/i.test(text) ? `${text}.0` : text;
 }
