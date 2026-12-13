@@ -14,7 +14,9 @@ depends-on: []
 > is accepted. ✅ Phase 01 complete (2026-12-13): the seven live-server checks ran against TypeDB 3.10.4, and
 > `@typedblite/typedb-server` works outside transactions ([summary](phases/01-the-adapter/summary.md)). ✅ Phase 02
 > complete (2026-12-13): transactions, the engine contract suite passing on both engines, and our own HTTP client in
-> place of the driver ([summary](phases/02-transactions-and-contract/summary.md)).
+> place of the driver ([summary](phases/02-transactions-and-contract/summary.md)). ✅ Phase 03 complete
+> (2026-12-13): the graph, document and data stores run on a server, one write at a time per engine, and the stores'
+> acceptance features pass on TypeDB 3.10.4 ([summary](phases/03-stores-on-a-server/summary.md)).
 > **Written:** 2026-12-12 against `main` at `e2d5c34` · **Branch (when started):** `feat/typedb-server-adapter`,
 > from `main` · **Governed by:** [ADR-002](../../architecture/adr-002-typeql-engine-as-a-port.md) (the port) and
 > [ADR-019](../../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md).
@@ -320,7 +322,7 @@ SQLite for a fixed fixture.
 | 00 | [Scope and the ADR: answer the open questions, record TypeDB 3.x's real behavior for the differences above](phases/00-scope-and-adr/summary.md) | Complete | [summary](phases/00-scope-and-adr/summary.md) |
 | 01 | [The adapter: the manual CI job and the live-server checks first, then package, connect, the five methods, answer and error mapping, unit specs](phases/01-the-adapter/summary.md) | Complete | [summary](phases/01-the-adapter/summary.md) |
 | 02 | [Transactions and the engine contract suite on both engines; the `test-server` target, run by Phase 01's manual CI job](phases/02-transactions-and-contract/summary.md) | Complete | [summary](phases/02-transactions-and-contract/summary.md) |
-| 03 | Consumers: graph and document store options, data store `--engine typedb`, acceptance against a server | Not started | — |
+| 03 | [Consumers: graph and document store options, data store `--engine typedb`, acceptance against a server](phases/03-stores-on-a-server/summary.md) | Complete | [summary](phases/03-stores-on-a-server/summary.md) |
 | 04 | Release and docs: publishable list, README, guide sections, known limitations, ADR-002 amendment | Not started | — |
 
 ## Phase Intent
@@ -363,7 +365,10 @@ Anything a phase defers is recorded here, not only in a commit message.
   they are the first items of [Phase 01's checklist](phases/01-the-adapter/checklist.md). Ran 2026-12-13; recorded.
 - **To Phase 03, from Phase 01's checks:** the document store schema gains `@card(0..)` on `doc-tag`, `doc-facet` and
   `node-facet` (TypeDB's `owns` defaults to `@card(0..1)`); and the stores' answer to a `@key` duplicated by two
-  concurrent writers on a server, which TypeDB lets both commit (ADR-019, Consequences).
+  concurrent writers on a server, which TypeDB lets both commit (ADR-019, Consequences). Done 2026-12-13: `@card(0..)`
+  on all three, and writes serialized within a process (founder's choice; one writer per database, ADR-019 amended).
+- **To Phase 04, from Phase 03:** move `@typedblite/typedb-server` from the data store's development dependencies to
+  its dependencies once it is published (until then the data store loads it only when asked).
 - **To Phase 02, from Phase 01's checks:** whether to keep `@typedb/driver-http` 3.10.0, which loses integers past
   2^53, or replace it with our own client behind `TypeDbClient` (ADR-019 D2). Decided 2026-12-13 (founder): our own
   client, in Phase 02; ADR-019 D2 and D9 amended.

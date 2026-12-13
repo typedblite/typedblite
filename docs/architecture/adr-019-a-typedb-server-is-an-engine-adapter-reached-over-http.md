@@ -171,7 +171,9 @@ The adapter never rewrites TypeDB's message to look like TypeDBLite's.
   transactions that insert the same key value both commit, and the database then holds two owners of it. Locally,
   TypeDBLite serializes transactions, so the second is refused. A store that relies on `@key` for uniqueness (both
   stores do, for their ids) can be given a duplicate by two writers racing on one server. Phase 02's contract suite
-  records it; how the stores answer it is Phase 03's.
+  records it; how the stores answer it is Phase 03's. **Answered in Phase 03** (amendment below): one engine runs
+  one write at a time, so within a process the second writer is refused; two processes on one database can still
+  race, so the guide says one writer per database.
 - 🔴 **Deleting a role player behaves differently** (finding 5). A store that relies on the local refusal loses it
   on a server.
 - **No replication, change stream or full-text search on a server.** A server is itself the shared store.
@@ -228,6 +230,39 @@ What it costs: about 200 lines we keep up with TypeDB's HTTP API (sign-in with a
 databases, one-shot queries, transactions), and no help with TLS roots or translated cluster addresses, which the
 driver had and the adapter never used. A server behind a private certificate authority is reached with Node's own
 `NODE_EXTRA_CA_CERTS`.
+
+## Amendment, Phase 03: one write at a time, and the stores on a server
+
+**Decided 2026-12-13 by the founder**, on how the stores answer a `@key` duplicated by two concurrent writers (the
+Consequences above): serialize writes within a process. `TypeDBServerEngine` now runs one write at a time per
+engine: a `define`, an `execute` outside a transaction and a `transaction` each wait for the write before them to
+end, so the second writer sees the first's key and TypeDB refuses it (`CNT9`). The work's own calls inside its
+transaction never wait, or it would wait on itself; reads never wait. This is what TypeDBLite already does, so a
+store behaves the same on both engines within one process.
+
+What it does not cover: **two processes on one database** (two `data-store` sidecars, or an application and a
+script) still race, because each has its own engine. The guide says **one writer per database**. The contract
+suite's concurrent case opens two engines, so it still records `'both-commit'` on a server. Making the key unique
+across processes would need something beyond the engine, such as a lock every writer takes; that would be its own
+decision.
+
+The rest of Phase 03, for the record:
+
+- **D7 is implemented.** The document store's runtime module takes an `engine`; with one that has no change log,
+  `search` and `compact` (whose `reclaim` is the vacuum) throw `OperationUnavailableError`, code
+  `operation-unavailable`, exit code 3, saying "Full-text search needs a TypeDBLite store" or "Compacting revision
+  history needs a TypeDBLite store". A search that is only structural (kind, facets, tags) refuses too: answering
+  half of a search would look like a full search that found less.
+- **Repeated attributes are owned with `@card(0..)`**: `node-facet`, `doc-facet`, `doc-tag`. TypeDB's `owns`
+  allows one value by default, so a second tag was refused at commit. TypeDBLite accepts the annotation with an
+  information diagnostic, so stores written before reopen unchanged.
+- **The data store chooses its engine** with `DATA_STORE_ENGINE` (or `--engine` after a long-lived mode):
+  `typedblite`, the default, or `typedb`, which needs `TYPEDB_URL`, `TYPEDB_DATABASE`, `TYPEDB_USERNAME` and
+  `TYPEDB_PASSWORD`. Both stores share that one database, which the data store creates when missing (a store's own
+  database, unlike D4's default for a caller of `connect`). Until Phase 04 publishes `@typedblite/typedb-server`, the
+  data store loads it only when asked, from the repository, and it is a development dependency there.
+- **D6's nightly run starts**: `.github/workflows/typedb-server.yml` runs on a schedule as well as by hand, and its
+  new `stores` job runs the acceptance features with both stores on the server (`acceptance:test-server`).
 
 ## References
 

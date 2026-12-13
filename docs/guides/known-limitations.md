@@ -71,6 +71,14 @@ Measured against TypeDB's own behavior specification (cited run: 2026-11-12, spe
 
 The full list, with the reason for each non-passing scenario, is in [CONFORMANCE.md](../../CONFORMANCE.md).
 
+## On a TypeDB server
+
+The stores can be kept on a TypeDB 3.x server through `@typedblite/typedb-server`
+([ADR-019](../architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)), which is not
+published yet. 🔴 **One writer per database**: one engine runs its writes one at a time, so a duplicate `@key` is
+refused within a process, but two processes writing to one database can both commit the same key. Full-text search
+and compaction need TypeDBLite's change log and are refused by name on a server.
+
 ## Performance and scale
 
 From the [load test](../development/performance.md#still-open), run on generated data of up to 100,000
