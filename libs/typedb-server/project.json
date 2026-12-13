@@ -49,6 +49,17 @@
         "cwd": "libs/typedb-server",
         "parallel": true
       }
+    },
+    "test-server": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        "typecheck"
+      ],
+      "cache": false,
+      "options": {
+        "command": "vitest run --config vitest.server.config.ts",
+        "cwd": "libs/typedb-server"
+      }
     }
   }
 }
