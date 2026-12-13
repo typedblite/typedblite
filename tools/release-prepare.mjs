@@ -8,6 +8,8 @@
 //   - `## [Unreleased]` in each changelog becomes `## [<version>] - <date>`, with a new empty one above it. The root changelog is
 //     written by hand (Keep a Changelog), so an `[Unreleased]` that has entries is kept as it is; an empty one is drafted from
 //     the commits, for the release pull request to be edited. The extensions' changelogs say they follow the bundle when empty;
+//   - the docs that say which version TypeDBLite is at (the five-minute tour, which a test holds to the minor, and the
+//     compatibility guide) name the new one;
 //   - the lockfile follows.
 // It never tags and never publishes: the release pull request is merged by a maintainer, `release-tag.yml` tags it, and
 // `release.yml` waits for approval in the `npm` environment.
@@ -83,6 +85,16 @@ export function withVersion(text, version) {
   return replaced;
 }
 
+/** The docs that say which version TypeDBLite is at, as "is at `x.y.z`" or "are at `x.y.z`". */
+export const VERSION_STATEMENTS = ['docs/guides/five-minute-tour.tql.md', 'docs/guides/compatibility.md'];
+
+/** A doc's text with the version it says TypeDBLite is at set, nothing else touched. */
+export function withStatedVersion(text, version) {
+  const pattern = /(\b(?:is|are) at `)\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(`)/g;
+  if (!pattern.test(text)) throw new Error('No "is at `x.y.z`" or "are at `x.y.z`" to set.');
+  return text.replace(pattern, `$1${version}$2`);
+}
+
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
 
 /** The Conventional Commits since `tag`, oldest first, merge commits and unconventional ones left out. */
@@ -131,10 +143,11 @@ function main() {
   write('CHANGELOG.md', promoteUnreleased(read('CHANGELOG.md'), version, date, drafted === '' ? undefined : drafted));
   write('apps/vscode/CHANGELOG.md', promoteUnreleased(read('apps/vscode/CHANGELOG.md'), version, date, 'No change to the extension: its version follows the TypeDBLite bundle\'s.'));
   write('apps/vscode/theme-bridge/CHANGELOG.md', promoteUnreleased(read('apps/vscode/theme-bridge/CHANGELOG.md'), version, date, 'No change to the Theme Bridge: its version follows the TypeDBLite bundle\'s.'));
+  for (const doc of VERSION_STATEMENTS) write(doc, withStatedVersion(read(doc), version));
   execFileSync('npm', ['install', '--package-lock-only'], { cwd: ROOT, stdio: 'inherit' });
 
-  git('add', 'apps/vscode/package.json', 'apps/vscode/theme-bridge/package.json', 'CHANGELOG.md', 'apps/vscode/CHANGELOG.md', 'apps/vscode/theme-bridge/CHANGELOG.md', 'package-lock.json');
-  git('commit', '--signoff', '-m', `chore(release): set the extensions, the changelogs and the lockfile to ${version}`);
+  git('add', 'apps/vscode/package.json', 'apps/vscode/theme-bridge/package.json', 'CHANGELOG.md', 'apps/vscode/CHANGELOG.md', 'apps/vscode/theme-bridge/CHANGELOG.md', ...VERSION_STATEMENTS, 'package-lock.json');
+  git('commit', '--signoff', '-m', `chore(release): set the extensions, the changelogs, the docs and the lockfile to ${version}`);
   console.log(`Prepared ${version}.`);
   output(true);
 }

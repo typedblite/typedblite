@@ -2,7 +2,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { draftChangelog, parseCommit, promoteUnreleased, withVersion } from './release-prepare.mjs';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { VERSION_STATEMENTS, draftChangelog, parseCommit, promoteUnreleased, withStatedVersion, withVersion } from './release-prepare.mjs';
+
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 test('a Conventional Commit is its type, scope and description', () => {
   assert.deepEqual(parseCommit('feat(runtime): add sort'), { type: 'feat', scope: 'runtime', description: 'add sort', breaking: false });
@@ -74,4 +80,18 @@ test('a manifest takes the version and keeps its formatting', () => {
   const text = '{\n  "name": "x",\n  "version": "1.0.0",\n  "license": "MPL-2.0"\n}\n';
   assert.equal(withVersion(text, '1.1.0'), '{\n  "name": "x",\n  "version": "1.1.0",\n  "license": "MPL-2.0"\n}\n');
   assert.equal(withVersion(text, '1.0.0'), text);
+});
+
+test('a doc that says which version TypeDBLite is at names the new one, and nothing else changes', () => {
+  assert.equal(
+    withStatedVersion('The packages are at `1.0.0`. Built with `1.0.0` tools.\nTypeDBLite is at `1.0.0-rc.1`.', '1.1.0'),
+    'The packages are at `1.1.0`. Built with `1.0.0` tools.\nTypeDBLite is at `1.1.0`.',
+  );
+  assert.throws(() => withStatedVersion('No version here.', '1.1.0'), /No "is at/);
+});
+
+test('every doc the release updates still says which version it is at', () => {
+  for (const doc of VERSION_STATEMENTS) {
+    assert.doesNotThrow(() => withStatedVersion(readFileSync(resolve(ROOT, doc), 'utf8'), '9.9.9'), doc);
+  }
 });
