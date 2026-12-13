@@ -1,4 +1,5 @@
-# The live-server checks of the TypeDB server adapter (ADR-019 D6), against TypeDB in a service container.
+# The TypeDB server adapter against a live TypeDB in a service container (ADR-019 D6): the live-server checks, and the
+# engine contract (`typedblite-typedb-server:test-server`).
 # Run by hand only, on a branch: `gh workflow run typedb-server.yml --ref <branch>`. Never part of the gate.
 # The server's version is ADR-019 D9's: raising it moves this image, the conformance oracle and the driver pin together.
 name: TypeDB server
@@ -41,3 +42,24 @@ jobs:
           name: typedb-server-checks
           path: typedb-server-checks.json
           if-no-files-found: ignore
+
+  engine-contract:
+    name: engine contract (TypeDB 3.10.4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      typedb:
+        image: typedb/typedb:3.10.4
+        ports:
+          - 8000:8000
+    env:
+      TYPEDB_URL: http://localhost:8000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      # The same suite node-host runs on TypeDBLite's own engine in every test run.
+      - run: npm exec nx -- run typedblite-typedb-server:test-server --output-style=stream

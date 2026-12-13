@@ -1,6 +1,6 @@
 ---
 kind: checklist
-status: in-progress
+status: complete
 feature: typedb-server-adapter
 phase: 01-the-adapter
 ---

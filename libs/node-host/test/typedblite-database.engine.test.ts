@@ -15,7 +15,9 @@ import {
  * The database handle over the real engine, with no fake: in memory and on disk.
  *
  * These run in an ordinary test run with no daemon, no container and no port, which is the point of an
- * embedded engine.
+ * embedded engine. What every engine must do (inserting, the duplicate-key refusal, an empty read, transactions) is
+ * the engine contract, `engine-port.contract.ts`, run here by `typedblite-database.contract.test.ts`; this file keeps
+ * what is the local engine's own: its message, and its file on disk.
  */
 
 const SCHEMA = `
@@ -28,41 +30,6 @@ entity widget,
 attribute widget-id, value string;
 attribute widget-label, value string;
 `;
-
-describe('TypeDBLiteDatabase in memory', () => {
-  let db: TypeDBLiteDatabase;
-
-  beforeEach(async () => {
-    db = await TypeDBLiteDatabase.open({ name: 'mem' });
-    await db.define(SCHEMA);
-  });
-
-  afterEach(async () => {
-    await db.close();
-  });
-
-  it('inserts and reads back', async () => {
-    await db.execute('insert $w isa widget, has widget-id "w1", has widget-label "first";');
-    const result = await db.query(
-      'match $w isa widget, has widget-id $id, has widget-label $l; select $id, $l;');
-    assert.equal(result.rows.length, 1);
-    assert.equal(requiredRowString(result.rows[0], 'id'), 'w1');
-    assert.equal(requiredRowString(result.rows[0], 'l'), 'first');
-  });
-
-  it('🔴 refuses a duplicate @key — the reason this feature exists', async () => {
-    await db.execute('insert $w isa widget, has widget-id "w1", has widget-label "first";');
-    // Application code cannot make this guarantee under concurrency. The database can.
-    await assert.rejects(async () =>
-      db.execute('insert $w isa widget, has widget-id "w1", has widget-label "second";'),
-    );
-  });
-
-  it('returns no rows rather than throwing when nothing matches', async () => {
-    const result = await db.query('match $w isa widget, has widget-id $id; select $id;');
-    assert.equal(result.rows.length, 0);
-  });
-});
 
 describe('constraint-violation detection', () => {
   it('matches a real violation, scoped to the attribute', async () => {

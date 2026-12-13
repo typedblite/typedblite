@@ -1,12 +1,11 @@
 # @typedblite/typedb-server
 
 TypeDBLite's **engine adapter for a TypeDB 3.x server**: the engine port `@typedblite/node-host`'s database handle
-takes, reached over TypeDB's HTTP API through TypeDB's own driver, `@typedb/driver-http` (ADR-019).
+takes, reached over TypeDB's HTTP API with its own small client over `fetch` (ADR-019).
 
 > **Not published yet.** This package is being built in the
 > [TypeDB server adapter](../../docs/planning/typedb-server-adapter/typedb-server-adapter.feature.md) feature. It is
 > `private` until that feature's Phase 04 adds it to the release, with its guide section and known limitations.
-> Transactions come in Phase 02: until then `database.transaction(...)` is refused by name.
 
 ```ts
 import { TypeDBLiteDatabase, requiredRowString } from '@typedblite/node-host';
@@ -26,6 +25,11 @@ await database.execute('insert $i isa item, has code "a";');
 const { rows } = await database.query('match $i isa item, has code $c; select $c;');
 rows.map((row) => requiredRowString(row, 'c')); // ['a']
 
+await database.transaction(async (tx) => {
+  await tx.execute('insert $i isa item, has code "b";');
+  await tx.execute('insert $i isa item, has code "c";');
+}); // both, or neither
+
 await database.close(); // the database stays on the server
 ```
 
@@ -35,6 +39,16 @@ await database.close(); // the database stays on the server
   'if-missing'` (ADR-019 D4).
 - **`define`, `execute` and `query`** each run as one query in a transaction of their own, committed in the same
   call, so a constraint TypeDB checks at commit (a missing `@key`) is that call's error.
+- **`transaction(work)`** runs every `execute` and `query` the work makes in one TypeDB write transaction (a read
+  sees the transaction's own writes), committed when the work resolves and closed unsaved when it throws. A refusal
+  TypeDB raises at commit is `transaction`'s error. 🔴 A refused statement closes TypeDB's transaction, so every
+  later statement in it is refused and nothing commits, even if the work caught the refusal
+  (`typedb.transaction-failed`). A transaction past `transactionTimeoutMs` (TypeDB's default is five minutes) fails
+  with `typedb.transaction-expired`. A call from outside the work, while it runs, is a one-shot query of its own.
+- **Every request is bounded** by `requestTimeoutMs` (default five minutes): a server that stops answering fails
+  the call with `typedb.timeout` instead of hanging it.
+- **Integers are exact** past ±2^53: the client reads each one from its digits, so `9007199254740993` comes back as
+  `9007199254740993`.
 - **Every query lifts TypeDB's answer limit** (10,000 rows by default) by passing `ANSWER_COUNT_LIMIT`. If TypeDB
   still cuts an answer short, the call throws rather than returning part of it (ADR-019 D10).
 - **Cells** offer what TypeDBLite's do: `asString`, `asInteger`, `asDouble`, the `is*` tests, `type`, `label`,
@@ -46,7 +60,8 @@ await database.close(); // the database stays on the server
   a parse error as `typedblite.parse-failed`, anything else as `typedb.<code>` (`typedb.CNT9` for a duplicate key,
   which `isUniqueConstraintViolation` recognises). The adapter's own refusals are in `TypeDBServerDiagnosticCode`.
   No password or token appears in a message.
-- **`close` never deletes the database.** `persist` does nothing: the server committed each write when it ran.
+- **`close` never deletes the database**, and closes any transaction still open without committing it. `persist`
+  does nothing: the server committed each write when it ran.
 
 ## Differences from a local store
 
@@ -54,11 +69,13 @@ Measured against TypeDB 3.10.4 (Phase 01; the full list goes into the guide in P
 
 - An `owns` without a cardinality is `@card(0..1)` on TypeDB: a second value fails at commit.
 - Two writers that insert the same `@key` value at the same time can both commit.
-- An integer past ±2^53 is refused: the driver has already rounded it.
 - A `fetch`'s documents come back as TypeDB gives them (`"12.3dec"`, nanoseconds, UTC as `+00:00`).
 
 ## Testing
 
 `nx test typedblite-typedb-server` needs no server: every spec runs on a stubbed client or a stubbed `fetch`. The
 manual **TypeDB server** workflow (`.github/workflows/typedb-server.yml`) runs TypeDB 3.10.4 as a service container
-and records what the server does where the adapter depends on it (`tools/typedb-server-checks.mjs`).
+and records what the server does where the adapter depends on it (`tools/typedb-server-checks.mjs`). Its
+`engine-contract` job runs `nx run typedblite-typedb-server:test-server`, which needs `TYPEDB_URL`: the engine
+contract suite `node-host` runs on TypeDBLite's own engine, run here on the server, and the checks only this client
+makes (exact integers).
