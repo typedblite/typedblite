@@ -5,6 +5,10 @@ packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
+No change to the extension: its version follows the TypeDBLite bundle's.
+
 ## [1.0.0] - 2026-12-04
 
 The first 1.0 release, and the feature-complete Workbench: the editor, notebooks, the debugger, the graph explorer, the doc-graph
