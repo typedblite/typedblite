@@ -23,7 +23,7 @@ function stripOld(text) {
   let result = text;
   for (const name of ATTRIBUTES) {
     result = result.replace(new RegExp(`(?:#[^\\n]*\\n)*attribute ${name}, value string;\\n`, 'g'), '');
-    result = result.replace(new RegExp(`\\n    owns ${name}(?=[,;])[,;]?`, 'g'), '');
+    result = result.replace(new RegExp(`\\n    owns ${name}(?: @card\\([^)]*\\))?(?=[,;])[,;]?`, 'g'), '');
   }
   return result;
 }

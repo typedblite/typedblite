@@ -40,11 +40,13 @@ entity graph,
     owns graph-id @key,
     owns graph-name;
 
+# 🔴 `@card(0..)` on a node's facets, which are repeated: TypeDB's `owns` allows one value by default, so a node with two
+# facets is refused at commit on a server (ADR-019). TypeDBLite accepts the annotation without enforcing it.
 entity graph-node,
     owns node-id @key,
     owns node-label,
     owns owning-graph-id,
-    owns node-facet,
+    owns node-facet @card(0..),
     owns node-revision,
     plays graph-edge:source,
     plays graph-edge:target;
