@@ -7,6 +7,8 @@
 //   2. the runtime on `node:sqlite`, with the language and content-revision packages and the TextMate grammar;
 //   3. the runtime on WASM SQLite (`@typedblite/runtime/wasm`), in Node;
 //   4. `@typedblite/node-host`: a schema'd database and a transaction;
+//   4a. `@typedblite/typedb-server`: it loads and connects, and with no server to reach it fails the connect with a
+//       diagnostic and no password in the message (a live server is the TypeDB server workflow's, not this);
 //   5. the published declarations, type-checked by `tsc` without `skipLibCheck`;
 //   6. the `browser` export condition, bundled for a browser, reaching no `node:` module.
 //
@@ -190,6 +192,27 @@ await database.close();
     run('node', ['--no-warnings', 'host.mjs'], app);
   });
 
+  check('the TypeDB server adapter loads, and refuses a server it cannot reach', () => {
+    writeFileSync(
+      join(app, 'server.mjs'),
+      `import assert from 'node:assert/strict';
+import { TypeDBLiteDatabase } from '@typedblite/node-host';
+import { TypeDBServerEngine, TypeDBServerDiagnosticCode, ANSWER_COUNT_LIMIT } from '@typedblite/typedb-server';
+
+assert.equal(typeof TypeDBLiteDatabase.open, 'function');
+assert.equal(TypeDBServerDiagnosticCode.databaseMissing, 'typedb.database-missing');
+assert.equal(ANSWER_COUNT_LIMIT, Number.MAX_SAFE_INTEGER);
+// Port 9 (discard) on the loopback address: nothing listens there, so the sign-in fails at once.
+const password = 'clean-room-secret';
+await assert.rejects(
+  TypeDBServerEngine.connect({ address: 'http://127.0.0.1:9', database: 'clean-room', username: 'admin', password, requestTimeoutMs: 5000 }),
+  (error) => error instanceof Error && !error.message.includes(password),
+);
+`,
+    );
+    run('node', ['--no-warnings', 'server.mjs'], app);
+  });
+
   check('the declarations, type-checked by tsc without skipLibCheck', () => {
     writeFileSync(
       join(app, 'tsconfig.json'),
@@ -202,13 +225,16 @@ import { initWasmSqlite, openWasmSqlite } from '@typedblite/runtime/wasm';
 import { createTypeQLiteServices, validateSync, type TypeQLiteFile } from '@typedblite/language';
 import * as revision from '@typedblite/content-revision';
 import { TypeDBLiteDatabase } from '@typedblite/node-host';
+import { TypeDBServerEngine, type TypeDBServerConnectOptions } from '@typedblite/typedb-server';
 
+const server: TypeDBServerConnectOptions = { address: 'http://localhost:8000', database: 'd', username: 'u', password: 'p' };
+const connect: (options: TypeDBServerConnectOptions) => Promise<TypeDBServerEngine> = TypeDBServerEngine.connect;
 const db: TypeDBLiteInterpreter = new TypeDBLiteInterpreter(':memory:', undefined, { openDatabase: openWasmSqlite });
 const name: string | undefined = db.query('match $p isa person, has name $n; select $n;').rows[0]?.n.asString();
 const binding: SqliteDatabase | undefined = undefined;
 const services = createTypeQLiteServices;
 const file: TypeQLiteFile | undefined = undefined;
-export { TypeDBLiteDatabase, name, binding, services, file, validateSync, initWasmSqlite, DiagnosticCode, revision };
+export { TypeDBLiteDatabase, name, binding, services, file, validateSync, initWasmSqlite, DiagnosticCode, revision, server, connect };
 `,
     );
     run('node', [join(app, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.json'], app, 'tsc');
