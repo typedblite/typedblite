@@ -6,7 +6,14 @@ Cucumber features for **every domain command and query** of the stores, written 
 ```
 npm exec nx -- run acceptance:test      # the guard, then every feature (about a second)
 npm run check-acceptance                # the guard alone
+TYPEDB_URL=http://localhost:8000 npm exec nx -- run acceptance:test-server   # the same features, stores on a TypeDB server
 ```
+
+`test-server` keeps both stores on the TypeDB server at `TYPEDB_URL` (`TYPEDB_USERNAME` and `TYPEDB_PASSWORD` default to
+`admin` and `password`), one new database per scenario, deleted after it ([ADR-019](../../docs/architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)).
+It fails rather than falls back when no server is named. Scenarios tagged `@change-log` need full-text search or compaction,
+which a server refuses, so they run only locally; scenarios tagged `@typedb-server` check that refusal, so they run only on a
+server. CI runs it in `.github/workflows/typedb-server.yml`, nightly and by hand.
 
 ## The rule
 

@@ -40,12 +40,15 @@ attribute doc-revision, value string;
 # *attribute type*, across every entity owning it, not per entity type. So `doc-id` may never be
 # reused as an ordinary reference on another entity; `graph-store`'s schema carries the same warning
 # and pays it with a separate `owning-graph-id`.
+# 🔴 `@card(0..)` on the two repeated attributes. TypeDB's `owns` allows one value by default (`@card(0..1)`), so a
+# document with two tags is refused at commit on a server (measured on TypeDB 3.10.4, ADR-019). TypeDBLite does not
+# enforce `@card` yet and accepts the annotation with an information diagnostic, so the local store is unchanged.
 entity document,
     owns doc-id @key,
     owns doc-title,
     owns doc-kind,
     owns doc-path,
     owns doc-body,
-    owns doc-facet,
-    owns doc-tag,
+    owns doc-facet @card(0..),
+    owns doc-tag @card(0..),
     owns doc-revision;

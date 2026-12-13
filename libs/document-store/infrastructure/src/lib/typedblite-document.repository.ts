@@ -25,6 +25,7 @@ import {
   DocumentRepository,
   DocumentStoreError,
   DuplicateDocumentError,
+  OperationUnavailableError,
   facetFromAttribute,
   facetToAttribute,
   normaliseFacet,
@@ -94,19 +95,33 @@ export async function openDocumentStore(
  */
 export class TypeDBLiteDocumentRepository extends DocumentRepository {
   /**
-   * 🔴 **The engine is required, not optional.**
+   * 🔴 **The engine is a required argument, and may be `undefined` only on purpose.**
    *
-   * `FullTextIndex` lives on `ChangeLog`, which lives on `SqliteEngine` — so a repository given
-   * only the database cannot search. Making the engine optional would mean `search` either throwing
-   * at call time or quietly returning nothing, and *"quietly returning nothing"* is the exact
-   * failure mode this store was built to replace. Use `createDocumentStore` and the question does
-   * not arise.
+   * `FullTextIndex` lives on `ChangeLog`, which lives on `SqliteEngine`, so a repository given only the database cannot
+   * search. An engine with no change log (a TypeDB server, ADR-019 D7) is passed as `undefined`, written out by the caller,
+   * and then `search` and `compact` **refuse by name** (`OperationUnavailableError`) rather than answering nothing:
+   * *"quietly returning nothing"* is the exact failure mode this store was built to replace. Use `createDocumentStore`
+   * for a local store and the question does not arise.
    */
   public constructor(
     private readonly database: TypeDBLiteDatabase,
-    private readonly engine: SqliteEngine,
+    private readonly engine: SqliteEngine | undefined,
   ) {
     super();
+  }
+
+  /** The change log, or a refusal that names the operation: a store on a TypeDB server keeps none (ADR-019 D7). */
+  private changeLog(operation: 'search' | 'compact'): SqliteEngine['changeLog'] {
+    if (this.engine) return this.engine.changeLog;
+    const what =
+      operation === 'search'
+        ? 'Full-text search needs a TypeDBLite store'
+        : 'Compacting revision history needs a TypeDBLite store';
+    throw new OperationUnavailableError(
+      `${what}: this document store runs on a TypeDB server, which keeps no change log to ${
+        operation === 'search' ? 'index' : 'compact'
+      }. Reading, listing and writing documents work as usual.`,
+    );
   }
 
   public async add(document: StoredDocument): Promise<DocumentWriteOutcome> {
@@ -267,8 +282,10 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
   ): Promise<DocumentSearchResult> {
     assertCriteriaAreUsable(criteria);
     const limit = criteria.limit ?? DEFAULT_SEARCH_LIMIT;
+    // Refused before either half runs: a structural answer alone would look like a full search that found less.
+    const changeLog = this.changeLog('search');
 
-    const textual = this.textualIds(criteria);
+    const textual = this.textualIds(criteria, changeLog);
     const structural = await this.structuralIds(criteria);
 
     let ids: string[];
@@ -306,6 +323,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
    */
   private textualIds(
     criteria: DocumentSearchCriteria,
+    changeLog: SqliteEngine['changeLog'],
   ): Map<string, number> | undefined {
     const clauses: string[] = [];
     // 🔴 **Every term quoted, for the reason the `tags` clause below already gave.** This
@@ -337,7 +355,7 @@ export class TypeDBLiteDocumentRepository extends DocumentRepository {
     }
     if (clauses.length === 0) return undefined;
 
-    const hits = this.engine.changeLog.fullText.search(
+    const hits = changeLog.fullText.search(
       clauses.join(' AND '),
       // Over-fetch, because the structural half narrows afterwards. Slicing to the caller's limit
       // before intersecting would drop matches that satisfy both.
@@ -428,14 +446,15 @@ ${patterns.join('\n')}
   public async compact(
     options: CompactionOptions = {},
   ): Promise<CompactionOutcome> {
-    const report = this.engine.changeLog.compact(
+    const changeLog = this.changeLog('compact');
+    const report = changeLog.compact(
       options.keepAncestors === undefined
         ? {}
         : { keepAncestors: options.keepAncestors },
     );
     // 🔴 After the transaction, never inside one — SQLite refuses `VACUUM` in a transaction, and
     // `compact` has already committed by the time it returns.
-    if (options.reclaim) this.engine.changeLog.vacuum();
+    if (options.reclaim) changeLog.vacuum();
     return {
       documents: report.entities,
       revisionsBefore: report.revisionsBefore,

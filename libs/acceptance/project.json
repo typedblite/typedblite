@@ -30,6 +30,30 @@
         "^build"
       ]
     },
+    "test-server": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "commands": [
+          "node --import tsx ../../node_modules/@cucumber/cucumber/bin/cucumber.js"
+        ],
+        "parallel": false,
+        "cwd": "libs/acceptance",
+        "env": {
+          "ACCEPTANCE_ENGINE": "typedb"
+        }
+      },
+      "dependsOn": [
+        "typecheck",
+        {
+          "projects": [
+            "data-store"
+          ],
+          "target": "build"
+        },
+        "^build"
+      ]
+    },
     "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,

@@ -567,8 +567,35 @@ them: see [Replication and search](../../docs/guides/replication-and-search.md).
 | `DATA_STORE_ROOT` | use this directory as the project root instead of searching upward | search from the working directory |
 | `--root <directory>` | after `--sidecar`, `--mcp` or `--repl`: the same as `DATA_STORE_ROOT` for that process | not set |
 | `DATA_STORE_PORT` | the HTTP transport's port (`0` picks a free one) | `3400` |
+| `DATA_STORE_ENGINE` | `typedblite` keeps the stores in files beneath the project; `typedb` keeps them on a TypeDB server ([below](#on-a-typedb-server)) | `typedblite` |
+| `--engine <name>` | after `--sidecar`, `--mcp` or `--repl`: the same as `DATA_STORE_ENGINE` for that process | not set |
+| `TYPEDB_URL`, `TYPEDB_DATABASE`, `TYPEDB_USERNAME`, `TYPEDB_PASSWORD` | the server, the database both stores use, and who to sign in as; all four are needed with `typedb` | not set |
 
 There is no configuration file.
+
+### On a TypeDB server
+
+With `DATA_STORE_ENGINE=typedb` both stores live in one database on a TypeDB 3.x server instead of in the marker
+directory ([ADR-019](../../docs/architecture/adr-019-a-typedb-server-is-an-engine-adapter-reached-over-http.md)). The
+project and its marker are still needed: they name the project and its namespace. The database is created when it
+is missing. The password never appears in a message.
+
+```bash
+DATA_STORE_ENGINE=typedb TYPEDB_URL=http://localhost:8000 TYPEDB_DATABASE=docs \
+TYPEDB_USERNAME=admin TYPEDB_PASSWORD=… data-store document.list
+```
+
+What changes on a server:
+
+- **Full-text search and compaction are refused by name** (`document.search` and `document.compact`, code
+  `operation-unavailable`, exit code 3): they work on TypeDBLite's change log, and a server keeps none. Adding,
+  reading, listing, updating and removing documents, the graphs and the documentation ingest work as usual.
+- 🔴 **One writer per database.** One `data-store` process runs its writes one at a time, so a duplicate id is refused
+  as it is locally. Two processes writing to the same database can race, and TypeDB then lets both copies of an id
+  commit. Run one `data-store` that writes to a database at a time.
+- **TypeDB is the stricter engine**: a write TypeDBLite accepts can be refused at commit, and every call is a
+  network round trip.
+- Until `@typedblite/typedb-server` is published, the server engine runs from this repository only.
 
 ## Architecture
 

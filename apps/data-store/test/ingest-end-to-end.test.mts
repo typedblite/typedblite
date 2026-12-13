@@ -486,7 +486,7 @@ describe('a document store written before revisions existed', () => {
     const current = await readFile(join(APP, '..', '..', 'libs', 'document-store', 'infrastructure', 'src', 'lib', 'document-store.schema.typeqlite'), 'utf8');
     const old = current
       .replace(/# `<generation>-<digest>`[\s\S]*?attribute doc-revision, value string;\n/, '')
-      .replace('owns doc-tag,\n    owns doc-revision;', 'owns doc-tag;');
+      .replace('owns doc-tag @card(0..),\n    owns doc-revision;', 'owns doc-tag @card(0..);');
     expect(old).not.toContain('doc-revision');
     const storage = join(root, '.data', 'document-store');
     await mkdir(storage, { recursive: true });

@@ -332,6 +332,18 @@ export class DuplicateDocumentError extends DocumentStoreError {
   }
 }
 
+/**
+ * The store cannot do this operation at all, as it is composed: a document store on a TypeDB server has no change log, so it
+ * cannot search full text or compact revision history (ADR-019 D7). Refused by name, so a caller never reads an empty answer as
+ * "nothing matched".
+ */
+export class OperationUnavailableError extends DocumentStoreError {
+  public constructor(message: string) {
+    super(message, 'operation-unavailable', REFUSED);
+    this.name = 'OperationUnavailableError';
+  }
+}
+
 /** The namespace used where a caller names no project: a library user without a project marker. */
 export const ID_NAMESPACE = 'default';
 

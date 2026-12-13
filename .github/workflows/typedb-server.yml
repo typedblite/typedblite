@@ -1,11 +1,14 @@
-# The TypeDB server adapter against a live TypeDB in a service container (ADR-019 D6): the live-server checks, and the
-# engine contract (`typedblite-typedb-server:test-server`).
-# Run by hand only, on a branch: `gh workflow run typedb-server.yml --ref <branch>`. Never part of the gate.
-# The server's version is ADR-019 D9's: raising it moves this image, the conformance oracle and the driver pin together.
+# The TypeDB server adapter against a live TypeDB in a service container (ADR-019 D6): the live-server checks, the
+# engine contract (`typedblite-typedb-server:test-server`), and the stores' acceptance features (`acceptance:test-server`).
+# Nightly on main since Phase 03, when the stores run on it, and by hand on a branch:
+# `gh workflow run typedb-server.yml --ref <branch>`. Never part of the gate.
+# The server's version is ADR-019 D9's: raising it moves this image and the conformance oracle together.
 name: TypeDB server
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 7 * * *"
 
 permissions:
   contents: read
@@ -63,3 +66,25 @@ jobs:
       - run: npm ci
       # The same suite node-host runs on TypeDBLite's own engine in every test run.
       - run: npm exec nx -- run typedblite-typedb-server:test-server --output-style=stream
+
+  stores:
+    name: store acceptance features (TypeDB 3.10.4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      typedb:
+        image: typedb/typedb:3.10.4
+        ports:
+          - 8000:8000
+    env:
+      TYPEDB_URL: http://localhost:8000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      # The acceptance features over the real composition root, with both stores on the server. Scenarios tagged
+      # @change-log (full-text search, compaction) run locally only; @typedb-server ones check the server refuses them.
+      - run: npm exec nx -- run acceptance:test-server --output-style=stream

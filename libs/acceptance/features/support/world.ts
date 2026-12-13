@@ -9,6 +9,8 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataStoreRuntimeModule } from '@typedblite/data-store';
 
+import { acceptanceServer, deleteDatabase, scenarioDatabase, type AcceptanceServer } from './typedb-server.js';
+
 defineParameterType(ActorParameterType);
 
 /**
@@ -17,6 +19,11 @@ defineParameterType(ActorParameterType);
  * a repository or a schema does, and it runs in milliseconds because nothing leaves the process.
  *
  * Each scenario gets its own stores, so no scenario depends on another.
+ *
+ * With `ACCEPTANCE_ENGINE=typedb` the same stores are kept on a TypeDB server instead (`acceptance:test-server`, ADR-019 Phase
+ * 03): each scenario gets a database of its own, deleted after it. Scenarios tagged `@change-log` need full-text search or
+ * compaction, which a server refuses by name, so they run only locally; `@typedb-server` scenarios check that refusal, so they run
+ * only on a server.
  */
 export class StoresWorld extends ActorWorld {
   private application?: INestApplication;
@@ -27,6 +34,8 @@ export class StoresWorld extends ActorWorld {
   public refusal: unknown;
   /** A scratch project directory the documentation ingest reads from, made fresh for each scenario and removed after it. */
   public projectRoot!: string;
+  private readonly server: AcceptanceServer | undefined = acceptanceServer();
+  private database?: string;
 
   public constructor(options: IWorldOptions) {
     super({ ...options, packageType: 'module' });
@@ -46,12 +55,14 @@ export class StoresWorld extends ActorWorld {
 
   public async open(): Promise<void> {
     this.projectRoot = mkdtempSync(join(tmpdir(), 'acceptance-project-'));
+    if (this.server) this.database = scenarioDatabase();
     const moduleRef = await Test.createTestingModule({
       imports: [
         await DataStoreRuntimeModule.forWorkspace({
           documents: { inMemory: true },
           graphs: { inMemory: true },
           docIngest: { root: this.projectRoot, namespace: 'acme' },
+          ...(this.server && this.database ? { server: { ...this.server, database: this.database } } : {}),
         }),
       ],
     }).compile();
@@ -63,6 +74,8 @@ export class StoresWorld extends ActorWorld {
 
   public async close(): Promise<void> {
     await this.application?.close();
+    // Only a scenario that reached the server made a database there.
+    if (this.server && this.database && this.application) await deleteDatabase(this.server, this.database);
     if (this.projectRoot) rmSync(this.projectRoot, { recursive: true, force: true });
   }
 }

@@ -470,10 +470,18 @@ describe('transactions', () => {
       await held;
     });
     await new Promise((resolve) => setTimeout(resolve, 5));
-    await engine.execute('insert $p isa person, has id "outside";');
+    await engine.query('match $p isa person; select $p;');
+    // A write from outside waits for the transaction to end (one write at a time), then runs on its own.
+    const outside = engine.execute('insert $p isa person, has id "outside";');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(client.calls.map((call) => call.kind)).toEqual(['read']);
     release();
     await transaction;
-    expect(client.calls.map((call) => call.query)).toEqual(['insert $p isa person, has id "outside";']);
+    await outside;
+    expect(client.calls.map((call) => call.query)).toEqual([
+      'match $p isa person; select $p;',
+      'insert $p isa person, has id "outside";',
+    ]);
     expect(client.transactions[0]?.steps).toEqual(['open:write', 'query:insert $p isa person, has id "inside";', 'commit']);
   });
 
@@ -510,5 +518,150 @@ describe('transactions', () => {
       TypeDBServerDiagnosticCode.closed,
     );
     expect(client.transactions).toEqual([]);
+  });
+});
+
+/**
+ * One write at a time per engine (ADR-019, Amendment: Phase 03): TypeDB lets two concurrent writers both commit the same
+ * `@key`, so the engine runs its writes in turn, as TypeDBLite does, and the second writer sees the first's key.
+ */
+describe('one write at a time', () => {
+  /** A client whose one-shot writes and transaction opens wait until released, recording when each starts and ends. */
+  class GatedClient extends StubClient {
+    readonly events: string[] = [];
+    private readonly gates: Array<() => void> = [];
+
+    release(): void {
+      this.gates.shift()?.();
+    }
+
+    async waiting(count: number): Promise<void> {
+      while (this.gates.length < count) await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+
+    override async oneShot(database: string, kind: TypeDbTransactionKind, query: string, options: { answerCountLimit: number }) {
+      this.events.push(`start:${query}`);
+      if (kind !== 'read') await new Promise<void>((resolve) => this.gates.push(resolve));
+      const answer = await super.oneShot(database, kind, query, options);
+      this.events.push(`end:${query}`);
+      return answer;
+    }
+
+    override async openTransaction(database: string, kind: TypeDbTransactionKind, options: { transactionTimeoutMillis?: number }) {
+      this.events.push('start:transaction');
+      return super.openTransaction(database, kind, options);
+    }
+
+    override async commit(transactionId: string) {
+      const answer = await super.commit(transactionId);
+      this.events.push('end:transaction');
+      return answer;
+    }
+  }
+
+  it('🔴 runs two writes asked for at once one after the other, in the order asked', async () => {
+    const client = new GatedClient();
+    const engine = await connectWith(client, OPTIONS);
+    const first = engine.execute('insert $p isa person, has id "a";');
+    const second = engine.execute('insert $p isa person, has id "a";');
+    await client.waiting(1);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(client.events).toEqual(['start:insert $p isa person, has id "a";']);
+    client.release();
+    await first;
+    await client.waiting(1);
+    client.release();
+    await second;
+    expect(client.events).toEqual([
+      'start:insert $p isa person, has id "a";',
+      'end:insert $p isa person, has id "a";',
+      'start:insert $p isa person, has id "a";',
+      'end:insert $p isa person, has id "a";',
+    ]);
+  });
+
+  it('opens a transaction only after the write before it ends, and runs the next write after it commits', async () => {
+    const client = new GatedClient();
+    const engine = await connectWith(client, OPTIONS);
+    const before = engine.execute('insert $p isa person, has id "before";');
+    const transaction = engine.transaction(async () => {
+      // Inside the work: runs in the transaction straight away, never waiting on the transaction itself.
+      await engine.execute('insert $p isa person, has id "inside";');
+    });
+    const after = engine.define('define attribute nickname, value string;');
+    await client.waiting(1);
+    expect(client.events).toEqual(['start:insert $p isa person, has id "before";']);
+    client.release();
+    await before;
+    await transaction;
+    await client.waiting(1);
+    client.release();
+    await after;
+    expect(client.events).toEqual([
+      'start:insert $p isa person, has id "before";',
+      'end:insert $p isa person, has id "before";',
+      'start:transaction',
+      'end:transaction',
+      'start:define attribute nickname, value string;',
+      'end:define attribute nickname, value string;',
+    ]);
+    expect(client.transactions[0]?.steps).toEqual(['open:write', 'query:insert $p isa person, has id "inside";', 'commit']);
+  });
+
+  it('lets reads run while a write waits', async () => {
+    const client = new GatedClient();
+    const engine = await connectWith(client, OPTIONS);
+    const write = engine.execute('insert $p isa person;');
+    await client.waiting(1);
+    await engine.query('match $p isa person; select $p;');
+    expect(client.events).toEqual([
+      'start:insert $p isa person;',
+      'start:match $p isa person; select $p;',
+      'end:match $p isa person; select $p;',
+    ]);
+    client.release();
+    await write;
+  });
+
+  it('runs the next write after one that failed, and still reports the failure', async () => {
+    const client = new StubClient();
+    const engine = await connectWith(client, OPTIONS);
+    client.answers.push({ failure: { status: 400, code: 'CNT9', message: '[CNT9] duplicate key' } });
+    const failed = caught(() => engine.execute('insert $p isa person, has id "a";'));
+    const next = engine.execute('insert $p isa person, has id "b";');
+    expect(diagnosticOf(await failed)?.code).toBe('typedb.CNT9');
+    await next;
+    expect(client.calls.map((call) => call.query)).toEqual([
+      'insert $p isa person, has id "a";',
+      'insert $p isa person, has id "b";',
+    ]);
+  });
+
+  it('runs the next write after a transaction whose work threw', async () => {
+    const client = new StubClient();
+    const engine = await connectWith(client, OPTIONS);
+    const thrown = new Error('the work failed');
+    const failed = caught(() =>
+      engine.transaction(async () => {
+        throw thrown;
+      }),
+    );
+    const next = engine.execute('insert $p isa person;');
+    expect(await failed).toBe(thrown);
+    await next;
+    expect(client.calls).toHaveLength(1);
+  });
+
+  it('refuses a write still waiting when the engine closes', async () => {
+    const client = new GatedClient();
+    const engine = await connectWith(client, OPTIONS);
+    const first = engine.execute('insert $p isa person, has id "a";');
+    const waiting = caught(() => engine.execute('insert $p isa person, has id "b";'));
+    await client.waiting(1);
+    await engine.close();
+    client.release();
+    await first;
+    expect(diagnosticOf(await waiting)?.code).toBe(TypeDBServerDiagnosticCode.closed);
+    expect(client.events).toEqual(['start:insert $p isa person, has id "a";', 'end:insert $p isa person, has id "a";']);
   });
 });

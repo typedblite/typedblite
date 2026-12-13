@@ -26,7 +26,7 @@ function schemaBeforeThisPhase(): string {
   let text = readGraphStoreSchema();
   for (const name of ADDITIONS) {
     text = text.replace(new RegExp(`(?:#[^\\n]*\\n)*attribute ${name}, value string;\\n`, 'g'), '');
-    text = text.replace(new RegExp(`\\n    owns ${name}(?=[,;])[,;]?`, 'g'), '');
+    text = text.replace(new RegExp(`\\n    owns ${name}(?: @card\\([^)]*\\))?(?=[,;])[,;]?`, 'g'), '');
   }
   return text;
 }

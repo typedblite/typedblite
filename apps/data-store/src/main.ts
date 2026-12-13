@@ -15,6 +15,7 @@ import {
   resolveProject,
   runtimeOptionsFor,
   type CreateDataStoreToolOptions,
+  EngineChoiceError,
 } from './app/data-store-tool.js';
 import { runInit } from './app/init.js';
 import { runMcpStdio, type McpTier } from './app/mcp.js';
@@ -143,7 +144,7 @@ async function main(): Promise<void> {
   try {
     process.exitCode = await runCli(process.argv.slice(2));
   } catch (error) {
-    if (error instanceof WorkspaceError) {
+    if (error instanceof WorkspaceError || error instanceof EngineChoiceError) {
       process.stderr.write(`${error.message}\n`);
     } else {
       process.stderr.write(
@@ -156,7 +157,7 @@ async function main(): Promise<void> {
 
 const guarded = <T>(started: Promise<T>): Promise<T | void> =>
   started.catch((error: unknown) => {
-    if (error instanceof WorkspaceError) {
+    if (error instanceof WorkspaceError || error instanceof EngineChoiceError) {
       process.stderr.write(`${error.message}\n`);
       process.exitCode = 1;
       return;
@@ -206,6 +207,17 @@ if (isEntryPoint()) {
       }
       process.env['DATA_STORE_ROOT'] = root;
       argv.splice(at, 2);
+    }
+    // `--engine <name>` is `DATA_STORE_ENGINE`, for the same reason: `typedb` keeps the stores on a TypeDB server.
+    const engineAt = argv.indexOf('--engine');
+    if (engineAt >= 0) {
+      const engine = argv[engineAt + 1];
+      if (!engine || engine.startsWith('--')) {
+        process.stderr.write('data-store: --engine needs a name: typedblite or typedb.\n');
+        process.exit(2);
+      }
+      process.env['DATA_STORE_ENGINE'] = engine;
+      argv.splice(engineAt, 2);
     }
   }
   // Only the first argument can be a mode. Everything after it belongs to the operation.
