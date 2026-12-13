@@ -1,0 +1,43 @@
+# The live-server checks of the TypeDB server adapter (ADR-019 D6), against TypeDB in a service container.
+# Run by hand only, on a branch: `gh workflow run typedb-server.yml --ref <branch>`. Never part of the gate.
+# The server's version is ADR-019 D9's: raising it moves this image, the conformance oracle and the driver pin together.
+name: TypeDB server
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: typedb-server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live-checks:
+    name: live checks (TypeDB 3.10.4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      typedb:
+        image: typedb/typedb:3.10.4
+        ports:
+          - 8000:8000
+    env:
+      TYPEDB_URL: http://localhost:8000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      # Check 6 drives the stores' real repositories, so they are built first.
+      - run: npm exec nx -- run-many -t build -p graph-store-infrastructure document-store-infrastructure
+      - run: node tools/typedb-server-checks.mjs --out typedb-server-checks.json
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: typedb-server-checks
+          path: typedb-server-checks.json
+          if-no-files-found: ignore
