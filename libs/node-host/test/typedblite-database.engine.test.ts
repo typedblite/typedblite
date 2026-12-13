@@ -88,6 +88,24 @@ describe('constraint-violation detection', () => {
     }
   });
 
+  it("matches TypeDB 3.10.4's own message for a duplicate key, scoped to the attribute", () => {
+    // Recorded verbatim from a TypeDB 3.10.4 server in the TypeDB server workflow (ADR-019 D11, Phase 01).
+    const typedb = new Error(
+      "[CNT9] Constraint '@unique' has been violated: there is a conflict for value '\"g1\"'.\n" +
+        "[DVL9] Instance [1E00 0000 0000 0000 0000 01] of type 'graph' has a key constraint violation for attribute " +
+        "ownership of 'graph-id', since it is not the unique owner of attribute '\"g1\"'.\n" +
+        '[COW5] Concept write failed due to a data validation error.\n' +
+        '[WEX1] Write execution failed due to a concept write error.\n' +
+        '[PEX6] Error executing write operation.\n' +
+        '[QEX14] Error while execution write pipeline.\n' +
+        '[TSV11] Query failed.\n' +
+        '[HSR16] Transaction error.',
+    );
+    assert.equal(isUniqueConstraintViolation(typedb, 'graph-id'), true);
+    assert.equal(isUniqueConstraintViolation(typedb, 'id'), false);
+    assert.equal(isUniqueConstraintViolation(typedb, 'node-id'), false);
+  });
+
   it('does not match an unrelated failure', async () => {
     assert.equal(isUniqueConstraintViolation(new Error('[QEX8] Error analysing query.'), 'x'), false);
     assert.equal(isUniqueConstraintViolation('not an error', 'x'), false);
