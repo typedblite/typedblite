@@ -125,7 +125,8 @@ what a maintainer does by hand if it is not running.
   anything, it force-pushes `release/next` and opens or updates one pull request, `chore(release): v<version>`, and dispatches CI and
   the PR title check on it. The branch holds what step 1 below describes: `nx release version`, then
   [`tools/release-prepare.mjs`](../../tools/release-prepare.mjs), which sets the extensions' manifests, promotes `## [Unreleased]`
-  in the three changelogs, and updates the lockfile. An `[Unreleased]` with entries is kept as written; an empty one is drafted from
+  in the three changelogs, names the new version where the five-minute tour and the compatibility guide say which version
+  TypeDBLite is at, and updates the lockfile. An `[Unreleased]` with entries is kept as written; an empty one is drafted from
   the commit subjects (`npm run release:prepare -- --draft` shows the draft). **Read it, and edit the changelog in the pull
   request**: the draft is a list of subjects, not release notes. A branch with a commit that is not the bot's is left alone, so
   that an edit is never overwritten. If the commits stop releasing anything, the pull request is closed.
