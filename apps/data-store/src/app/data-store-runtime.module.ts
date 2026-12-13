@@ -115,9 +115,8 @@ class ServerEngineShutdown implements OnApplicationShutdown {
  * The engine both stores share on a TypeDB server, creating its database when missing (ADR-019 D4: a store's own).
  *
  * @privateRemarks
- * 🔴 **Loaded only when asked for.** `@typedblite/typedb-server` stays private until Phase 04 of the adapter publishes
- * it, so it is a development dependency here, not a dependency: a published `data-store` that imported it at load would
- * fail to start for everyone. Until then the server engine works from this repository and nowhere else, and says so.
+ * **Loaded only when asked for.** `@typedblite/typedb-server` is a dependency, released with the data store, but a store
+ * kept in files never needs it, so it is imported here and not at load: the local path pays nothing for the server's.
  */
 async function connectServer(server: DataStoreServerOptions): Promise<NonNullable<DocumentStoreRuntimeOptions['engine']>> {
   let adapter: typeof import('@typedblite/typedb-server');
@@ -125,8 +124,8 @@ async function connectServer(server: DataStoreServerOptions): Promise<NonNullabl
     adapter = await import('@typedblite/typedb-server');
   } catch (error) {
     throw new Error(
-      'The TypeDB server engine needs @typedblite/typedb-server, which is not published yet: ' +
-        'it runs from the TypeDBLite repository only.',
+      'The TypeDB server engine needs @typedblite/typedb-server, which could not be loaded: ' +
+        'install it beside @typedblite/data-store, at the same version.',
       { cause: error },
     );
   }
