@@ -116,10 +116,15 @@ Only the maintainer can do these, once:
 **The version comes from the commits, and the release is prepared for you.** This section is what the automation does, and
 what a maintainer does by hand if it is not running.
 
-- **The rule** is in `nx.json` (`release.conventionalCommits`) and the table in [CONTRIBUTING.md](../../CONTRIBUTING.md#releases):
+- **The rule** is in [`tools/release-prepare.mjs`](../../tools/release-prepare.mjs) and the table in [CONTRIBUTING.md](../../CONTRIBUTING.md#releases):
   `feat` is a minor, `fix`, `perf` and `revert` a patch, a `!` or a `BREAKING CHANGE:` footer a major, and `docs`, `test`,
-  `chore`, `ci`, `build`, `refactor` and `style` release nothing. The last release is the latest `v*` tag; Nx reads the commits since it
-  that changed a released package, and the biggest change decides. Pull requests are merged with a merge commit, so each of a
+  `chore`, `ci`, `build`, `refactor` and `style` release nothing. The last release is the latest `v*` tag. Of the commits since it,
+  only those that change a file that ships count (`SHIPPED_DIRS` and `ships()`: a published package, a library the extension
+  bundles, or the extension, without their tests, Markdown or test configuration), and the biggest change among them decides. A
+  pull request that changes only the website, the playground or `tools/` releases nothing. The script passes the bump to
+  `nx release version <bump>`: Nx's own reading of the commits would count any `package-lock.json` change against every
+  package (that is how a playground change opened an empty 1.2.0). It also stops if a package depends on a project outside
+  `SHIPPED_DIRS`, whose changes would otherwise go uncounted. Pull requests are merged with a merge commit, so each of a
   pull request's commits is read as it was written: `pr-title.yml` fails a pull request with a commit that is not a Conventional Commit.
 - **[`release-prepare.yml`](../../.github/workflows/release-prepare.yml)** runs on every push to `main`. If the commits release
   anything, it force-pushes `release/next` and opens or updates one pull request, `chore(release): v<version>`, and dispatches CI and
@@ -143,7 +148,8 @@ change, and changes nothing.
 
 **One bundle, one version.** A release is one pull request that sets the version of the packages and of both
 extensions, and two tags on its merge commit: `v<version>` for npm (below) and `typedblite-v<version>` for the
-[extensions](#the-vs-code-extensions). Run `nx release version` first, then set the two extension manifests and the
+[extensions](#the-vs-code-extensions). Run `nx release version <version or bump>` first (`npm run release:prepare -- --draft`
+says which bump the commits ask for), then set the two extension manifests and the
 lockfile (`npm install --package-lock-only`): its check fails while only one side has moved.
 
 1. **On a branch, write the release.** In `CHANGELOG.md`, rename `## [Unreleased]` to

@@ -1,9 +1,17 @@
 // Prepare the next release from the Conventional Commits since the last one: `node tools/release-prepare.mjs`.
 //
-// Nx release decides the version (nx.json: `feat` is a minor, `fix` and `perf` a patch, `!` or a `BREAKING CHANGE:` footer a major,
-// and `docs`, `test`, `chore`, `ci`, `build`, `refactor` and `style` change nothing that ships, so they release nothing), sets it in
-// the packages and the lockfile, and commits `chore(release): v<version>`. This script does the rest of what
-// docs/development/releasing.md used to ask a maintainer to do by hand, in a second commit:
+// The version comes from the commits that change something a user gets, and only from those. A commit counts when its type releases
+// (`feat` a minor; `fix`, `perf` and `revert` a patch; `!` or a `BREAKING CHANGE:` footer a major) AND it changes a file that ships:
+// one in a published package, a library the extension bundles, or the extension (`SHIPPED_DIRS`), but not its tests, smoke tests,
+// benchmarks, Markdown or test configuration (`ships`). So a pull request that changes only the website, the playground or the
+// tools releases nothing, whatever its type, and is not in the changelog draft.
+//
+// 🔴 The script decides the bump and passes it to `nx release version <bump>`, instead of letting Nx read the commits. Nx counts a
+// commit by `nx affected`, which marks every project for any change to package-lock.json (one line for the playground did it, and
+// opened a 1.2.0 with no change to any package), and a README as a change to its package.
+//
+// `nx release version` then sets the version in the packages and the lockfile and commits `chore(release): v<version>`. This script
+// does the rest of what docs/development/releasing.md used to ask a maintainer to do by hand, in a second commit:
 //   - the two VS Code extensions' manifests take the same version (a manifest test and `check-packages` hold them to it);
 //   - `## [Unreleased]` in each changelog becomes `## [<version>] - <date>`, with a new empty one above it. The root changelog is
 //     written by hand (Keep a Changelog), so an `[Unreleased]` that has entries is kept as it is; an empty one is drafted from
@@ -15,11 +23,15 @@
 // `release.yml` waits for approval in the `npm` environment.
 //
 //   node tools/release-prepare.mjs             run it: the exit is 0 either way, and `released=true|false` goes to $GITHUB_OUTPUT
-//   node tools/release-prepare.mjs --draft     print the changelog draft for the commits since the last release, and stop
+//   node tools/release-prepare.mjs --draft     print the bump, the changelog draft and the commits left out since the last
+//                                              release, and stop
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { LOCKSTEP_PRIVATE, PUBLISHABLE } from './publishable.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -33,6 +45,60 @@ export function parseCommit(subject, body = '') {
   const [, type, scope, bang, description] = match;
   const breaking = bang === '!' || /^BREAKING[ -]CHANGE: /m.test(body);
   return { type, scope, description, breaking };
+}
+
+/** The extension's Nx project and folder; the Theme Bridge is inside it. */
+export const EXTENSION = { project: 'typeqlite-vscode', dir: 'apps/vscode' };
+
+/** The folders whose files reach a user: the npm packages, the libraries the extension bundles, and the extension. */
+export const SHIPPED_DIRS = [...PUBLISHABLE, ...LOCKSTEP_PRIVATE, EXTENSION].map((entry) => entry.dir);
+
+/** Folders inside a shipped one that never ship. */
+const NOT_SHIPPED_DIRS = new Set(['test', 'test-browser', 'server-test', 'e2e', 'smoke', 'bench']);
+/** Files inside a shipped folder that never ship, or that change nothing a user runs (a README waits for the next release). */
+const NOT_SHIPPED_FILE =
+  /(?:^|\/)(?:[^/]+\.md|project\.json|tsconfig\.spec\.json|\.gitignore|[^/]+\.(?:test|spec)\.[cm]?[jt]sx?|vitest(?:\.[a-z]+)?\.config\.[cm]?[jt]s|playwright\.config\.[cm]?[jt]s|esbuild\.e2e\.mjs)$/;
+
+/** Whether a file, by its path from the repository root, reaches a user of a package or the extension. */
+export function ships(file) {
+  const dir = SHIPPED_DIRS.filter((shipped) => file.startsWith(`${shipped}/`)).sort((a, b) => b.length - a.length)[0];
+  if (dir === undefined) return false;
+  const rest = file.slice(dir.length + 1);
+  if (rest.split('/').slice(0, -1).some((part) => NOT_SHIPPED_DIRS.has(part))) return false;
+  return !NOT_SHIPPED_FILE.test(rest);
+}
+
+/** The bump a commit asks for by its type alone, or `undefined` for a type that releases nothing. */
+const bumpOfType = (commit) => {
+  if (commit.breaking) return 'major';
+  if (commit.type === 'feat') return 'minor';
+  if (commit.type === 'fix' || commit.type === 'perf' || commit.type === 'revert') return 'patch';
+  return undefined;
+};
+
+/** Whether a commit counts toward a release: its type releases something and it changes a file that ships. */
+export const releases = (commit) => bumpOfType(commit) !== undefined && commit.files.some(ships);
+
+/** The biggest bump the commits that count ask for (`major`, `minor` or `patch`), or `undefined` when none counts. */
+export function bumpOf(commits) {
+  const bumps = new Set(commits.filter(releases).map(bumpOfType));
+  return ['major', 'minor', 'patch'].find((bump) => bumps.has(bump));
+}
+
+/**
+ * The projects a shipped project depends on, in the Nx project graph (`nx graph --file`), whose folder is not in `SHIPPED_DIRS`:
+ * a change to one would reach users and not count. Empty when the list is complete.
+ */
+export function uncountedDependencies(graph, shippedProjects, shippedDirs = SHIPPED_DIRS) {
+  const seen = new Set();
+  const visit = (name) => {
+    if (seen.has(name) || graph.nodes[name] === undefined) return;
+    seen.add(name);
+    for (const dependency of graph.dependencies[name] ?? []) visit(dependency.target);
+  };
+  for (const name of shippedProjects) visit(name);
+  const covered = (root) => shippedDirs.some((dir) => root === dir || root.startsWith(`${dir}/`));
+  return [...seen].filter((name) => !covered(graph.nodes[name].data.root)).sort();
 }
 
 /** The changelog section a commit belongs in, or `undefined` for one that changes nothing a user sees. */
@@ -97,18 +163,44 @@ export function withStatedVersion(text, version) {
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
 
-/** The Conventional Commits since `tag`, oldest first, merge commits and unconventional ones left out. */
-export function commitsSince(tag, until = 'HEAD') {
-  const log = git('log', '--reverse', '--format=%s%x1f%b%x1e', `${tag}..${until}`);
+/** The format `parseLog` reads: each commit starts with a record separator, then its subject and body, then the files it changed. */
+const LOG_FORMAT = '%x1e%s%x1f%b%x1f';
+
+/** `git log --name-only --format=LOG_FORMAT` as Conventional Commits with the files each changed, unconventional ones left out. */
+export function parseLog(log) {
   return log
     .split('\x1e')
-    .map((entry) => entry.trim())
-    .filter(Boolean)
+    .filter((entry) => entry.trim() !== '')
     .map((entry) => {
-      const [subject, body] = entry.split('\x1f');
-      return parseCommit(subject ?? '', body ?? '');
+      const [subject = '', body = '', names = ''] = entry.split('\x1f');
+      const commit = parseCommit(subject, body);
+      return commit && { ...commit, files: names.split('\n').map((name) => name.trim()).filter(Boolean) };
     })
     .filter((commit) => commit !== undefined);
+}
+
+/** The Conventional Commits since `tag`, oldest first, each with the files it changed; merge commits and unconventional ones left out. */
+export const commitsSince = (tag, until = 'HEAD') =>
+  parseLog(git('log', '--reverse', '--no-merges', '--name-only', `--format=${LOG_FORMAT}`, `${tag}..${until}`));
+
+/** Fails when a project bundled into a package or the extension is in a folder `SHIPPED_DIRS` leaves out. */
+function checkShippedDirs() {
+  const scratch = mkdtempSync(join(tmpdir(), 'release-prepare-'));
+  try {
+    const file = join(scratch, 'graph.json');
+    execFileSync('npm', ['exec', 'nx', '--', 'graph', `--file=${file}`], { cwd: ROOT, stdio: 'ignore' });
+    const { graph } = JSON.parse(readFileSync(file, 'utf8'));
+    const shippedProjects = [...PUBLISHABLE, ...LOCKSTEP_PRIVATE, EXTENSION].map((entry) => entry.project);
+    const missing = uncountedDependencies(graph, shippedProjects);
+    if (missing.length > 0) {
+      throw new Error(
+        `A package or the extension depends on ${missing.join(', ')}, whose changes would not count toward a release. ` +
+          'Add its folder to SHIPPED_DIRS in tools/release-prepare.mjs (or to tools/publishable.mjs).',
+      );
+    }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
 
 const lastTag = () => git('describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*');
@@ -116,26 +208,36 @@ const read = (path) => readFileSync(resolve(ROOT, path), 'utf8');
 const write = (path, text) => writeFileSync(resolve(ROOT, path), text);
 
 function main() {
-  const draft = process.argv.includes('--draft');
   const tag = lastTag();
-  if (draft) {
-    console.log(draftChangelog(commitsSince(tag)) || `Nothing user-facing since ${tag}.`);
+  const commits = commitsSince(tag);
+  const counted = commits.filter(releases);
+  const bump = bumpOf(commits);
+
+  if (process.argv.includes('--draft')) {
+    console.log(bump === undefined ? `Nothing to release since ${tag}.` : `A ${bump} release since ${tag}.\n\n${draftChangelog(counted)}`);
+    const leftOut = commits.filter((commit) => bumpOfType(commit) !== undefined && !releases(commit));
+    if (leftOut.length > 0) {
+      console.log('\nLeft out, because they change no file that ships:');
+      for (const commit of leftOut) console.log(`- ${commit.type}${commit.scope ? `(${commit.scope})` : ''}: ${commit.description}`);
+    }
     return;
   }
   const output = (released) => process.env.GITHUB_OUTPUT && appendFileSync(process.env.GITHUB_OUTPUT, `released=${released}\n`);
 
-  const before = git('rev-parse', 'HEAD');
-  execFileSync('npm', ['exec', 'nx', '--', 'release', 'version'], { cwd: ROOT, stdio: 'inherit' });
-  if (git('rev-parse', 'HEAD') === before) {
-    console.log(`Nothing to release since ${tag}.`);
+  checkShippedDirs();
+  if (bump === undefined) {
+    console.log(`Nothing to release since ${tag}: no commit that releases changes a file that ships.`);
     output(false);
     return;
   }
 
+  const before = git('rev-parse', 'HEAD');
+  execFileSync('npm', ['exec', 'nx', '--', 'release', 'version', bump], { cwd: ROOT, stdio: 'inherit' });
+  if (git('rev-parse', 'HEAD') === before) throw new Error(`nx release version ${bump} made no release commit.`);
+
   const version = JSON.parse(read('libs/runtime/package.json')).version;
   const date = new Date().toISOString().slice(0, 10);
-  // The commits are read up to the release commit Nx has just made, which holds only version numbers.
-  const drafted = draftChangelog(commitsSince(tag, 'HEAD~1'));
+  const drafted = draftChangelog(counted);
 
   for (const manifest of ['apps/vscode/package.json', 'apps/vscode/theme-bridge/package.json']) {
     write(manifest, withVersion(read(manifest), version));
