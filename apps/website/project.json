@@ -21,6 +21,11 @@
       "dependsOn": ["build-site"],
       "options": { "commands": ["node scripts/check-site.mjs", "node scripts/check-highlighting.mjs", "node scripts/check-playground.mjs", "node scripts/check-sync-demo.mjs"], "parallel": false, "cwd": "apps/website" }
     },
+    "smoke": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build-site"],
+      "options": { "command": "playwright test", "cwd": "apps/website" }
+    },
     "dev": {
       "executor": "nx:run-commands",
       "dependsOn": ["prepare", "playground:build", "sync-demo:build-browser"],
