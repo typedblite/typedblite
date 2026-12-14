@@ -36,7 +36,7 @@ jobs:
           fi
 
       # The version comes from the commits, not the title: pull requests are merged with a merge commit, so each of their commits
-      # stays in the history for Nx release to read (nx.json). A commit that is not a Conventional Commit would release as nothing,
+      # stays in the history for tools/release-prepare.mjs to read. A commit that is not a Conventional Commit would release as nothing,
       # and a `fix` that should have been a `feat` would release as a patch. Merge commits are skipped.
       - name: Check every commit's subject
         env:

@@ -141,8 +141,7 @@ the language, diagnostic codes, stores, revisions, the CLI's flags or the requir
 ## Releases
 
 The npm packages are released together, at one version, with **Nx release**, and the version comes from the commit
-types ([Semantic Versioning](https://semver.org)). Commits are read since the last release that touched a published
-package:
+types ([Semantic Versioning](https://semver.org)), read since the last release:
 
 | Commit | Next version | In the changelog |
 | --- | --- | --- |
@@ -150,6 +149,13 @@ package:
 | `fix`, `perf`, `revert` | patch (`1.0.0` → `1.0.1`) | Fixed, Changed, Changed |
 | any type with `!`, or a `BREAKING CHANGE:` footer | major (`1.0.0` → `2.0.0`) | Changed, marked **Breaking** |
 | `docs`, `test`, `chore`, `ci`, `build`, `refactor`, `style` | no release | not listed |
+
+**A commit counts only if it changes a file that ships**: source or a manifest in a published package, in a library the
+extension bundles, or in the extension. Tests, smoke tests, benchmarks, Markdown, test configuration and
+`package-lock.json` do not ship, and nor does anything outside those packages, such as the website, the playground
+or `tools/`. So a pull request that changes only the website releases nothing, whatever its type, and is left out of
+the changelog. Choose the type by what you changed all the same: `feat(website): …` is right for a new page.
+`npm run release:prepare -- --draft` shows the next bump, the draft and the commits it left out.
 
 The biggest change wins. A `docs` or `test` commit changes nothing that is published, so by itself it releases nothing.
 A release pull request is then opened and kept up to date by a workflow; a maintainer reads its changelog, merges it, and
