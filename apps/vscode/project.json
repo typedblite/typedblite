@@ -117,6 +117,16 @@
         "cwd": "apps/vscode"
       }
     },
+    "smoke": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        "package"
+      ],
+      "options": {
+        "command": "playwright test",
+        "cwd": "apps/vscode"
+      }
+    },
     "package": {
       "executor": "nx:run-commands",
       "dependsOn": [

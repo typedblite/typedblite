@@ -11,3 +11,7 @@ vitest.config.ts
 .gitignore
 dist/**
 theme-bridge/**
+smoke/**
+smoke-results/**
+smoke-report/**
+playwright.config.ts

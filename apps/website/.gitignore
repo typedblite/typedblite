@@ -13,3 +13,6 @@
 # Astro
 /dist/
 /.astro/
+# Playwright smoke tests (playwright.config.ts)
+/smoke-results/
+/smoke-report/

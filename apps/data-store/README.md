@@ -598,6 +598,9 @@ What changes on a server:
 - The rest of what differs on a server, and how to use the adapter from an application, is in
   [On a TypeDB server](../../docs/guides/embedding-the-runtime.md#on-a-typedb-server).
 
+To try it from a checkout, `npm run dev:typedb` starts a TypeDB server in Docker and serves this app's HTTP API on it,
+restarting it as the stores or the adapter change ([the adapter's README](../../libs/typedb-server/README.md#by-hand)).
+
 ## Architecture
 
 ```mermaid

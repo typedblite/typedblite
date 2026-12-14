@@ -99,12 +99,17 @@ npm exec nx -- run website:dev          # astro dev with live reload; builds the
 npm exec nx -- run website:build-site   # the whole site into apps/website/dist
 npm exec nx -- run website:check        # build it, then follow every internal link in dist/
 npm run site                            # build, then serve dist/ on http://localhost:4321
+npm exec nx -- run website:smoke        # build it, then click through every interaction with Playwright
 ```
 
 `build-site` builds the playground and the sync demo, runs `astro build` (which generates the API pages, below), then
 `scripts/assemble.mjs` copies their scripts, workers and `.wasm` beside the pages Astro built at `/playground/` and `/sync-demo/`,
 `check` runs four scripts on the result. `check-site.mjs`: every `href` and `src` resolves to
 a file, every `#fragment` resolves to an id (the API pages included), and the playground, the API and the search index exist. `check-highlighting.mjs`, `check-playground.mjs` and `check-sync-demo.mjs`, above. It is a step of `npm run gate`.
+
+`smoke` drives every interaction on the built site with Playwright (`apps/website/smoke/`): the shell, a phone-sized
+screen, and each control of the playground, the notebook and the sync demo. See
+[Testing](testing.md#the-smoke-tests-the-editor-and-the-site-driven-as-a-person-drives-them).
 
 ## The API reference is pages of the site
 

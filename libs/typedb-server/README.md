@@ -86,3 +86,13 @@ and records what the server does where the adapter depends on it (`tools/typedb-
 `engine-contract` job runs `nx run typedblite-typedb-server:test-server`, which needs `TYPEDB_URL`: the engine
 contract suite `node-host` runs on TypeDBLite's own engine, run here on the server, and the checks only this client
 makes (exact integers).
+
+### By hand
+
+`npm run dev:typedb` starts TypeDB 3.10.4 in Docker (container `typedblite-dev-typedb`, data kept in a volume), builds
+this package with the stores, and serves the data store's HTTP API on `http://localhost:3400/api/data-store/help` with
+both stores on that server. It watches this package, the engine, `node-host`, the three store contexts and their schema
+files, and restarts the data store after each rebuild, so an edit can be tried with `curl` straight away. `-- --fresh`
+deletes the dev database first (for a schema change TypeDB refuses on the old one), `-- --no-watch` serves without
+watching, `-- --stop` stops the container. The settings are at the top of
+[tools/dev-typedb.mjs](../../tools/dev-typedb.mjs); with `TYPEDB_URL` set it uses that server and leaves Docker alone.
