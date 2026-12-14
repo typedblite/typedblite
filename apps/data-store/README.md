@@ -597,6 +597,9 @@ What changes on a server:
   network round trip.
 - Until `@typedblite/typedb-server` is published, the server engine runs from this repository only.
 
+To try it from a checkout, `npm run dev:typedb` starts a TypeDB server in Docker and serves this app's HTTP API on it,
+restarting it as the stores or the adapter change ([the adapter's README](../../libs/typedb-server/README.md#by-hand)).
+
 ## Architecture
 
 ```mermaid
