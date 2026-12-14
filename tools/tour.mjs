@@ -24,6 +24,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packResult } from './npm-pack.mjs';
 import { PUBLISHABLE } from './publishable.mjs';
 import { parseTour, withoutSqliteWarning } from './tour-doc.mjs';
 
@@ -78,7 +79,7 @@ try {
   console.log(`tour: ${room}\n`);
   const packed = Object.fromEntries(
     PUBLISHABLE.map(({ project: name, dir }) => {
-      const [{ filename }] = JSON.parse(must(run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', tarballs], join(ROOT, dir)), `npm pack ${dir}`));
+      const { filename } = packResult(must(run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', tarballs], join(ROOT, dir)), `npm pack ${dir}`));
       return [name, join(tarballs, filename)];
     }),
   );

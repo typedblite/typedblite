@@ -20,6 +20,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packResult } from './npm-pack.mjs';
 import { PUBLISHABLE } from './publishable.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -98,7 +99,7 @@ try {
   // Pack, as `npm publish` would, and install the tarballs together, so each internal dependency is met by
   // its tarball and not looked up on the registry.
   const packed = PUBLISHABLE.map(({ dir }) => {
-    const [{ filename }] = JSON.parse(run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', tarballs], join(ROOT, dir)));
+    const { filename } = packResult(run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', tarballs], join(ROOT, dir)));
     return join(tarballs, filename);
   });
   const rootManifest = readJson(join(ROOT, 'package.json'));

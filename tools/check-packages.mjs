@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packResult } from './npm-pack.mjs';
 import { LOCKSTEP_PRIVATE, PUBLISHABLE, REPOSITORY } from './publishable.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -53,7 +54,7 @@ function pack(dir) {
     shell: process.platform === 'win32',
   });
   if (result.status !== 0) throw new Error(`npm pack failed in ${dir}:\n${result.stderr}`);
-  return JSON.parse(result.stdout)[0];
+  return packResult(result.stdout);
 }
 
 const problems = [];
