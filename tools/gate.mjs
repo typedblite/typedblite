@@ -45,9 +45,12 @@ function clean() {
   for (const group of ['libs', 'apps']) walk(join(ROOT, group));
 }
 
-/** The e2e launches an Electron VS Code, which needs a display. */
+/**
+ * The e2e and the smoke tests launch an Electron VS Code, which needs a display. One run packages the extension once for
+ * both, and `--parallel=1` keeps the two VS Codes from running at the same time.
+ */
 function e2eCommand() {
-  const command = 'npm exec nx -- run typeqlite-vscode:e2e';
+  const command = 'npm exec nx -- run-many -t e2e smoke -p typeqlite-vscode --parallel=1';
   if (process.platform !== 'linux' || process.env.DISPLAY || process.env.WAYLAND_DISPLAY) return command;
   if (spawnSync('which', ['xvfb-run'], { stdio: 'ignore' }).status === 0) return `xvfb-run --auto-servernum ${command}`;
   throw new Error('the VS Code e2e needs a display, and there is neither a DISPLAY nor `xvfb-run`. Install xvfb, or run `npm run gate -- --quick`.');
@@ -84,10 +87,13 @@ const steps = [
         // (apps/sync-demo/test-browser/browser-hub.test.ts). The rest of sync-demo's browser tests (Electron, the PWA
         // and the story driver) are not part of the gate.
         { name: 'sync demo in Chromium (in-browser hub)', run: requireChromium, command: 'npm exec nx -- run sync-demo:test-browser-hub' },
-        // The site: the guides, the API reference and the playground built into one folder, and every internal
-        // link in it followed (apps/website/scripts/check-site.mjs).
-        { name: 'website', command: 'npm exec nx -- run website:check' },
-        { name: 'VS Code e2e', command: () => e2eCommand() },
+        // The site: the guides, the API reference and the playground built into one folder, every internal link in it
+        // followed (apps/website/scripts/check-site.mjs), and every interaction on it driven with Playwright
+        // (apps/website/smoke/). One run builds the site once for both.
+        { name: 'website (checks and smoke tests)', run: requireChromium, command: 'npm exec nx -- run-many -t check smoke -p website --parallel=1' },
+        // The extension's e2e cases inside VS Code (apps/vscode/e2e/), then the smoke tests that drive its window with
+        // Playwright (apps/vscode/smoke/).
+        { name: 'VS Code e2e and smoke tests', command: () => e2eCommand() },
         // The tarballs installed in an empty directory and used (tools/clean-room.mjs). It installs their
         // dependencies from the configured registry, so it needs the network the first time.
         { name: 'clean-room install', command: 'npm run clean-room' },

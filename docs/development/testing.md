@@ -74,8 +74,9 @@ npm run gate -- --quick # the first six steps only
 `*.tsbuildinfo`, `coverage/`), **build**, **typecheck**, **package contents** (what `npm publish` would ship,
 `npm run check-packages`), **API** (the API reference builds cleanly and every type it mentions is exported,
 `npm run check-api`), **test** with `CI=true` (so the 80% coverage floor and the conformance report card
-both apply), the **WASM** suite, the engine's **browser** suite, the **playground** in Chromium, the **website** (built, with every internal link followed), the **VS Code
-e2e**, and the **clean-room install** (`npm run clean-room`: the npm tarballs installed in an empty directory
+both apply), the **WASM** suite, the engine's **browser** suite, the **playground** in Chromium, the **website** (built, with every internal link followed, then its
+[smoke tests](#the-smoke-tests-the-editor-and-the-site-driven-as-a-person-drives-them)), the **VS Code
+e2e** and the editor's smoke tests, and the **clean-room install** (`npm run clean-room`: the npm tarballs installed in an empty directory
 and used; see [Releasing](releasing.md#the-checks-a-package-must-pass)), and the **five-minute tour**
 (`npm run tour`: the guide's commands and files run as written, from the tarballs; see [The tour](#the-five-minute-tour)). It sets `NX_SKIP_NX_CACHE`, so no
 task is replayed from a cache. The last seven are skipped by `--quick`. The browser suites need Playwright's
@@ -84,7 +85,7 @@ Chromium, the e2e a display, and the clean room the npm registry, for the packag
 CI is started by hand (`gh workflow run ci.yml --ref <branch>`, `.github/workflows/ci.yml`) and runs Node 22.16, 22 and 24 on Linux and
 Node 24 on Windows and macOS. It also runs the playground's browser test, and the sync demo's browser and Electron tests,
 and builds the demo's Android app and runs it on an emulator. The gate runs only the in-browser hub of the sync demo. CI
-does not run the website check or the five-minute tour from the tarballs, so run the gate too. The gate covers only the
+does not run the website check, the smoke tests or the five-minute tour from the tarballs, so run the gate too. The gate covers only the
 one Node and OS you run it on.
 
 A docs-only change skips the code. When every file a branch changes since main is Markdown (`.md` or `.mdx`), added or
@@ -169,6 +170,35 @@ CI alike. It used to take the latest stable, and the Markdown preview case, whic
 version's default theme, went red on `main` when 1.149 changed the theme and nothing here had changed. To try another
 version, set `TYPEQLITE_E2E_VSCODE` for one run (`1.150.0`, `stable` or `insiders`). To move the pin, do that, fix what
 the new version breaks (read the preview case's theme colors again from its theme files), then change the constant.
+
+## The smoke tests: the editor and the site, driven as a person drives them
+
+```bash
+npm run smoke:vscode      # npm exec nx -- run typeqlite-vscode:smoke: packages the extension, then apps/vscode/smoke/
+npm run smoke:site        # npm exec nx -- run website:smoke: builds the site, then apps/website/smoke/
+```
+
+Both are [Playwright](https://playwright.dev) suites, and both are steps of `npm run gate`. Where the e2e suite calls the extension's API from inside the
+editor, and the website's `check-*.mjs` scripts check the built pages, these press the keys and click the things a reader
+would, and read what the window draws. A failed test keeps a trace and a screenshot in the project's `smoke-results/`,
+and the HTML report is in `smoke-report/` (both git-ignored).
+
+**The editor** (`apps/vscode/smoke/`): the global setup installs the packaged `.vsix` files into a fresh extensions folder,
+in the VS Code the e2e pins (`VSCODE_VERSION`, `TYPEQLITE_E2E_VSCODE` overrides it), and each test starts its own window
+through Playwright's Electron support, on a fresh copy of `e2e/workspace/` and a fresh profile. They cover the language
+(highlighting, Problems, completion, hover, F12, the Format Document key, F2), the explorer (the palette, the CodeLens,
+Ctrl+Enter, the results panel's tabs, the status bar's transaction menu, the schema view), the notebook (Run All, a cell's
+own Run button, Restart), the Markdown preview, the debugger (F5, F10, Shift+F5) and the documentation ingest from the
+Explorer's context menu with the doc-graph panel. One window at a time, and it needs a display (WSLg, or `xvfb-run`).
+Some keys differ by platform (Format Document is Ctrl+Shift+I on Linux); `smoke/vscode.ts` names them.
+
+**The site** (`apps/website/smoke/`): `smoke/serve.mjs` serves `dist/` the way the deployment does (a folder without its
+slash is redirected, a missing page is the 404 page), and every request to another origin is answered with an empty
+response, so the run is offline. A test fails if the page logs an error, throws, or gets a 4xx/5xx from the site. They
+cover Starlight's shell (search, the theme switch, the sidebar's groups and its API Overview entries, the table of
+contents, next and previous, tabs, the copy buttons, the diagrams, the 404 page), the phone-sized menu and table of
+contents (a `mobile` project), and every control of the playground, the notebook at `/try/` and the sync demo. It needs
+Playwright's Chromium (`npx playwright install chromium`).
 
 ## The engine on WASM SQLite
 
