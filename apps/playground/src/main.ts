@@ -85,15 +85,24 @@ function busy(isBusy: boolean): void {
   examples.disabled = isBusy;
 }
 
+/**
+ * Something the page has to tell the reader about what it opened (a link it could not read), said after the next run's
+ * own status and then dropped. Written straight into the status, it was replaced by "Running…" before anyone saw it.
+ */
+let notice = '';
+
 async function run(): Promise<void> {
   if (runner.running) return;
+  const said = notice ? ` ${notice}` : '';
+  notice = '';
   busy(true);
-  status.textContent = 'Running…';
+  status.textContent = `Running…${said}`;
   const started = performance.now();
   const result = await runner.run(program.getValue());
   draw(result);
   busy(false);
-  status.textContent = result.error || result.steps.some((step) => step.error) ? 'Stopped at an error.' : `Ran in ${Math.round(performance.now() - started)} ms.`;
+  const outcome = result.error || result.steps.some((step) => step.error) ? 'Stopped at an error.' : `Ran in ${Math.round(performance.now() - started)} ms.`;
+  status.textContent = `${outcome}${said}`;
 }
 
 async function share(): Promise<void> {
@@ -149,6 +158,6 @@ if (shared !== undefined) {
   load(shared, '');
 } else {
   load(EXAMPLES[0]!.source, EXAMPLES[0]!.id);
-  if (location.hash.startsWith('#code=')) status.textContent = 'That link could not be read, so here is an example.';
+  if (location.hash.startsWith('#code=')) notice = 'That link could not be read, so here is an example.';
 }
 void run();

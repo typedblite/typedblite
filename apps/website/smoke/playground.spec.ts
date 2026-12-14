@@ -131,12 +131,14 @@ test('Copy link puts the program in the link, and the link opens it and runs it'
   expect(await other.evaluate(() => (window as unknown as { typedblitePlayground: { getProgram(): string } }).typedblitePlayground.getProgram())).toBe(program);
 });
 
-// The page also sets "That link could not be read…" in the status, but the run it starts replaces it at once
-// (apps/playground/src/main.ts), so a reader never sees it; this checks only what does happen.
-test('a link that cannot be read opens the first example instead', async ({ page }) => {
+test('a link that cannot be read opens the first example and says so, once', async ({ page }) => {
   await open(page, '/playground/#code=***');
+  await expect(status(page)).toHaveText(/^Ran in \d+ ms\. That link could not be read, so here is an example\.$/, { timeout: 60_000 });
   await expect(page.locator('.playground #examples')).toHaveValue('people-and-companies');
   await expect(output(page)).toContainText('Alice');
+
+  await page.locator('.playground').getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(status(page)).toHaveText(/^Ran in \d+ ms\.$/);
 });
 
 test('the site’s theme switch reaches the editor', async ({ page }) => {
