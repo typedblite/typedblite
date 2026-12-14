@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/graph-store-infrastructure",
   "description": "The TypeDBLite-backed repository for graph-store and the runtime module a composition root imports.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "MPL-2.0",
   "keywords": [
     "typedblite",
@@ -34,10 +34,10 @@
     }
   },
   "dependencies": {
-    "@typedblite/graph-store-application": "1.1.0",
-    "@typedblite/graph-store-domain": "1.1.0",
-    "@typedblite/node-host": "1.1.0",
-    "@typedblite/runtime": "1.1.0"
+    "@typedblite/graph-store-application": "1.2.0",
+    "@typedblite/graph-store-domain": "1.2.0",
+    "@typedblite/node-host": "1.2.0",
+    "@typedblite/runtime": "1.2.0"
   },
   "peerDependencies": {
     "@nestjs/common": "^11.0.0",

@@ -1,7 +1,7 @@
 {
   "name": "@typedblite/document-store-infrastructure",
   "description": "The TypeDBLite-backed repository for document-store and the runtime module a composition root imports.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "MPL-2.0",
   "keywords": [
     "typedblite",
@@ -34,10 +34,10 @@
     }
   },
   "dependencies": {
-    "@typedblite/document-store-application": "1.1.0",
-    "@typedblite/document-store-domain": "1.1.0",
-    "@typedblite/node-host": "1.1.0",
-    "@typedblite/runtime": "1.1.0"
+    "@typedblite/document-store-application": "1.2.0",
+    "@typedblite/document-store-domain": "1.2.0",
+    "@typedblite/node-host": "1.2.0",
+    "@typedblite/runtime": "1.2.0"
   },
   "peerDependencies": {
     "@nestjs/common": "^11.0.0",
