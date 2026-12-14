@@ -168,8 +168,14 @@ describe('the playground in Chromium', () => {
   it('says so when a link cannot be read, and opens the first example instead', async () => {
     const page = await open('#code=%%%not-a-program');
     await settled(page);
-    expect(await page.locator('#status').innerText()).toMatch(/Ran in/);
+    // The notice stays with the first run's status: written on its own, the run replaced it before anyone saw it.
+    expect(await page.locator('#status').innerText()).toMatch(/^Ran in \d+ ms\. That link could not be read, so here is an example\.$/);
     expect(await getProgram(page)).toContain('people and companies');
+    // It is said once: the next run's status is its own.
+    await page.locator('#run').click();
+    await page.waitForFunction(() => !/could not be read/.test(document.getElementById('status')?.textContent ?? ''));
+    await settled(page);
+    expect(await page.locator('#status').innerText()).toMatch(/^Ran in \d+ ms\.$/);
   });
 
   it('starts every run from an empty database, so one run never sees another', async () => {
