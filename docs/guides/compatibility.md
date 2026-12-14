@@ -29,7 +29,7 @@ TypeDBLite follows [Semantic Versioning](https://semver.org).
   changing what already works.
 - So `~0.3.3` is a safe range, and `^0.3.3` is too, because npm treats a `0.y` caret range as `~`.
 
-**From 1.0** (TypeDBLite is at `1.1.0`): a breaking change needs a new major version. A minor version adds without breaking, and a patch
+**From 1.0** (TypeDBLite is at `1.2.0`): a breaking change needs a new major version. A minor version adds without breaking, and a patch
 version fixes.
 
 A **prerelease** (`0.4.0-rc.1`) is published under npm's `next` tag. Until there is a stable release, it also takes

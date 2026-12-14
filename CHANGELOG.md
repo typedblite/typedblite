@@ -7,6 +7,15 @@ change needs a major version. Every breaking change is listed here.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-14
+
+### Added
+- **playground**: run a program on a TypeDB server in the website's dev server
+- **tools**: start the website with `npm run dev:typedb -- --site`
+
+### Fixed
+- **playground**: show the notice for a link that cannot be read
+
 ## [1.1.0] - 2026-12-13
 
 ### Added
