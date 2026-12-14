@@ -49,7 +49,7 @@
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
     "@nestjs/cqrs": "^11.0.3",
-    "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/platform-express": "^11.2.12",
     "@typedblite/doc-ingest-application": "1.1.1",
     "@typedblite/doc-ingest-infrastructure": "1.1.1",
     "@typedblite/document-store-application": "1.1.1",
