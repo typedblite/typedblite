@@ -89,9 +89,10 @@ Only the maintainer can do these, once:
    exists. It takes npm 11.15 or later, `npm login` and a two-factor code (a token that bypasses two-factor
    authentication is not accepted):
 
+   Every package that `tools/publishable.mjs` lists needs one, so take the names from there:
+
    ```bash
-   for p in @typedblite/content-revision @typedblite/language @typedblite/runtime \
-            @typedblite/session @typedblite/node-host typedblite; do
+   for p in $(node -e "import('./tools/publishable.mjs').then((m) => console.log(m.PUBLISHABLE.map((p) => require('./' + p.dir + '/package.json').name).join(' ')))"); do
      npm trust github "$p" --file release.yml --repo typedblite/typedblite --env npm --allow-publish
    done
    ```
@@ -107,9 +108,12 @@ Only the maintainer can do these, once:
    of the six packages requires two-factor authentication and disallows tokens. A new package would need step 4's
    token again, for its first publish only.
 
-   🔴 **`@typedblite/typedb-server` is the next new package** (added after `1.0.0`). The first release that includes it
-   needs step 4 for that package's first publish, and step 5 for it afterwards. Plan both before merging that release's
-   pull request: with no token, the workflow's publish stops at it.
+   🔴 **1.1.0 published six of its eighteen packages** (2026-12-13). Step 5 had named only those six. The publish
+   stopped at `@typedblite/persistence-domain`, which has no trusted publisher, and at `@typedblite/typedb-server`,
+   which did not exist yet; with no `NPM_TOKEN` either, npm answered "This command requires you to be logged in",
+   and the other ten store, ingest and data-store packages were not tried. The way through is step 4 again (a token,
+   then re-run the failed job: Nx skips a version that is already on the registry), then step 5 for every package,
+   then the token deleted. A package added later needs the same two steps at its first release.
 
 ## Making a release
 
