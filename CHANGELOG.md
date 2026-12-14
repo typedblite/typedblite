@@ -7,6 +7,9 @@ change needs a major version. Every breaking change is listed here.
 
 ## [Unreleased]
 
+### Fixed
+- **Parsing no longer prints "Ambiguous Alternatives Detected" to stdout.** A fresh install since 8 December 2026 resolves `chevrotain-allstar` 0.5.1 (through Langium's `~0.5.0`), which printed that report before a query's answer, in the CLI, a program using `@typedblite/runtime`, and the five-minute tour. `@typedblite/language` is now generated in Langium's production mode, in which those reports are dropped.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

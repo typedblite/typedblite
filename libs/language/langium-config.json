@@ -7,5 +7,6 @@
       "fileExtensions": [".typeqlite", ".tql"]
     }
   ],
-  "out": "src/generated"
+  "out": "src/generated",
+  "mode": "production"
 }
