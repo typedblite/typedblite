@@ -5,6 +5,8 @@
  * playground's build); its scripts, workers and `.wasm` are the playground's build output, copied beside this
  * page by `scripts/assemble.mjs` (in `astro dev`, `src/integrations/mount-built.mjs` serves them in place).
  * Only the colors are the site's: the playground reads `--pg-*` custom properties, mapped to Starlight's below.
+ * In `astro dev` only, `data-typedb` gives the page the dev server's TypeDB endpoint (src/integrations/typedb-dev.mjs),
+ * so it can offer "Run on: TypeDB server"; the built site has no such server and no such attribute.
  */
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import app from '../../../playground/.build/app.html?raw';
@@ -24,7 +26,7 @@ import { REPO_PUBLIC, REPO_URL } from '../../scripts/content-map.mjs';
   }}
 >
   <p>Write TypeQLite and run it here, with nothing to install: the engine runs on WASM SQLite in a worker, and the editor is served by the same language server as the VS Code extension.</p>
-  <div class="not-content playground" set:html={app} />
+  <div class="not-content playground" data-typedb={import.meta.env.DEV ? '/__typedb' : undefined} set:html={app} />
   <script is:inline type="module" src="/playground/main.js"></script>
 </StarlightPage>
 

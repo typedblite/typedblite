@@ -4,6 +4,7 @@ import { defineConfig } from 'astro/config';
 import starlightTypeDoc, { typeDocSidebarGroup } from 'starlight-typedoc';
 import { fileURLToPath } from 'node:url';
 import { mountBuilt } from './src/integrations/mount-built.mjs';
+import { typedbDev } from './src/integrations/typedb-dev.mjs';
 import { typeqliteSemanticTokens } from './src/plugins/typeqlite-semantic.mjs';
 import { readFileSync } from 'node:fs';
 import { REPO_PUBLIC, REPO_URL } from './scripts/content-map.mjs';
@@ -21,6 +22,7 @@ export default defineConfig({
   trailingSlash: 'ignore',
   integrations: [
     mountBuilt(),
+    typedbDev(),
     starlight({
       title: 'TypeDBLite',
       description:

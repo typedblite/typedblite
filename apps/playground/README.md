@@ -30,6 +30,30 @@ says so in its footer.
 - At most 1,000 rows of an answer are drawn; the rest are counted.
 - A run that takes longer than 10 seconds is ended, by terminating its worker, and the next run starts a fresh one.
 
+## On a TypeDB server, in development
+
+In the website's dev server (`astro dev`), the toolbar also offers **Run on: TypeDB**, so the same program can be run
+on a real TypeDB 3.x and compared with TypeDBLite. Start both with one command:
+
+```bash
+npm run dev:typedb -- --site             # TypeDB in Docker, the data store, and the website; then open /playground/
+```
+
+or, with a TypeDB server already up, `npm exec nx -- run website:dev`. The dev server runs the program, not the page:
+`src/dev/typedb-dev.ts` is middleware at `/__typedb` (`GET /status`, `POST /run`) that `astro dev` mounts
+(`apps/website/src/integrations/typedb-dev.mjs`), so the TypeDB login never reaches the browser. It reads
+`TYPEDB_URL` (`http://localhost:8000`), `TYPEDB_USERNAME`, `TYPEDB_PASSWORD` and `TYPEDB_PLAYGROUND_DATABASE`.
+
+- **Each run deletes and makes again the database `typedblite_playground`**, so it starts from nothing, as in the
+  browser. It refuses to use the data store's database (`TYPEDB_DATABASE`).
+- The answer is drawn as the browser's is (`runProgramAsync` in `src/run.ts`, over `@typedblite/typedb-server`). A thing
+  shows TypeDB's own iid (`entity:person:0x1e00…`), and the notes are the adapter's, not the engine's.
+- Runs go one at a time. Stop ends the wait for the answer; the server may still finish the run. A run may take 60 s.
+- The middleware refuses a request from another origin and anything but JSON, and binds wherever `astro dev` binds
+  (loopback unless it is given `--host`).
+- The page asks only when the dev server gave it the endpoint (`data-typedb`); the built site has none, and its
+  smoke test checks it never asks. When TypeDB is not reachable, the choice is shown disabled, with the reason.
+
 ## How it is built
 
 | File | What it is |
@@ -37,6 +61,8 @@ says so in its footer.
 | `src/run.ts` | `runProgram(source, open)`: split, classify (schema, write or read, from the AST), run, describe as plain data. Runs on `node:sqlite` in the unit tests and on WASM in the page |
 | `src/worker.ts` | The engine in a worker: `initWasmSqlite`, then a fresh `:memory:` interpreter per run |
 | `src/runner-client.ts` | Runs programs in the worker one at a time, and ends one that does not finish |
+| `src/typedb-runner.ts` | The page's side of **Run on: TypeDB**: asks the dev server about its TypeDB and runs programs there |
+| `src/dev/typedb-dev.ts` | The dev server's side: the `/__typedb` middleware, run on TypeDB through `@typedblite/typedb-server`. Node only; never bundled into the page |
 | `src/share.ts` | A program in a URL hash |
 | `src/editor.ts` | The Monaco editor, and Monaco's own LSP client pointed at the language worker |
 | `src/language-server.ts` | `serve(connection)`: `startLanguageServer` over `createTypeQLiteServices`, the extension's server |

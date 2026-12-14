@@ -39,6 +39,18 @@ test('runs the first example when it opens', async ({ page }) => {
   await expect(output(page)).toContainText('Acme');
 });
 
+test('the built site runs only in the browser: it never offers a TypeDB server, nor asks for one', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('__typedb')) asked.push(request.url());
+  });
+  await open(page);
+  expect(await settled(page)).toMatch(/^Ran in/);
+  await expect(page.locator('.playground [data-typedb]')).toHaveCount(0);
+  await expect(page.locator('.playground #engine-choice')).toBeHidden();
+  expect(asked).toEqual([]);
+});
+
 test('choosing an example loads it and runs it', async ({ page }) => {
   await open(page);
   await settled(page);

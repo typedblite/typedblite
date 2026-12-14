@@ -3,6 +3,7 @@ import { EXAMPLES } from './examples.js';
 import { Runner, type WorkerLike } from './runner-client.js';
 import type { ProgramError, RunResult, Step } from './run.js';
 import { decodeShare, encodeShare, LONG_LINK } from './share.js';
+import { probeTypeDb, TypeDbRunner, type TypeDbStatus } from './typedb-runner.js';
 
 /**
  * The page. It draws what the worker answers, and nothing else.
@@ -23,12 +24,40 @@ const runButton = el<HTMLButtonElement>('run');
 const stopButton = el<HTMLButtonElement>('stop');
 const shareButton = el<HTMLButtonElement>('share');
 const status = el('status');
+const engineChoice = el('engine-choice');
+const engine = el<HTMLSelectElement>('engine');
 
 /** Called from `runner.run` below; declared first so the editor's Run shortcut can reach it. */
 let runProgram: () => void = () => undefined;
 const program = createProgramEditor(el('editor'), { onRun: () => runProgram() });
 
 const runner = new Runner(() => new Worker(new URL('worker.js', import.meta.url), { type: 'module' }) as unknown as WorkerLike);
+
+/**
+ * The dev server's TypeDB, when the page was served by `astro dev` and the server is up (`typedb-runner.ts`). Only the dev
+ * server gives the playground's element a `data-typedb` endpoint, so the built site never asks and never offers it.
+ */
+const typedbEndpoint = document.querySelector<HTMLElement>('[data-typedb]')?.dataset['typedb'];
+let typedb: { readonly runner: TypeDbRunner; readonly status: TypeDbStatus } | undefined;
+const ENGINE_KEY = 'typedblite.playground.engine';
+/** The reader's last choice of engine; storage can be refused (a private window, a sandboxed frame), and then it is not kept. */
+const remembered = {
+  get: (): string | null => {
+    try {
+      return localStorage.getItem(ENGINE_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set: (value: string): void => {
+    try {
+      localStorage.setItem(ENGINE_KEY, value);
+    } catch {
+      // Not kept.
+    }
+  },
+};
+const onTypeDb = (): boolean => typedb?.status.available === true && engine.value === 'typedb';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: { class?: string; text?: string } = {}, ...children: Node[]): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -83,6 +112,7 @@ function busy(isBusy: boolean): void {
   runButton.disabled = isBusy;
   stopButton.hidden = !isBusy;
   examples.disabled = isBusy;
+  engine.disabled = isBusy;
 }
 
 /**
@@ -92,17 +122,42 @@ function busy(isBusy: boolean): void {
 let notice = '';
 
 async function run(): Promise<void> {
-  if (runner.running) return;
+  if (runner.running || typedb?.runner.running) return;
   const said = notice ? ` ${notice}` : '';
   notice = '';
+  const server = onTypeDb() ? typedb : undefined;
+  const where = server ? ` on TypeDB ${server.status.version ?? ''}`.trimEnd() : '';
   busy(true);
-  status.textContent = `Running…${said}`;
+  status.textContent = `Running${where}…${said}`;
   const started = performance.now();
-  const result = await runner.run(program.getValue());
+  const result = server ? await server.runner.run(program.getValue()) : await runner.run(program.getValue());
   draw(result);
   busy(false);
-  const outcome = result.error || result.steps.some((step) => step.error) ? 'Stopped at an error.' : `Ran in ${Math.round(performance.now() - started)} ms.`;
+  const outcome =
+    result.error || result.steps.some((step) => step.error)
+      ? `Stopped at an error${where}.`
+      : `Ran${where} in ${Math.round(performance.now() - started)} ms.`;
   status.textContent = `${outcome}${said}`;
+}
+
+/** Offer the dev server's TypeDB, or say why it cannot be used: the choice is shown only when the dev server answered. */
+function offerTypeDb(found: TypeDbStatus | undefined): void {
+  if (!found || !typedbEndpoint) return;
+  typedb = { runner: new TypeDbRunner(typedbEndpoint), status: found };
+  const option = engine.querySelector<HTMLOptionElement>('option[value="typedb"]')!;
+  if (found.available) {
+    option.textContent = `TypeDB ${found.version ?? ''} at ${found.address.replace(/^https?:\/\//, '')}`.replace(/\s+/g, ' ');
+    option.title = `Each run deletes and makes again the database '${found.database ?? ''}' on that server.`;
+    option.disabled = false;
+    if (remembered.get() === 'typedb') engine.value = 'typedb';
+  } else {
+    option.textContent = 'TypeDB server: not reachable';
+    option.title = found.reason ?? '';
+    option.disabled = true;
+    engine.value = 'browser';
+    notice = [notice, `The TypeDB server is not reachable: ${found.reason ?? found.address}`].filter(Boolean).join(' ');
+  }
+  engineChoice.hidden = false;
 }
 
 async function share(): Promise<void> {
@@ -141,7 +196,14 @@ program.onDidChange(() => {
   if (!loading) examples.value = '';
 });
 runButton.addEventListener('click', () => void run());
-stopButton.addEventListener('click', () => runner.stop());
+stopButton.addEventListener('click', () => {
+  runner.stop();
+  typedb?.runner.stop();
+});
+engine.addEventListener('change', () => {
+  remembered.set(engine.value);
+  void run();
+});
 shareButton.addEventListener('click', () => void share());
 
 runProgram = () => void run();
@@ -160,4 +222,6 @@ if (shared !== undefined) {
   load(EXAMPLES[0]!.source, EXAMPLES[0]!.id);
   if (location.hash.startsWith('#code=')) notice = 'That link could not be read, so here is an example.';
 }
-void run();
+// The first run waits for the dev server's answer, so a reader who chose TypeDB is not shown the browser's run first.
+// The built site has no endpoint and runs at once.
+void (typedbEndpoint ? probeTypeDb(typedbEndpoint).then(offerTypeDb) : Promise.resolve()).finally(() => void run());

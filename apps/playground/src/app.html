@@ -2,6 +2,13 @@
   <div class="pg-toolbar" role="group" aria-label="Run controls">
     <label for="examples">Example</label>
     <select id="examples"></select>
+    <span id="engine-choice" hidden>
+      <label for="engine">Run on</label>
+      <select id="engine">
+        <option value="browser">This browser (TypeDBLite)</option>
+        <option value="typedb">TypeDB server</option>
+      </select>
+    </span>
     <button id="run" class="primary" type="button">Run</button>
     <button id="stop" type="button" hidden>Stop</button>
     <button id="share" type="button">Copy link</button>

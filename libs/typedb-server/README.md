@@ -94,5 +94,6 @@ this package with the stores, and serves the data store's HTTP API on `http://lo
 both stores on that server. It watches this package, the engine, `node-host`, the three store contexts and their schema
 files, and restarts the data store after each rebuild, so an edit can be tried with `curl` straight away. `-- --fresh`
 deletes the dev database first (for a schema change TypeDB refuses on the old one), `-- --no-watch` serves without
-watching, `-- --stop` stops the container. The settings are at the top of
+watching, `-- --stop` stops the container, and `-- --site` also runs the website's dev server, whose playground then runs a
+program on this TypeDB as well as in the browser ([the playground's README](../../apps/playground/README.md#on-a-typedb-server-in-development)). The settings are at the top of
 [tools/dev-typedb.mjs](../../tools/dev-typedb.mjs); with `TYPEDB_URL` set it uses that server and leaves Docker alone.

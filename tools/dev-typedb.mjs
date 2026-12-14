@@ -5,6 +5,7 @@
 //   npm run dev:typedb                 start (or reuse) the container, build, serve on :3400, watch the sources
 //   npm run dev:typedb -- --fresh      the same, after deleting the dev database, so the stores' schemas are defined anew
 //   npm run dev:typedb -- --no-watch   build once and serve, without watching
+//   npm run dev:typedb -- --site       also run the website (`astro dev`), whose playground can then run on this TypeDB
 //   npm run dev:typedb -- --stop       stop the container (its data is kept in a Docker volume)
 //
 // It keeps the container `typedblite-dev-typedb` (typedb/typedb:3.10.4, the version the adapter is tested against) and its
@@ -15,9 +16,14 @@
 // `tsc -b --watch`, and the two store schema files, copied to `out/`. Any change there restarts the data store. A schema
 // change that TypeDB refuses on an existing database needs `--fresh`.
 //
+// With --site it also runs `nx run website:dev-watch` (`website:dev` with --no-watch), given the same server: the playground
+// at /playground/ then offers "Run on: TypeDB" beside the browser (apps/playground/src/dev/typedb-dev.ts). It runs each
+// program in a database of its own, deleted and made again on every run, never in the data store's.
+//
 // Settings (environment): TYPEDB_URL, TYPEDB_DATABASE (typedblite_dev), TYPEDB_USERNAME (admin), TYPEDB_PASSWORD
 // (password), TYPEDB_PORT (8000, the host port of the container's HTTP API), DATA_STORE_PORT (3400), DATA_STORE_ROOT (the
-// project the data store runs in: tmp/dev-typedb, created and marked on first run).
+// project the data store runs in: tmp/dev-typedb, created and marked on first run), TYPEDB_PLAYGROUND_DATABASE
+// (typedblite_playground, the playground's with --site).
 
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, watch } from 'node:fs';
@@ -29,15 +35,16 @@ const CONTAINER = 'typedblite-dev-typedb';
 const VOLUME = 'typedblite-dev-typedb-data';
 const IMAGE = 'typedb/typedb:3.10.4';
 
-const FLAGS = new Set(['--fresh', '--no-watch', '--stop']);
+const FLAGS = new Set(['--fresh', '--no-watch', '--site', '--stop']);
 const args = process.argv.slice(2);
 const unknown = args.filter((arg) => !FLAGS.has(arg));
 if (unknown.length > 0) {
-  console.error(`unknown argument(s): ${unknown.join(' ')}\nusage: npm run dev:typedb [-- --fresh | --no-watch | --stop]`);
+  console.error(`unknown argument(s): ${unknown.join(' ')}\nusage: npm run dev:typedb [-- --fresh | --no-watch | --site | --stop]`);
   process.exit(2);
 }
 const fresh = args.includes('--fresh');
 const watching = !args.includes('--no-watch');
+const withSite = args.includes('--site');
 
 const ownServer = !process.env['TYPEDB_URL'];
 const typedbPort = process.env['TYPEDB_PORT'] ?? '8000';
@@ -234,6 +241,49 @@ async function restartDataStore(reason) {
   startDataStore();
 }
 
+// --------------------------------------------------------------------------------------------------------------- the site
+
+let site;
+
+/**
+ * `astro dev`, through nx so the playground and the sync demo are built first. Its TypeDB settings are this server's; the
+ * dev server keeps them and the page never sees them (apps/website/src/integrations/typedb-dev.mjs).
+ */
+function stopSite() {
+  if (!site || site.exitCode !== null || site.signalCode !== null) return;
+  try {
+    if (process.platform === 'win32') site.kill('SIGTERM');
+    else process.kill(-site.pid, 'SIGTERM');
+  } catch {
+    // Already gone.
+  }
+}
+
+function startSite() {
+  const target = watching ? 'website:dev-watch' : 'website:dev';
+  log(`starting the website (nx run ${target}); Astro prints its address when it is ready`);
+  site = spawn('npm', ['exec', '--', 'nx', 'run', target], {
+    cwd: ROOT,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+    // Its own process group, so stopping it stops nx and Astro beneath it, not only npm (Ctrl+C reaches this script,
+    // which stops the group). On Windows there are no groups; the console's Ctrl+C reaches every process in it.
+    detached: process.platform !== 'win32',
+    env: {
+      ...process.env,
+      TYPEDB_URL: server.url,
+      TYPEDB_USERNAME: server.username,
+      TYPEDB_PASSWORD: server.password,
+      TYPEDB_DATABASE: server.database,
+    },
+  });
+  site.on('exit', (code, signal) => {
+    if (stopping) return;
+    log(`the website stopped (${signal ?? `exit ${code}`}); the data store goes on`);
+    site = undefined;
+  });
+}
+
 // -------------------------------------------------------------------------------------------------------------- watching
 
 const watchers = [];
@@ -287,6 +337,7 @@ function shutdown(code = 0) {
   stopping = true;
   for (const watcher of watchers) watcher.close();
   compiler?.kill('SIGTERM');
+  stopSite();
   void stopDataStore().then(() => {
     if (ownServer && containerState() === 'running') log(`TypeDB is still running; \`npm run dev:typedb -- --stop\` stops it`);
     process.exit(code);
@@ -316,6 +367,7 @@ build();
 ensureProject();
 startDataStore();
 if (watching) watchSources();
+if (withSite) startSite();
 
 process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
@@ -327,6 +379,8 @@ log(
     `  TypeDB HTTP API  ${server.url}  (database ${server.database}, user ${server.username})`,
     `  TypeDB Studio    https://studio.typedb.com  → connect to ${server.url}`,
     `  project          ${projectRoot}`,
+    withSite ? '  website          http://localhost:4321/playground/  (or the port Astro prints, if 4321 is taken)' : '',
+    withSite ? `                   "Run on" offers TypeDB; each run uses ${process.env['TYPEDB_PLAYGROUND_DATABASE'] ?? 'typedblite_playground'}, made again every time` : '',
     watching ? '  watching the adapter, the stores and the data store; edits restart the server. Ctrl+C to stop.' : '',
   ]
     .filter(Boolean)
