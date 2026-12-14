@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TypeDBLiteInterpreter } from '@typedblite/runtime';
-import { MAX_ROWS, parseProgram, runProgram, type Engine } from '../src/run';
+import { MAX_ROWS, parseProgram, runProgram, runProgramAsync, type AsyncEngine, type Engine } from '../src/run';
 
 const open = () => new TypeDBLiteInterpreter(':memory:');
 const run = (source: string) => runProgram(source, open);
@@ -211,5 +211,55 @@ describe('a big answer', () => {
     const step = runProgram('match $x isa y;', () => engine).steps[0]!;
     expect(step.rows).toHaveLength(MAX_ROWS);
     expect(step.omitted).toBe(250);
+  });
+});
+
+describe('running a program on an engine that answers later (a TypeDB server)', () => {
+  const later = (overrides: Partial<AsyncEngine> = {}): AsyncEngine => ({
+    define: async () => ({ diagnostics: [{ message: 'defined' }] }),
+    execute: async () => ({ rows: [{ a: { toString: () => 'entity:person:0x1e' } }], diagnostics: [] }),
+    query: async () => ({ rows: [{ n: { toString: () => 'Ann' } }], diagnostics: [{ message: { value: 'read' } }] }),
+    close: async () => undefined,
+    ...overrides,
+  });
+
+  it('runs each statement in order and draws it as the browser engine would', async () => {
+    const result = await runProgramAsync(`${SCHEMA}\ninsert $a isa person, has name "Ann";\nend;\nmatch $p isa person, has name $n; select $n;`, async () => later());
+    expect(result.error).toBeUndefined();
+    expect(result.steps.map((s) => [s.kind, s.line])).toEqual([['define', 1], ['write', 2], ['read', 4]]);
+    expect(result.steps[0]!.notes).toEqual(['defined']);
+    expect(result.steps[1]!.rows).toEqual([['entity:person:0x1e']]);
+    expect(result.steps[2]!).toMatchObject({ columns: ['n'], rows: [['Ann']], notes: ['read'] });
+  });
+
+  it('does not ask whether there is a schema: the server says so itself', async () => {
+    const result = await runProgramAsync('match $x isa y;', async () => later());
+    expect(result.steps[0]!.error).toBeUndefined();
+  });
+
+  it('stops at the first statement the server refuses, on its line, and closes the engine', async () => {
+    const close = vi.fn(async () => undefined);
+    const execute = vi.fn(async () => {
+      throw new Error('[CNT9] key violated');
+    });
+    const query = vi.fn(later().query);
+    const result = await runProgramAsync(`${SCHEMA}\ninsert $a isa person;\nend;\nmatch $x isa person;`, async () => later({ execute, query, close }));
+    expect(result.steps.map((s) => s.kind)).toEqual(['define', 'write']);
+    expect(result.steps[1]!.error).toEqual({ message: '[CNT9] key violated', line: 2 });
+    expect(query).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('never opens the engine for a program that does not parse', async () => {
+    const open = vi.fn(async () => later());
+    const result = await runProgramAsync('match $x isa ;', open);
+    expect(result.error).toBeDefined();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('writes an integer past 2^53 in a document with its own digits', async () => {
+    const query = async () => ({ rows: [], documents: [{ age: [9007199254740993n] }], diagnostics: [] });
+    const [read] = (await runProgramAsync('match $p isa person; fetch { "age": [ $p.age ] };', async () => later({ query }))).steps;
+    expect(read!.documents).toEqual(['{\n  "age": [\n    9007199254740993\n  ]\n}']);
   });
 });

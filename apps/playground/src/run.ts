@@ -34,7 +34,18 @@ export interface Engine {
   close(): void;
 }
 
-interface Answer {
+/**
+ * The same, for an engine on a server: every call answers later. `hasSchema` is the local engine's to know; a server
+ * that has none says so itself, in its own words, so it is not asked.
+ */
+export interface AsyncEngine {
+  define(text: string): Promise<{ readonly diagnostics: readonly { readonly message: Message }[] }>;
+  execute(text: string): Promise<Answer>;
+  query(text: string): Promise<Answer>;
+  close(): Promise<void>;
+}
+
+export interface Answer {
   readonly rows: ReadonlyArray<Record<string, { toString(): string }>>;
   readonly documents?: ReadonlyArray<unknown>;
   readonly diagnostics: readonly { readonly message: Message }[];
@@ -123,6 +134,16 @@ export function parseProgram(source: string): { readonly clauses: readonly Claus
   return { clauses };
 }
 
+/**
+ * A TypeDB server's integer past ±2^53 arrives as a `bigint` (its client reads it from its digits), which
+ * `JSON.stringify` refuses. Written back as the same digits where the runtime can (`JSON.rawJSON`), else as a string.
+ */
+function exactIntegers(_key: string, value: unknown): unknown {
+  if (typeof value !== 'bigint') return value;
+  const raw = (JSON as { rawJSON?: (text: string) => unknown }).rawJSON;
+  return raw ? raw(value.toString()) : value.toString();
+}
+
 function render(kind: StepKind, clause: Clause, answer: Answer | undefined, notes: readonly string[]): Step {
   const rows = answer?.rows ?? [];
   const columns: string[] = [];
@@ -135,20 +156,31 @@ function render(kind: StepKind, clause: Clause, answer: Answer | undefined, note
     columns,
     rows: shown,
     omitted: Math.max(0, rows.length - MAX_ROWS),
-    documents: (answer?.documents ?? []).map((document) => JSON.stringify(document, null, 2)),
+    documents: (answer?.documents ?? []).map((document) => JSON.stringify(document, exactIntegers, 2)),
     notes,
   };
 }
 
+function failedStep(clause: Clause, message: string, line?: number): Step {
+  return { ...render(clause.kind, clause, undefined, []), error: { message, ...(line === undefined ? {} : { line }) } };
+}
+
+/** A statement the engine threw at, placed on the line the error points at. */
+function thrownStep(clause: Clause, error: unknown): Step {
+  // The diagnostic's range is inside this statement; the editor wants a line in the whole program.
+  const start = diagnosticOf(error)?.range.start;
+  const line = start === undefined ? clause.line : clause.line + start.line;
+  return failedStep(clause, error instanceof Error ? error.message : String(error), line);
+}
+
+const answered = (clause: Clause, answer: Answer): Step =>
+  render(clause.kind, clause, answer, answer.diagnostics.map((d) => textOf(d.message)));
+
 function runClause(db: Engine, clause: Clause): Step {
-  const failed = (message: string, line?: number): Step => ({
-    ...render(clause.kind, clause, undefined, []),
-    error: { message, ...(line === undefined ? {} : { line }) },
-  });
   // Mirrors the CLI: without a schema the engine would say `no such table: thing`, which is an
   // internal leaking through as if it were a TypeQLite error.
   if (clause.kind !== 'define' && !db.hasSchema) {
-    return failed('No schema has been applied yet. Run a `define` first.', clause.line);
+    return failedStep(clause, 'No schema has been applied yet. Run a `define` first.', clause.line);
   }
   try {
     const answer: Answer =
@@ -157,12 +189,23 @@ function runClause(db: Engine, clause: Clause): Step {
         : clause.kind === 'write'
           ? db.execute(clause.text)
           : db.query(clause.text);
-    return render(clause.kind, clause, answer, answer.diagnostics.map((d) => textOf(d.message)));
+    return answered(clause, answer);
   } catch (error) {
-    // The diagnostic's range is inside this statement; the editor wants a line in the whole program.
-    const start = diagnosticOf(error)?.range.start;
-    const line = start === undefined ? clause.line : clause.line + start.line;
-    return failed(error instanceof Error ? error.message : String(error), line);
+    return thrownStep(clause, error);
+  }
+}
+
+async function runClauseAsync(db: AsyncEngine, clause: Clause): Promise<Step> {
+  try {
+    const answer: Answer =
+      clause.kind === 'define'
+        ? { rows: [], diagnostics: (await db.define(clause.text)).diagnostics }
+        : clause.kind === 'write'
+          ? await db.execute(clause.text)
+          : await db.query(clause.text);
+    return answered(clause, answer);
+  } catch (error) {
+    return thrownStep(clause, error);
   }
 }
 
@@ -184,5 +227,27 @@ export function runProgram(source: string, open: () => Engine): RunResult {
     return { steps };
   } finally {
     db.close();
+  }
+}
+
+/**
+ * `runProgram` for an engine on a server (the dev server's TypeDB, `dev/typedb-dev.ts`): the same steps, the same
+ * stop at the first failure, the same answer drawn the same way, so the page cannot tell which engine ran it. `open`
+ * is called only once the program has parsed, so a program with a syntax error never reaches the server.
+ */
+export async function runProgramAsync(source: string, open: () => Promise<AsyncEngine>): Promise<RunResult> {
+  const program = parseProgram(source);
+  if ('error' in program) return { steps: [], error: program.error };
+  const db = await open();
+  try {
+    const steps: Step[] = [];
+    for (const clause of program.clauses) {
+      const step = await runClauseAsync(db, clause);
+      steps.push(step);
+      if (step.error) break;
+    }
+    return { steps };
+  } finally {
+    await db.close();
   }
 }

@@ -10,6 +10,7 @@
 .pg * { box-sizing: border-box; }
 .pg-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .pg-toolbar label { font-weight: 600; }
+#engine-choice:not([hidden]) { display: inline-flex; align-items: center; gap: 8px; }
 .pg select, .pg button { font: inherit; min-height: 44px; padding: 0 16px; border: 1px solid var(--pg-line); border-radius: 8px; background: var(--pg-panel); color: var(--pg-ink); }
 .pg button { cursor: pointer; }
 .pg button.primary { background: var(--pg-accent); border-color: var(--pg-accent); color: var(--pg-accent-ink); font-weight: 600; }
