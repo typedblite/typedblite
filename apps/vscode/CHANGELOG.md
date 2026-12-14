@@ -5,6 +5,10 @@ packages. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-14
+
+No change to the extension: its version follows the TypeDBLite bundle's.
+
 ## [1.1.0] - 2026-12-13
 
 No change to the extension: its version follows the TypeDBLite bundle's.

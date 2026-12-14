@@ -3,7 +3,7 @@
   "displayName": "TypeDBLite",
   "description": "TypeQLite editor, notebooks and debugger for TypeDBLite, the embedded graph database",
   "icon": "images/icon.png",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "license": "MPL-2.0",
   "publisher": "typedblite",
   "private": true,
