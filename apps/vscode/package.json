@@ -617,7 +617,7 @@
     "@vscode/debugadapter-testsupport": "1.68.0",
     "@vscode/test-electron": "~3.1.0",
     "@vscode/vsce": "~4.1.1",
-    "cytoscape": "~3.35.0",
+    "cytoscape": "~3.35.1",
     "esbuild": "~0.28.1",
     "markdown-it": "~14.3.3",
     "vscode-jsonrpc": "~9.0.0"
